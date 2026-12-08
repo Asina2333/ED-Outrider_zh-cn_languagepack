@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-08 · 简体中文版首发（v2026.11.15.1）
+
+- 基于 ED Outrider 2026.11.15。桌面和平板网页可在设置中切换英文和简体中文。
+- 首版覆盖总览、未出售数据、探索工具、常用设置及部分图鉴、历史和工程页面。高级说明和部分动态提示仍有英文。
+- 星系、舰船和生物等游戏专名使用来源名称。语音、游戏内覆盖层和 Android 原生界面尚未汉化。
+- 从本仓库发布页下载源码包，网页更新检查也使用本仓库的发布记录。
+
 ## 2026-12-06 · Text size: a per-device setting for the font size
 AivarasAK (Discussion #2) asked how to change the font size: there was nothing but the browser's zoom.
 - **The setting:** Settings > Display "Text size on this device" (`#textScale`) and the tablet sheet's Text size

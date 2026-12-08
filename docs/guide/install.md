@@ -5,10 +5,10 @@
 ## 🚀 Getting started
 
 Get Outrider:
-- **Windows:** download **Source code (zip)** from the [latest release](https://github.com/weslocke/ED-Outrider/releases/latest)
+- **Windows:** download **Source code (zip)** from the [latest Chinese fork release](https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack/releases/latest)
   (under Assets) and extract it into a folder of its own, say `Documents\ED-Outrider`. No Git needed; an update is a
   new ZIP ([Updating](#updating)).
-- **Linux:** `git clone https://github.com/weslocke/ED-Outrider.git && cd ED-Outrider` (an update is a `git pull`).
+- **Linux:** `git clone https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack.git && cd ED-Outrider_zh-cn_languagepack` (an update is a `git pull`).
 
 ```bash
 ./launch_outrider.sh   # Python 3.11 or newer
@@ -316,18 +316,10 @@ history costs the share no more than a short one. Each older file is checked onc
 to one is still read. If the folder goes away while Outrider runs (the share dropped, the game PC off), a red card at
 the top of the page says so, and goes when the folder is back.
 
-**2. Install,** as the user who will own the files, one of three ways:
+**2. Install** as the user who will own the files. The Chinese fork publishes source archives. Build its Docker image
+from a checkout, or make a bundle locally for an offline server.
 
-- **From GitHub's container registry** (the simplest: nothing to build or load). In a folder of its own:
-  ```bash
-  curl -fsSLO https://github.com/weslocke/ED-Outrider/releases/latest/download/docker-compose.yml
-  curl -fsSL -o .env https://github.com/weslocke/ED-Outrider/releases/latest/download/env.example
-  nano .env                                  # set JOURNALS to the mount, and UID/GID (id -u, id -g), PORT, TZ
-  mkdir -p docker/data docker/config
-  docker compose up -d                       # downloads ghcr.io/weslocke/ed-outrider the first time
-  ```
-- **From a release bundle** (no internet needed on the server): `ed-outrider-docker-<version>-<arch>.tgz`, attached to
-  each release, holds the built image and a compose file that runs it:
+- **From a locally built bundle:** `ed-outrider-docker-<version>-<arch>.tgz` holds the image and a Compose file:
   ```bash
   tar xzf ed-outrider-docker-<version>-<arch>.tgz && cd ed-outrider-docker-<version>-<arch>
   docker load -i ed-outrider-image.tar
@@ -335,11 +327,11 @@ the top of the page says so, and goes when the folder is back.
   docker compose up -d
   ```
   Its INSTALL.txt has the same steps. `scripts/docker_bundle.sh` makes one, on a computer with this repository and
-  Docker, into `dist/` (with the registry's compose file and `env.example` for a release). It is built for that
+  Docker, into `dist/`. It is built for that
   computer's architecture (`PLATFORM=linux/arm64` for an ARM server, if your Docker can build for it).
 - **From a checkout:**
   ```bash
-  git clone https://github.com/weslocke/ED-Outrider.git && cd ED-Outrider
+  git clone https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack.git && cd ED-Outrider_zh-cn_languagepack
   echo "JOURNALS=/mnt/elite-journals" > .env      # and UID=, GID= if yours are not 1000
   docker compose up -d --build
   ```
@@ -368,7 +360,6 @@ the top of the page says so, and goes when the folder is back.
 
 The page's **⬆ Update** pill says when a new release is out ([Updating](#updating)).
 
-- **From the registry:** `docker compose pull && docker compose up -d`.
 - **A newer bundle:** extract it beside the old one, then from the new folder:
   ```bash
   OLD=../ed-outrider-docker-<old version>-<arch>       # the old bundle's folder

@@ -11809,8 +11809,8 @@ document.getElementById("audioPill").onclick = () => { audio(); setTimeout(audio
 // theme's accent on the header (the tablet: beside its link) opens what to do for this install; "Skip this version"
 // is per device (updateSkip: the pill comes back for the next one) ----
 const UPDATE_HOW = {
-  docker: "On the server, in the folder with <code>docker-compose.yml</code>: <code>docker compose pull</code>, then " +
-    "<code>docker compose up -d</code>. (From an offline bundle: load the new bundle's image as its INSTALL.txt says.)",
+  docker: "On the server, update the Chinese fork checkout and run <code>docker compose up -d --build</code>. " +
+    "For an offline server, build a new bundle and load its image as its INSTALL.txt says.",
   git: "In the Outrider folder: <code>git pull</code>, then restart Outrider. The launcher installs anything new it needs.",
   download: "Download the new release from GitHub and unpack it, move your <code>data</code> folder and " +
     "<code>ed_outrider.toml</code> into it, and start Outrider from there.",
@@ -11831,7 +11831,7 @@ function updateHow(u) { return UPDATE_HOW[u.kind] || UPDATE_HOW.download; }
 function openUpdate() {
   const u = updateWanted();
   if (!u) return;
-  const url = /^https:\/\/github\.com\//.test(u.url || "") ? u.url : "https://github.com/weslocke/ED-Outrider/releases/latest";
+  const url = /^https:\/\/github\.com\//.test(u.url || "") ? u.url : "https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack/releases/latest";
   if (TABLET) {
     document.getElementById("tabSheetTitle").textContent = `ED Outrider ${u.version} is out`;
     document.getElementById("tabSheetList").innerHTML =

@@ -483,8 +483,8 @@ FIRSTS_WATCH_BACKOFF = 600        # s to wait after a failed request (Spansh dow
 # can find several in a row: "3 systems so far today" on the cards instead)
 FIRSTS_SEEN_SAY_S = 30 * 60
 # The update check ([server] update_check): GitHub's latest release against the running version
-RELEASES_LATEST = "https://api.github.com/repos/weslocke/ED-Outrider/releases/latest"
-RELEASES_PAGE = "https://github.com/weslocke/ED-Outrider/releases/latest"
+RELEASES_LATEST = "https://api.github.com/repos/Asina2333/ED-Outrider_zh-cn_languagepack/releases/latest"
+RELEASES_PAGE = "https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack/releases/latest"
 # Catalogued sights ([server] sights_range): EDAstro's GEC, asked once a day and only when changed (meta sights)
 GEC_URL = outrider.sights.URL
 SIGHTS_RANGE = 500.0              # ly: Now names the nearest catalogued sight within this ([server] sights_range; 0 off)

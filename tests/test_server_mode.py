@@ -551,6 +551,14 @@ class UpdateCheck(unittest.TestCase):
         # a link anywhere but GitHub is never put on the page: the releases page instead
         self.assertEqual(nr(dict(rel, html_url="https://evil.example/x"), "2026.10.13")["url"], ed_outrider.RELEASES_PAGE)
 
+    def test_fork_release_uses_its_own_repository_and_revision(self):
+        repo = "Asina2333/ED-Outrider_zh-cn_languagepack"
+        self.assertEqual(ed_outrider.RELEASES_LATEST, f"https://api.github.com/repos/{repo}/releases/latest")
+        self.assertEqual(ed_outrider.RELEASES_PAGE, f"https://github.com/{repo}/releases/latest")
+        release = {"tag_name": "v2026.11.15.1"}
+        self.assertIsNone(ed_outrider.newer_release(release, "2026.11.15.1"))
+        self.assertEqual(ed_outrider.newer_release(release, "2026.11.15")["url"], ed_outrider.RELEASES_PAGE)
+
     def test_install_kind(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(ed_outrider.install_kind(d, {}), "download")
