@@ -160,6 +160,18 @@ class Arranging(unittest.TestCase):
         self.assertTrue(set(O.TRACK_CODES) >= {"drawing", "behind", "hidden", "covered", "no_window", "no_wmctrl",
                                                "no_xprop", "no_tracker"})
 
+    def test_track_code_distinguishes_empty_live_panels_from_hidden_windows(self):
+        tracker = object()
+        front = T.WindowState(0, 0, 1920, 1080, True, True)
+        covered = T.WindowState(0, 0, 1920, 1080, False, True, covered=True)
+        empty = {"panels": []}
+        strip = {"panels": [{"id": "strip"}]}
+        self.assertEqual(W.track_code(tracker, front, True, empty), "no_panels")
+        self.assertEqual(W.track_code(tracker, covered, False, empty), "no_panels")
+        self.assertEqual(W.track_code(tracker, covered, False, strip), "covered")
+        self.assertEqual(W.track_code(tracker, front, True, strip), "drawing")
+        self.assertEqual(W.track_code(tracker, front, True, {"panels": [], "arrange": True}), "drawing")
+
     def test_windows_click_through_both_ways(self):
         """On Windows the click-through style is taken away for Arrange mode as well as added (it was only added)."""
         through = W.win_exstyle(0x100, True)

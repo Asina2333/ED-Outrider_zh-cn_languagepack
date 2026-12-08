@@ -62,6 +62,8 @@ t("Chinese overlay settings translate the controls and submit the native languag
       pill: {state: "wait", code: "loading", why: "Elite is loading"}, layout: {system: {corner: "nw"}}});
     assert.match(box.textContent, /显示覆盖层.*游戏正在加载/s);
     assert.match(box.textContent, /游戏内面板语言/);
+    const idle = cn.w.ovPillState({pill: {state: "wait", code: "no_panels", why: "English"}}, false);
+    assert.match(idle.why, /已启用的面板没有内容.*星系状态栏/);
     assert.match(box.querySelector(".ovlay").textContent, /在以下模式隐藏/);
     assert.equal(box.querySelector('[data-ovlay="system"][data-k="corner"]').selectedOptions[0].textContent, "左上");
     const select = box.querySelector('[data-ov="language"]');

@@ -287,9 +287,10 @@ def foot_list(v, warn=None):
 # ---- the page's overlay pill (S8): how the overlay is doing, in one word and a reason ----
 
 # what the overlay window sees, sent with each of its GETs as &w= (overlay_window.track_code)
-TRACK_CODES = ("drawing", "behind", "hidden", "covered", "no_window", "no_wmctrl", "no_xprop", "no_tracker")
+TRACK_CODES = ("drawing", "no_panels", "behind", "hidden", "covered", "no_window", "no_wmctrl", "no_xprop", "no_tracker")
 QUIET_S = 15   # s without a GET from a window that should be running: "not answering"
 TRACK_WHY = {"drawing": ("ok", "drawing over Elite"),
+             "no_panels": ("wait", "no enabled panel has content in this game state; enable System strip to show your current system"),
              "behind": ("wait", "Elite is not the active window"),   # the page: "behind this page" while it has the focus
              "hidden": ("wait", "Elite's window is minimised or on another desktop"),
              "covered": ("wait", "another window covers Elite's"),

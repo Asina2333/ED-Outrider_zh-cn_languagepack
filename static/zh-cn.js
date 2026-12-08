@@ -1597,6 +1597,7 @@ window.OUTRIDER_ZH_CN = Object.freeze({
   "overlay.pill": "覆盖层 {mark}",
   "overlay.health.behindPage": "游戏窗口在此网页后面",
   "overlay.health.drawing": "正在游戏窗口上绘制",
+  "overlay.health.no_panels": "当前游戏状态下，已启用的面板没有内容。可开启「星系状态栏」显示当前星系",
   "overlay.health.behind": "游戏窗口当前未处于活动状态",
   "overlay.health.hidden": "游戏窗口已最小化或位于其他桌面",
   "overlay.health.covered": "游戏窗口被其他窗口遮挡",

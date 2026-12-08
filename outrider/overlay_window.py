@@ -234,9 +234,9 @@ def should_show(st, data, active=False):
                 or (data.get("show_inactive") and not getattr(st, "covered", False)))
 
 
-def track_code(tracker, st, shown):
+def track_code(tracker, st, shown, data=None):
     """What the window sees, sent with each GET as &w= (S8; Outrider makes the page's overlay pill of it), one of
-    overlay.TRACK_CODES: shown over the game (drawing); the game's window found but not in front (behind), minimised or
+    overlay.TRACK_CODES: shown over the game (drawing), nothing to draw (no_panels); the game's window found but not in front (behind), minimised or
     on another desktop (hidden), covered by other windows (covered); no game window (no_window); the tools missing
     (no_wmctrl, no_xprop), or no tracker on this system (no_tracker)."""
     if tracker is None:
@@ -247,10 +247,13 @@ def track_code(tracker, st, shown):
         return "no_xprop"
     if st is None:
         return "no_window"
-    if shown:
-        return "drawing"
     if not st.is_visible:
         return "hidden"
+    # A visible game window does not imply any panels were built for the current flight state.
+    if data is not None and not (data.get("panels") or data.get("arrange") or data.get("test")):
+        return "no_panels"
+    if shown:
+        return "drawing"
     return "covered" if getattr(st, "covered", False) else "behind"
 
 
@@ -799,17 +802,18 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
             set_click_through(self, through)
 
         def follow(self):
+            data = feed.data
             if tracker:   # S25: asked whether the game is out of sight or covered only while it may show behind
-                tracker.inactive_checks = bool(feed.data and feed.data.get("show_inactive"))
+                tracker.inactive_checks = bool(data and data.get("show_inactive"))
             st = tracker.poll() if tracker else None
-            arranging = self.arranging()
+            arranging = bool(data and data.get("arrange"))
             if self.click_through == arranging:   # Arrange mode takes the mouse; otherwise every click goes to the game
                 self.apply_click_through(not arranging)
-            shown = should_show(st, feed.data, self.isActiveWindow())
-            feed.track = track_code(tracker, st, shown)
+            shown = should_show(st, data, self.isActiveWindow())
+            feed.track = track_code(tracker, st, shown, data)
             rect = overlay_tracking.native_rect_to_qt((st.x, st.y, st.width, st.height), screen_of(st)) if st else None
             feed.height = round(rect[3]) if rect else None   # the game window's height, as paint sees it
-            kind, ids = window_plan(feed.data, shown, arranging)
+            kind, ids = window_plan(data, shown, arranging)
             self.game = tuple(round(v) for v in rect) if rect else None
             for pid, pane in self.panes.items():
                 if pane.isVisible() and (kind != "panels" or pid not in ids):

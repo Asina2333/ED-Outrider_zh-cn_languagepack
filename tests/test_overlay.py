@@ -1779,6 +1779,16 @@ class Server(unittest.TestCase):
         self.assertEqual(text[1], "Sol 5 ly  ·  now 1  ·  max 2.0M  ·  🏁 first discovered  ·  9 bodies  ·  5/9 found  ·  🏁 4  ·  "
                                   "🗺 1/6  ·  Spansh ✗ (new to it)")   # C 1 is mapped
 
+    def test_normal_flight_uses_the_strip_without_a_target(self):
+        s = self.state
+        s.overlay_cfg.update(enabled=True, system_panel=True, body_panel=True, radar=True)
+        s.journals.handle({"event": "FSDJump", "timestamp": ed_outrider.iso_ts(1000), "StarSystem": "Sol",
+                           "SystemAddress": 77, "StarPos": [0, 0, 0]})
+        s.journals.status_json = {"live": True, "flags": ed_outrider.FLAG_IN_MAIN_SHIP, "gui_focus": 0}
+        self.assertEqual(s.overlay_panels(now=1010), [])
+        s.overlay_cfg["strip_panel"] = True
+        self.assertEqual([p["id"] for p in s.overlay_panels(now=1010)], ["strip"])
+
     def test_now_and_bio_show_anywhere(self):
         self.state.journals.handle({"event": "FSDJump", "timestamp": ed_outrider.iso_ts(1000), "StarSystem": "Drojau BJ-A a41-3",
                                     "SystemAddress": 77, "StarPos": [3, 4, 0]})
@@ -1895,6 +1905,9 @@ class Pill(unittest.TestCase):
         h = lambda **kw: O.health(**dict(dict(wanted=True, runner=run, track="drawing", quiet=1, started=True, live=True,
                                               loading=False), **kw))
         self.assertEqual(h(), {"state": "ok", "code": "drawing", "why": "drawing over Elite"})
+        idle = h(track="no_panels")
+        self.assertEqual((idle["state"], idle["code"]), ("wait", "no_panels"))
+        self.assertIn("System strip", idle["why"])
         self.assertIsNone(h(wanted=False))                     # the overlay off: no pill
         self.assertIsNone(h(runner=None))                      # no window run here (a server)
         word = lambda **kw: (h(**kw)["state"], h(**kw)["code"])
