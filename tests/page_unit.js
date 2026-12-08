@@ -98,6 +98,14 @@ t("Chinese interface language translates both device settings and falls back for
     assert.match(cn.w.planText({kind: "map", u: {body: "Talvik Reach 1", subtype: "Rocky body"}}),
       /绘图 <b>Talvik Reach 1<\/b> \(岩石天体\)/);
 
+    cn.w.eval(`bioData = {rows: [], counts: {aboard: 0, sold: 0, lost: 0},
+      totals: {aboard: 0, sold: 0, lost: 0}, codex: []}; renderBio()`);
+    assert.match(cn.w.document.getElementById("bioRows").textContent, /此时段没有采样记录/);
+    assert.match(cn.w.document.getElementById("codexRows").textContent, /此时段没有图鉴记录/);
+    assert.match(cn.w.document.getElementById("cStatus").textContent, /此时段共 0 条，新增 0 条/);
+    assert.match(cn.w.cmdrEngineeringHtml({unreadable: true}), /无法读取工程蓝图/);
+    assert.match(cn.w.cmdrEngineeringHtml({engineers: [{progress: "Unlocked"}]}), /已解锁 1／1 名工程师/);
+
     const plots = [...cn.w.document.querySelectorAll('input[name="hwyPlotter"]')];
     assert.equal(plots.find(el => el.value === "riches").parentElement.textContent, "Road to Riches");
     assert.match(plots.find(el => el.value === "riches").parentElement.title, /高价值天体/);

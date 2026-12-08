@@ -8193,10 +8193,10 @@ function renderBio() {
     if (typeof a === "number" || typeof c === "number") return dir * ((a ?? -1) - (c ?? -1));
     return dir * String(a ?? "").localeCompare(String(c ?? ""), undefined, {numeric: true}); });
   const n = b.counts, t = b.totals;
-  st.innerHTML = `${b.rows.length} sample runs · <span class="aboard">${n.aboard} aboard <b>${credits(t.aboard)} cr</b></span> · ` +
-    `<span class="sold"${b.sold_estimated ? ` title="partly estimated: sales from before Outrider kept what each entry paid"` : ""}>${n.sold} sold <b>${b.sold_estimated ? "≈" : ""}${credits(t.sold)} cr</b></span> · <span class="lost">${n.lost} lost <b>${credits(t.lost)} cr</b></span>` +
-    (n["in progress"] ? ` · <span class="progress">${n["in progress"]} in progress</span>` : "") +
-    (rows.length !== b.rows.length ? ` · showing ${rows.length}` : "");
+  st.innerHTML = `${uiText("bio.runs", "{count} sample runs", {count: b.rows.length})} · <span class="aboard">${uiText("bio.aboardCount", "{count} aboard", {count: n.aboard})} <b>${credits(t.aboard)} cr</b></span> · ` +
+    `<span class="sold"${b.sold_estimated ? ` title="${uiText("bio.estimated", "partly estimated: sales from before Outrider kept what each entry paid")}"` : ""}>${uiText("bio.soldCount", "{count} sold", {count: n.sold})} <b>${b.sold_estimated ? "≈" : ""}${credits(t.sold)} cr</b></span> · <span class="lost">${uiText("bio.lostCount", "{count} lost", {count: n.lost})} <b>${credits(t.lost)} cr</b></span>` +
+    (n["in progress"] ? ` · <span class="progress">${uiText("bio.progressCount", "{count} in progress", {count: n["in progress"]})}</span>` : "") +
+    (rows.length !== b.rows.length ? uiText("bio.showing", " · showing {count}", {count: rows.length}) : "");
   document.querySelectorAll("th[data-bsort]").forEach(h => h.classList.toggle("on", h.dataset.bsort === k));
   // compact2: the species goes under its genus, the variant (and the time) only in titles
   const species = r => (r.species || "").split(" ").slice(1).join(" ") || r.species || "";
@@ -8204,17 +8204,20 @@ function renderBio() {
       <td>${whenCell(r.ts)}</td><td>${sysCell(r.system)}</td><td>${esc(r.body)}</td><td>${esc(r.genus || "")}${species(r) ? `<div class="sf2 sub2">${esc(species(r))}</div>` : ""}</td>
       <td class="c2hide">${esc(species(r))}</td><td class="hide-sm c2hide">${esc((r.variant || "").split(" - ").pop())}</td>
       <td class="num c2hide">${r.samples}/3</td>
-      <td class="${r.state === "in progress" ? "progress" : r.state}" title="${r.sold_ts ? "sold " + when(r.sold_ts) : ""}">${dual(esc(r.state), esc(shortForm("state", r.state)),
-        {title: `${r.state} · ${r.samples}/3 samples`, s2: r.state === "in progress" ? `${r.samples}/3` : esc(r.state)})}</td>
+      <td class="${r.state === "in progress" ? "progress" : r.state}" title="${r.sold_ts ? esc(uiText("bio.soldWhen", "sold {date}", {date: when(r.sold_ts)})) : ""}">${dual(esc(uiText("bio.state." + r.state, r.state)), esc(uiText("bio.state." + r.state, shortForm("state", r.state))),
+        {title: uiText("bio.stateSamples", "{state} · {count}/3 samples", {state: uiText("bio.state." + r.state, r.state), count: r.samples}), s2: r.state === "in progress" ? `${r.samples}/3` : esc(uiText("bio.state." + r.state, r.state))})}</td>
       ${bioValueCell(r)}</tr>`).join("") ||
-    `<tr><td colspan="9" class="unk">${b.rows.length ? "Nothing matches the filter." : "No samples in this period."}</td></tr>`;
+    `<tr><td colspan="9" class="unk">${b.rows.length ? uiText("bio.noMatch", "Nothing matches the filter.") : uiText("bio.noSamples", "No samples in this period.")}</td></tr>`;
   const cx = b.codex.filter(c => !f || [c.name, c.category, c.region, c.system && c.system.name].some(x => (x || "").toLowerCase().includes(f)));
-  document.getElementById("cStatus").textContent = `· ${b.codex.length} in this period, ${b.codex.filter(c => c.new).length} new to your codex, ` +
-    `${credits(b.codex.reduce((s, c) => s + (c.voucher || 0), 0))} cr in vouchers`;
+  document.getElementById("cStatus").textContent = uiText("codex.periodSummary",
+    "· {total} in this period, {newEntries} new to your codex, {vouchers} cr in vouchers", {
+      total: b.codex.length, newEntries: b.codex.filter(c => c.new).length,
+      vouchers: credits(b.codex.reduce((s, c) => s + (c.voucher || 0), 0)),
+    });
   document.getElementById("codexRows").innerHTML = cx.map(c => `<tr><td>${whenCell(c.ts)}</td><td>${esc(c.name)}</td>
       <td class="hide-sm c2hide">${esc([c.category, c.subcategory].filter(Boolean).join(" · "))}</td><td class="hide-sm c2hide">${esc(c.region || "")}</td>
-      <td>${sysCell(c.system)}</td><td>${c.voucher ? dual(`💰 ${c.voucher.toLocaleString()} cr`, `💰 ${credits(c.voucher)}`) : c.new ? dual("✦ new", "✦") : ""}</td></tr>`).join("") ||
-    `<tr><td colspan="6" class="unk">No codex entries in this period.</td></tr>`;
+      <td>${sysCell(c.system)}</td><td>${c.voucher ? dual(`💰 ${c.voucher.toLocaleString()} cr`, `💰 ${credits(c.voucher)}`) : c.new ? dual(uiText("codex.new", "✦ new"), "✦") : ""}</td></tr>`).join("") ||
+    `<tr><td colspan="6" class="unk">${uiText("codex.empty", "No codex entries in this period.")}</td></tr>`;
 }
 // ---- the exobiology checklist (Bio/Geo -> Exo-Biology; GET api/checklist, outrider/checklist.py): every species the
 // rules know, by galactic region, with your best there and its colours found / possible; a species' panel with its
@@ -8682,7 +8685,7 @@ function renderHistory() {
   // S17: the trip 📋's records, at hand before the click (asked when they moved; after a failure, a minute later)
   if (ss && ss.since && !(REC.failed && Date.now() - REC.failed < 60000)) loadRecords(true);
   if (ss && ss.since) document.getElementById("histAll").insertAdjacentHTML("beforeend",
-    `<tr class="alltime sincesale" title="everything since your last sale to Universal Cartographics"><td><b>${dual("Since your last sale", "Since sale")}</b> <span class="unk">${ss.days} d<span class="c1hide"> · ${esc(ss.since.slice(0, 10))}</span></span>${diedHtml(ss)}` +
+    `<tr class="alltime sincesale" title="everything since your last sale to Universal Cartographics"><td><b>${dual(uiText("history.sinceSale", "Since your last sale"), uiText("history.sinceSaleShort", "Since sale"))}</b> <span class="unk">${ss.days} d<span class="c1hide"> · ${esc(ss.since.slice(0, 10))}</span></span>${diedHtml(ss)}` +
       ` <button type="button" class="mini" id="tripCopyMd" title="copy a short summary of this trip in Markdown, for Reddit or Discord">📋</button></td>
       <td class="num">${ss.jumps.toLocaleString()}</td><td class="num">${Math.round(ss.ly).toLocaleString()}</td><td class="num hide-sm c2hide">${ss.max_sol.toLocaleString()}</td>
       <td class="num">${ss.firsts}</td><td class="num hide-sm c2hide">${ss.bodies_first}</td><td class="num">${ss.mapped}</td>
@@ -8690,7 +8693,7 @@ function renderHistory() {
   if (car && car.Exploration) { const e = car.Exploration, o = car.Exobiology || {};
     document.getElementById("histAll").insertAdjacentHTML("beforeend",
       `<tr class="alltime career" title="the game's own statistics (your whole career, including journals Outrider never saw), as of ${esc((car.ts || "").slice(0, 10))}">
-        <td><b>Career</b> <span class="unk c1hide">game statistics</span></td><td class="num">${(e.Total_Hyperspace_Jumps || 0).toLocaleString()}</td>
+        <td><b>${uiText("history.career", "Career")}</b> <span class="unk c1hide">${uiText("history.gameStats", "game statistics")}</span></td><td class="num">${(e.Total_Hyperspace_Jumps || 0).toLocaleString()}</td>
         <td class="num">${Math.round(e.Total_Hyperspace_Distance || 0).toLocaleString()}</td><td class="num hide-sm c2hide" title="greatest distance from your start">${Math.round(e.Greatest_Distance_From_Start || 0).toLocaleString()}</td>
         <td class="num" title="systems visited">${(e.Systems_Visited || 0).toLocaleString()}</td><td class="num hide-sm c2hide"></td><td class="num" title="planets mapped (surface scans)">${(e.Planets_Scanned_To_Level_3 || 0).toLocaleString()}</td>
         <td class="num hide-sm">${(e.First_Footfalls || 0).toLocaleString()}</td><td class="num" title="organic species encountered">${(o.Organic_Species_Encountered || 0).toLocaleString()}</td>` +
@@ -8714,10 +8717,10 @@ function renderHistory() {
   // sale (every loss, if you have never sold) and Vista Genomics sales since it (L.current: its payout so far and
   // x5 check; every sale, for a player who sells only exobiology) would show nowhere
   const cur = (L.losses || []).filter(l => !(ss && ss.since) || l.ts > ss.since), ct = L.current, ctNote = ct ? tripBioText(ct) : "";
-  const curRow = !cur.length && !ct ? "" : `<tr class="curtrip${ctNote ? " hasnote" : ""}" title="since your last sale to Universal Cartographics: the trip ends at your next one"><td>${ss && ss.since ? dual(fmtD(ss.since), shortForm("day", fmtD(ss.since))) : "start"} → now</td>` +
+  const curRow = !cur.length && !ct ? "" : `<tr class="curtrip${ctNote ? " hasnote" : ""}" title="since your last sale to Universal Cartographics: the trip ends at your next one"><td>${ss && ss.since ? dual(fmtD(ss.since), shortForm("day", fmtD(ss.since))) : uiText("history.start", "start")} → ${uiText("history.now", "now")}</td>` +
     `<td class="num">${ss && ss.days != null ? ss.days : ""}</td><td class="num">${ss ? (ss.jumps || 0).toLocaleString() : ""}</td>` +
     `<td class="num hide-sm">${ss ? Math.round(ss.ly || 0).toLocaleString() : ""}</td><td class="num">${ss ? ss.firsts ?? "" : ""}</td>` +
-    (ct && ct.paid_bio ? `<td class="num" title="${credits(ct.paid_bio)} exobiology so far; cartographics not sold">${credits(ct.paid_bio)}</td>` : `<td class="num unk">not sold</td>`) +
+    (ct && ct.paid_bio ? `<td class="num" title="${credits(ct.paid_bio)} exobiology so far; cartographics not sold">${credits(ct.paid_bio)}</td>` : `<td class="num unk">${uiText("history.notSold", "not sold")}</td>`) +
     `<td class="num hide-sm c2hide"></td><td class="num hide-sm c2hide"></td><td class="num hide-sm c2hide"></td><td class="num hide-sm c2hide"></td><td>${lossHtml(cur)}</td></tr>` +
     (ctNote ? `<tr class="tripnote"><td colspan="11" class="unk">🧬 ${esc(ctNote)}</td></tr>` : "");
   document.getElementById("tripRows").innerHTML = curRow + (L.trips || []).map(t => {
@@ -14631,8 +14634,8 @@ function cmdrEngineeringHtml(d) {
     groups.get(b.module).push(`<h4 class="cmbp">${esc(glossaryName(b.name))}</h4>` + cmTable([["Grade"], ["Materials <span class=\"unk\">(held / one roll)</span>"], ["Rolls", 1], ["Engineers"]], grades.map(gradeRow)));
   }
   const open = k => q || CM.craft || CM.open[k];   // a filter shows what it found
-  if (d.unreadable) return `<div class="short">Blueprint table unreadable: resources/blueprints.json is missing or damaged (a fresh copy of Outrider brings it back).</div>`;
-  return `<div class="unk cmnote">${eng.length ? `${unlocked} of ${eng.length} engineers unlocked` : "no engineer on record yet"} · ship modules only: no experimental effects, suits or weapons</div>` +
+  if (d.unreadable) return `<div class="short">${uiText("engineering.unreadable", "Blueprint table unreadable: resources/blueprints.json is missing or damaged (a fresh copy of Outrider brings it back).")}</div>`;
+  return `<div class="unk cmnote">${eng.length ? uiText("engineering.unlocked", "{unlocked} of {total} engineers unlocked", {unlocked, total: eng.length}) : uiText("engineering.noEngineers", "no engineer on record yet")} · ${uiText("engineering.scope", "ship modules only: no experimental effects, suits or weapons")}</div>` +
     ([...groups].map(([mod, list]) => `<details class="cmmod" data-cmmod="${esc(mod)}"${open(mod) ? " open" : ""}><summary><b>${esc(glossaryName(mod))}</b> <span class="unk">${list.length} blueprint${list.length === 1 ? "" : "s"}</span></summary>${list.join("")}</details>`).join("")
       || `<div class="unk">${uiText("engineering.empty", "Nothing matches.")}</div>`);
 }
