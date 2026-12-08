@@ -82,7 +82,8 @@ async function tick() {
   const quiet = Date.now() - lastAnswer;
   if (quiet > QUIET_MS) {
     $("bar").classList.remove("busy");
-    $("text").textContent = uiText("starting.wait", "Outrider has not answered for {seconds} s", {seconds: Math.round(quiet / 1000)});
+    const seconds = Math.round(quiet / 1000);
+    $("text").textContent = uiText("starting.wait", `Outrider has not answered for ${seconds} s`, {seconds});
     $("readyHint").textContent = uiText("starting.timeout", "It may have stopped: its terminal (or data/outrider.log beside the database) says why. " +
       "This page keeps asking and opens by itself if it comes back.");
   }
