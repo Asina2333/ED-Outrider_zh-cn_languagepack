@@ -230,6 +230,17 @@ const releasePayloads = async () => {
       };
       const showUnsold = async (page, tablet, language) => {
         await page.waitForFunction(() => !!data.unsold && !data.unsold.error);
+        // The scratch server stays offline. Set the two seller results in the page as if a lookup had completed.
+        await page.evaluate(() => {
+          data.sellers = {
+            uc: {nearest: {name: "K7N-T1Z", system: "Nyeajaae OO-Z b45-1", distance: 1066,
+              carrier: true, age_days: 6, uc_share: 0.75},
+            station: {name: "Jaques Station", system: "Colonia", distance: 1279}},
+            vista: {nearest: {name: "T9K-0T7", system: "Nyeajaae FB-O b19-7", distance: 1157,
+              carrier: true, age_days: 8}},
+          };
+          renderUnsold();
+        });
         const tile = page.locator(tablet ? "#tabUnsold" : "#tUnsold");
         if (tablet) await tile.tap();
         else await tile.hover();
@@ -238,6 +249,10 @@ const releasePayloads = async () => {
         await title.waitFor({state: "visible"});
         assert.equal(await title.innerText(), language === "zh-CN" ? "未出售数据（估算）" : "Unsold data (estimate)");
         if (shots) await popup.screenshot({path: path.join(shots, `unsold-${tablet ? "tablet" : "desktop"}-${language}.png`)});
+        const popupText = await popup.innerText();
+        assert.match(popupText, language === "zh-CN" ? /最近出售地点/ : /Nearest places to sell/i);
+        assert.match(popupText, /Jaques Station.*Colonia/s);
+        assert.match(popupText, /75%/);
         const amounts = await popup.locator("li > b").allTextContents();
         const original = await page.evaluate(() => data.unsold.species[0]?.species);
         if (original) assert.ok((await popup.innerText()).includes(original));

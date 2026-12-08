@@ -9103,17 +9103,17 @@ function mapPopHtml(pt, touch = false) {
   const what = (c.id ?? String(c.id64)) === pt.id ? "you are here" : pt.first ? "you discovered it" : pt.visited ? (pt.edsm ? "visited (your EDSM flight log)" : "visited")
     : pt.kind === "route" ? "only in your route plots" : pt.scanned ? "known, has scanned bodies"
     : pt.kind === undefined ? (pt.carrier ? `your carrier ${esc(pt.carrier)} is here` : boost) : "no scan data";
-  const what2 = what + (pt.carrier && !what.includes("carrier") ? ` · your carrier ${esc(pt.carrier)} is here` : "") + (boost && what !== boost ? " · " + boost : "");
+  const what2 = uiText("map.detail.status." + what, what) + (pt.carrier && !what.includes("carrier") ? ` · your carrier ${esc(pt.carrier)} is here` : "") + (boost && what !== boost ? " · " + boost : "");
   const b = bmMap()[pt.id];
-  return `<h3>${esc(pt.name)}</h3><div>${dd.toFixed(2)} ly away${what2 ? ` · ${what2}` : ""}</div>` +
-    (pt.star ? `<div>main star: <span class="mono">${esc(pt.star)}</span></div>` : "") +
-    (pt.arrived ? `<div class="unk">on your path: arrived ${esc(pt.arrived.replace("T", " ").replace("Z", ""))}</div>` : "") +
+  return `<h3>${esc(pt.name)}</h3><div>${uiText("map.detail.away", "{distance} ly away", {distance: dd.toFixed(2)})}${what2 ? ` · ${what2}` : ""}</div>` +
+    (pt.star ? `<div>${uiText("map.detail.star", "main star:")} <span class="mono">${esc(pt.star)}</span></div>` : "") +
+    (pt.arrived ? `<div class="unk">${uiText("map.detail.arrived", "on your path: arrived")} ${esc(pt.arrived.replace("T", " ").replace("Z", ""))}</div>` : "") +
     (pt.onroute ? `<div class="unk">${esc(pt.onroute)}</div>` : "") +
     (pt.work ? `<div class="unk">${esc(pt.work.text)}</div>` : "") +
-    (b ? `<div class="sec">★ ${esc(b.note) || "bookmarked"}</div>` : "") +
+    (b ? `<div class="sec">★ ${esc(b.note) || uiText("bookmarks.marked", "bookmarked")}</div>` : "") +
     (!touch ? `<div class="sec unk">${mapClickWords(pt)}</div>` : `<div class="sec mapacts">` +
-      (mapAimable(pt) && canAim() ? `<button type="button" class="mini" data-aim="next" data-route="system" data-aimid="${esc(String(pt.id))}">${mk("destination")}Target</button> ` : "") +
-      `<button type="button" class="mini" data-mapcopy="${esc(pt.name)}">Copy name</button>${plotBtn(pt.name)}</div>`);   // S5-S5
+      (mapAimable(pt) && canAim() ? `<button type="button" class="mini" data-aim="next" data-route="system" data-aimid="${esc(String(pt.id))}">${mk("destination")}${uiText("map.detail.target", "Target")}</button> ` : "") +
+      `<button type="button" class="mini" data-mapcopy="${esc(pt.name)}">${uiText("body.copy", "Copy name")}</button>${plotBtn(pt.name)}</div>`);   // S5-S5
 }
 // S9-S26: the Map's "work left" colouring, from what Left behind (at its own radius) and My firsts already load:
 // {by: {id: {kind: lost | left | unsold, text}}, radius, loading}. The worst wins a system's colour (lost, then left
@@ -11399,7 +11399,9 @@ document.getElementById("sRows").addEventListener("click", e => {
 function renderSearch(bms) {
   const st = document.getElementById("sStatus"), table = document.getElementById("sTable");
   if (!search) { st.textContent = ""; table.hidden = true; return; }
-  st.innerHTML = esc(search.status) + (search.sparse && !search.running
+  const status = search.running ? uiText("search.running", "{original}", {original: search.status}) : search.status;
+  st.title = status !== search.status ? search.status : "";
+  st.innerHTML = esc(status) + (search.sparse && !search.running
     ? ` <button type="button" id="sOnline" class="go" style="margin-left:8px">${uiText("search.retryOnline", "Search Spansh (online) instead")}</button>` : "");
   st.classList.toggle("busy", !!search.running);
   const ob = document.getElementById("sOnline");
@@ -11412,7 +11414,7 @@ function renderSearch(bms) {
   document.getElementById("sRows").innerHTML = rows.map(r => `<tr>
       <td class="bmcell">${bmIcon(r.id, r.name, bms || bmMap())}${sweepTick(r.name)}</td>
       <td class="name" data-name="${esc(r.name)}" title="click to copy">${nameWords(r.name)}${/^\d+$/.test(String(r.id)) ? sysAimBtn(r.name, r.id) : ""}${firstsIcon(r.firsts)}${r.visited
-        ? `<span class="badge s-visited">visited</span>` : ""}</td>
+        ? `<span class="badge s-visited">${uiText("search.visited", "visited")}</span>` : ""}</td>
       <td class="num dist"${r.from_you != null ? ` title="${r.from_you.toFixed(2)} ly from you"` : ""}>${r.distance.toFixed(2)}</td>
       <td class="matches">${Object.entries(r.matches).map(([k, hits]) =>
         `<div><span class="mlbl">${esc(uiText("search.match." + k, sLabels[k] || k))}</span>${hits.map(h => hitHtml(h, r.id)).join("; ")}</div>`).join("")}</td></tr>`).join("");
@@ -16168,7 +16170,7 @@ async function loadServerSettings() {
   let c;
   try { c = await apiJson("api/config"); } catch { c = {error: "Outrider not reachable"}; }
   if (gen !== SRV_LOAD.gen) return;
-  if (!c || c.error) { box.innerHTML = `<div class="hint warnc">Cannot read the server's settings: ${esc((c && c.error) || "?")}</div>`; return; }
+  if (!c || c.error) { box.innerHTML = `<div class="hint warnc">${uiText("settings.serverRead", "Cannot read the server's settings:")} ${esc((c && c.error) || "?")}</div>`; return; }
   const human = k => k.replace(/_/g, " ").replace(/^./, x => x.toUpperCase());
   // the payload's commanders, read here: inside field() `data` is the field's own attributes (the agents' docs sweep,
   // 2026-10-31: Choose… was never drawn)
@@ -16176,16 +16178,16 @@ async function loadServerSettings() {
   const field = (sec, k) => {
     const id = `srv-${sec}-${k.key}`, data = `id="${id}" data-sec="${esc(sec)}" data-key="${esc(k.key)}" data-kind="${k.kind}"`;
     const v = k.value;
-    if (k.secret) return `<input type="password" ${data} data-secret="1" autocomplete="new-password" placeholder="${k.set ? "set (type to change)" : "not set"}">` +
-      (k.set ? ` <label class="inl"><input type="checkbox" data-clear="${id}"> remove it</label>` : "");
+    if (k.secret) return `<input type="password" ${data} data-secret="1" autocomplete="new-password" placeholder="${k.set ? uiText("settings.secretSet", "set (type to change)") : uiText("settings.secretUnset", "not set")}">` +
+      (k.set ? ` <label class="inl"><input type="checkbox" data-clear="${id}"> ${uiText("settings.secretRemove", "remove it")}</label>` : "");
     if (k.kind === "bool") return `<input type="checkbox" ${data}${v ? " checked" : ""}>`;
     if (k.kind === "choices") return `<select ${data}>${k.choices.map(c => `<option value="${esc(c)}"${c === v ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
     if (k.kind === "int" || k.kind === "float") return `<input type="number" step="${k.kind === "int" ? "1" : "any"}" ${data} value="${esc(v)}">`;
-    if (k.kind === "lines") return `<textarea rows="${Math.min(6, Math.max(2, v.length + 1))}" ${data} placeholder="one per line">${esc(v.join("\n"))}</textarea>`;
-    if (k.kind === "numbers") return `<input type="text" ${data} value="${esc(v.join(", "))}" placeholder="numbers, comma separated">`;
+    if (k.kind === "lines") return `<textarea rows="${Math.min(6, Math.max(2, v.length + 1))}" ${data} placeholder="${uiText("settings.onePerLine", "one per line")}">${esc(v.join("\n"))}</textarea>`;
+    if (k.kind === "numbers") return `<input type="text" ${data} value="${esc(v.join(", "))}" placeholder="${uiText("settings.numbers", "numbers, comma separated")}">`;
     // [journals] commander: typed, or picked from the commanders the journals hold (saved and restarted at once)
     if (sec === "journals" && k.key === "commander" && cmdrsKnown)
-      return `<input type="text" ${data} value="${esc(v)}"> <button type="button" class="mini" data-cmdrpick>Choose…</button>`;
+      return `<input type="text" ${data} value="${esc(v)}"> <button type="button" class="mini" data-cmdrpick>${uiText("settings.choose", "Choose…")}</button>`;
     if (k.kind === "table") return `<textarea rows="2" ${data} placeholder='{"Name": "KEY_..."}'>${esc(Object.keys(v).length ? JSON.stringify(v) : "")}</textarea>`;
     return `<input type="text" ${data} value="${esc(v)}">`;
   };
@@ -16201,12 +16203,12 @@ async function loadServerSettings() {
     `<div class="hint">Saved in <code>${esc(c.path)}</code>${c.exists ? "" : " (made when you first save)"}. Outrider uses them from its next start;
     the previous file is kept beside it as <code>.bak</code>. Paths may be relative to the Outrider folder. The settings with a section of their
     own (the voice, the thresholds, auto honk and the co-pilot button, auto-target, the overlay, uploads) are set there.</div>` +
-    (c.problems && c.problems.length ? `<div class="hint warnc">The file has problems (defaults used): ${c.problems.map(esc).join("; ")}</div>` : "") +
+    (c.problems && c.problems.length ? `<div class="hint warnc">${uiText("settings.configError", "The file has problems (defaults used):")} ${c.problems.map(esc).join("; ")}</div>` : "") +
     (c.groups || []).map(g => {
       const want = srvWant && g.keys.some(k => k.section === srvWant.section && (!srvWant.key || k.key === srvWant.key));
       if (want) SRV_SET_OPEN[g.group] = true;
-      return `<details class="srvsec" data-srvsec="${esc(g.group)}"${SRV_SET_OPEN[g.group] ? " open" : ""}><summary>${esc(g.title)}</summary>` +
-        g.keys.map(k => `<div class="srvrow"><label for="srv-${esc(k.section)}-${esc(k.key)}">${esc(human(k.key))} <code>[${esc(k.section)}] ${esc(k.key)}</code>` +
+      return `<details class="srvsec" data-srvsec="${esc(g.group)}"${SRV_SET_OPEN[g.group] ? " open" : ""}><summary>${esc(uiText("settings.serverGroup." + g.group, g.title))}</summary>` +
+        g.keys.map(k => `<div class="srvrow"><label for="srv-${esc(k.section)}-${esc(k.key)}">${esc(uiText("settings.field." + k.section + "." + k.key, human(k.key)))} <code>[${esc(k.section)}] ${esc(k.key)}</code>` +
           `${k.set || k.secret ? "" : ` <span class="unk">(default)</span>`}</label><div class="srvin">${field(k.section, k)}` +
           `${k.help ? `<div class="hint">${esc(k.help)}</div>` : ""}${k.section === "server" && k.key === "host" ? listenHtml(c.listen) : ""}</div></div>`).join("") + `</details>`;
     }).join("") +
@@ -16694,15 +16696,15 @@ function renderBackups() {
   box.innerHTML = (r.folder ? `<div class="hint">In <code>${esc(r.folder)}</code>, newest first: the newest ${esc(r.keep)} are kept. ` +
       (every > 0 ? `Automatic at start when the last is over ${every} day${every === 1 ? "" : "s"} old, and when the game quits;` : "Automatic backups are off;") +
       ` one is always taken before a journal re-read.</div>` : "") +
-    (r.error ? `<div class="hint warnc">Cannot list the backups: ${esc(r.error)}</div>` : "") + backupSpaceHtml(r.space) +
-    (rows.length ? `<table class="bklist"><thead><tr><th>Backup</th><th>Made</th><th>Size</th></tr></thead><tbody>` + rows.map(b => {
+    (r.error ? `<div class="hint warnc">${uiText("backup.listError", "Cannot list the backups:")} ${esc(r.error)}</div>` : "") + backupSpaceHtml(r.space) +
+    (rows.length ? `<table class="bklist"><thead><tr><th>${uiText("backup.table.name", "Backup")}</th><th>${uiText("backup.table.time", "Made")}</th><th>${uiText("backup.table.size", "Size")}</th></tr></thead><tbody>` + rows.map(b => {
       const k = BK_KIND[b.kind];
       return `<tr data-bk="${esc(b.name)}"${b.name === bk.pick ? ` class="sel" aria-selected="true"` : ""} tabindex="0" title="click: the command below restores this one">` +
         `<td><code>${esc(b.name)}</code>${k ? ` <span class="bkkind ${esc(b.kind)}" title="${esc(k[1])}">${esc(k[0])}</span>` : ""}</td>` +
         `<td>${esc(when(b.ts))}</td><td class="num">${(b.size / 1e6).toFixed(1)} MB</td></tr>`;
-    }).join("") + `</tbody></table>` : r.error ? "" : `<div class="hint">No backups yet.</div>`) +
-    `<div class="btns"><button type="button" id="srvBackupBtn"${r.running ? " disabled" : ""}>Back up now</button>` +
-    `<span class="hint">${r.running ? "backing up…" : ""}</span></div>` +
+    }).join("") + `</tbody></table>` : r.error ? "" : `<div class="hint">${uiText("backup.empty", "No backups yet.")}</div>`) +
+    `<div class="btns"><button type="button" id="srvBackupBtn"${r.running ? " disabled" : ""}>${uiText("backup.do", "Back up now")}</button>` +
+    `<span class="hint">${r.running ? uiText("backup.busy", "backing up…") : ""}</span></div>` +
     (pick ? `<div class="bkcmd"><div class="hint">To restore <b>${esc(pick.name)}</b>: ${docker ? "in the folder with docker-compose.yml, run" : "stop Outrider, then run"}</div>` +
       `<div class="bkline"><code id="bkCmd">${esc(pick.command)}</code> <button type="button" id="bkCopy">Copy</button></div>` +
       `<div class="hint">It checks the zip first and keeps the database it replaces beside it (<code>…pre-restore-&lt;date-time&gt;</code>).` +

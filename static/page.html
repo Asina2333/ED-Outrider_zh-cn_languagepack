@@ -1080,12 +1080,12 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     </details>
     <details class="setsec" data-sec-key="sharing" data-chip="Sharing"><summary><span data-i18n-text="settings.section.sharing">Sharing these settings</span> <span class="sum-note" data-i18n-text="settings.note.sharing">export, import, defaults for new browsers</span></summary>
       <div class="opts inline">
-        <button type="button" class="try" id="settingsExport" data-blobsave title="download this browser's settings as a file">Export settings</button>
+        <button type="button" class="try" id="settingsExport" data-blobsave title="download this browser's settings as a file"><span data-i18n-text="settings.export">Export settings</span></button>
         <span class="nosave" hidden>Export settings from a browser on the PC</span>
-        <button type="button" class="try" id="settingsImport" data-picker title="load settings from an exported file (the page reloads)">Import settings…</button>
+        <button type="button" class="try" id="settingsImport" data-picker title="load settings from an exported file (the page reloads)"><span data-i18n-text="settings.import">Import settings…</span></button>
         <input type="file" id="settingsFile" accept=".json,application/json" hidden>
         <span class="nopicker" hidden>Import settings from a browser on the PC</span>
-        <button type="button" class="try" id="settingsServer" title="save these settings on the server: a browser uses them for anything it has not set itself">Use these for new browsers</button>
+        <button type="button" class="try" id="settingsServer" title="save these settings on the server: a browser uses them for anything it has not set itself"><span data-i18n-text="settings.default">Use these for new browsers</span></button>
         <button type="button" class="try" id="settingsServerClear" hidden>stop</button>
       </div>
       <div class="hint" id="settingsHint">Thresholds, alert choices, personalities, "Call me" names, speed, sorts and filters live in this browser.
@@ -1093,15 +1093,15 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         The view, layouts, the search form and which screen speaks stay per device. The voice (and each personality's) is kept by the server already.</div>
     </details>
     <details class="setsec" data-sec-key="server" data-chip="Server" id="serverSettings"><summary><span data-i18n-text="settings.section.server">Server settings</span> <span class="sum-note" data-i18n-text="settings.note.server">the config file: network and password, files and backups, online checks, Nearby, Plot Route, the voice's AI</span></summary>
-      <div class="srvtop"><b>Outrider <span id="srvVersion"></span></b> · <button type="button" id="srvLogBtn" title="what Outrider has printed in its terminal since it started (and saved beside its database)">Show log</button>
-        · <button type="button" id="srvRestartBtn" data-restart>Restart</button> <span id="srvRestartMsg" class="hint" role="status"></span></div>
-      <details class="srvbk" id="srvBackups" data-find-block="backups"><summary>Backups <span class="sum-note">the zips Outrider made, and the command that puts one back</span></summary>
-        <div id="srvBackupsBody"><div class="hint">loading…</div></div>
+      <div class="srvtop"><b>Outrider <span id="srvVersion"></span></b> · <button type="button" id="srvLogBtn" title="what Outrider has printed in its terminal since it started (and saved beside its database)"><span data-i18n-text="settings.log">Show log</span></button>
+        · <button type="button" id="srvRestartBtn" data-restart><span data-i18n-text="common.restart">Restart</span></button> <span id="srvRestartMsg" class="hint" role="status"></span></div>
+      <details class="srvbk" id="srvBackups" data-find-block="backups"><summary><span data-i18n-text="settings.backups">Backups</span> <span class="sum-note">the zips Outrider made, and the command that puts one back</span></summary>
+        <div id="srvBackupsBody"><div class="hint"><span data-i18n-text="common.loading">loading…</span></div></div>
       </details>
-      <details class="srvbk" id="srvService" data-find-block="start with this computer service"><summary>Start with this computer <span class="sum-note">Outrider as a service: no terminal to keep open</span></summary>
-        <div id="srvServiceBody"><div class="hint">loading…</div></div>
+      <details class="srvbk" id="srvService" data-find-block="start with this computer service"><summary><span data-i18n-text="settings.autostart">Start with this computer</span> <span class="sum-note">Outrider as a service: no terminal to keep open</span></summary>
+        <div id="srvServiceBody"><div class="hint"><span data-i18n-text="common.loading">loading…</span></div></div>
       </details>
-      <div id="serverSettingsBody" class="srvset"><div class="hint">loading…</div></div>
+      <div id="serverSettingsBody" class="srvset"><div class="hint"><span data-i18n-text="common.loading">loading…</span></div></div>
     </details>
     <details id="speechLogBox" class="speechlog setsec" data-sec-key="log" data-chip="Spoken lines"><summary><span data-i18n-text="settings.section.log">Spoken lines</span> <span class="sum-note" data-i18n-text="settings.note.log">the last 100 alerts in this window and what became of each</span></summary>
       <div class="hint">Newest first: said, cut short, dropped (waited too long, you left the system, replaced by newer news, a cooldown, hushed) or
