@@ -3,8 +3,7 @@ name: Verify ED Outrider on Linux
 on:
   push:
     branches:
-      - ci/verify-linux
-      - 'i18n/**'
+      - main
 
 permissions:
   contents: read
