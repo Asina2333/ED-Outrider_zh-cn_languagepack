@@ -33,6 +33,11 @@ jobs:
         run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
       - name: Install Chromium for layout tests
         run: npx --no-install playwright install --with-deps chromium
+      - name: Prepare optional resources used by the tests
+        run: |
+          python -c "from outrider import bio; bio.update_colours(bio.RULES_FILE)"
+          mkdir -p data/piper-voices
+          python -m piper.download_voices --download-dir data/piper-voices en_GB-cori-medium
       - name: Run verification
         run: bash scripts/verify.sh
         env:
