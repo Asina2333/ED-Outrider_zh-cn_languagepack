@@ -624,18 +624,18 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     <label class="tb-row"><span data-i18n-text="settings.textSize">Text size </span><select id="tabTextScale"><option value="0.8">80 %</option><option value="0.9">90 %</option><option value="1">100 %</option><option value="1.1">110 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option></select></label>
     <label class="tb-row"><input type="checkbox" id="tabDim"><span data-i18n-text="settings.dim"> Dim the screen</span></label>
     <label class="tb-row" id="tabEmblemRow"><input type="checkbox" id="tabEmblem"><span data-i18n-text="settings.emblem"> Show the theme's emblem</span></label>
-    <label class="tb-row" id="tabRailRow"><input type="checkbox" id="tabRailOn"> Show the game controls <span class="tb-note">the ship, SRV and on-foot buttons on the right; off gives the pages the whole width (a second tablet, say)</span></label>
-    <label class="tb-row"><input type="checkbox" id="tabAudio"><span data-i18n-text="settings.play"> Play alerts here </span><span class="tb-note">the voice and the alert sounds, on this tablet, even when a PC browser plays them too</span></label>
+    <label class="tb-row" id="tabRailRow"><input type="checkbox" id="tabRailOn"> <span data-i18n-text="settings.form.tabletControls">Show the game controls</span> <span class="tb-note" data-i18n-text="settings.form.tabletControlsHelp">the ship, SRV and on-foot buttons on the right; off gives the pages the whole width (a second tablet, say)</span></label>
+    <label class="tb-row"><input type="checkbox" id="tabAudio"><span data-i18n-text="settings.play"> Play alerts here </span><span class="tb-note" data-i18n-text="settings.form.tabletAudioHelp">the voice and the alert sounds, on this tablet, even when a PC browser plays them too</span></label>
     <div class="tb-acts" id="tabAlertsRow" hidden><button type="button" id="tabAlertsBtn" class="tb-btn"><span data-i18n-text="settings.chooseAlerts">Choose alerts…</span></button></div>
     <div class="tb-acts"><button type="button" id="tabCmdsBtn" class="tb-btn" title="what you can ask by voice, and the phrases that ask it"><span data-i18n-text="settings.voiceCommands">Voice commands…</span></button></div>
-    <dl class="tb-facts"><dt>Screen</dt><dd id="tabViewport"></dd><dt>App</dt><dd id="tabAppVer"></dd><dt>Sign-in</dt><dd id="tabSignState"></dd>
-      <dt>Project</dt><dd><a href="https://github.com/weslocke/ED-Outrider" target="_blank" rel="noopener">ED Outrider on GitHub ↗</a> <span id="tabOutVer" class="unk"></span><br>
+    <dl class="tb-facts"><dt data-i18n-text="settings.form.screen">Screen</dt><dd id="tabViewport"></dd><dt data-i18n-text="settings.form.tabletAppLabel">App</dt><dd id="tabAppVer"></dd><dt data-i18n-text="settings.form.tabletSignIn">Sign-in</dt><dd id="tabSignState"></dd>
+      <dt data-i18n-text="settings.form.tabletProject">Project</dt><dd><a href="https://github.com/weslocke/ED-Outrider" target="_blank" rel="noopener">ED Outrider on GitHub ↗</a> <span id="tabOutVer" class="unk"></span><br>
         <a href="https://github.com/weslocke/ED-Outrider-Android" target="_blank" rel="noopener">The Android app on GitHub ↗</a></dd></dl>
     <div class="tb-acts"><button type="button" id="tabSignOut" class="tb-btn"><span data-i18n-text="settings.signOut">Sign out</span></button></div>
-    <div id="tabAppBox" hidden><h3 class="tb-sub">Tablet app</h3>
-      <div class="tb-acts"><button type="button" id="tabAppServer" class="tb-btn">Server…</button><button type="button" id="tabAppVoice" class="tb-btn">Voice…</button><button type="button" id="tabAppMenu" class="tb-btn">App menu…</button></div>
-      <p class="tb-note">The app's own screens: which Outrider it connects to, the wake word and the headset button, its menu.</p></div>
-    <p class="tb-note">Voice, sounds, auto honk, auto-target and backups are set on the PC.</p>
+    <div id="tabAppBox" hidden><h3 class="tb-sub" data-i18n-text="settings.form.tabletApp">Tablet app</h3>
+      <div class="tb-acts"><button type="button" id="tabAppServer" class="tb-btn" data-i18n-text="settings.form.tabletServer">Server…</button><button type="button" id="tabAppVoice" class="tb-btn" data-i18n-text="settings.form.tabletAppVoice">Voice…</button><button type="button" id="tabAppMenu" class="tb-btn" data-i18n-text="settings.form.tabletMenu">App menu…</button></div>
+      <p class="tb-note" data-i18n-text="settings.form.tabletAppHelp">The app's own screens: which Outrider it connects to, the wake word and the headset button, its menu.</p></div>
+    <p class="tb-note" data-i18n-text="settings.form.tabletPcHelp">Voice, sounds, auto honk, auto-target and backups are set on the PC.</p>
     <p class="tb-note tb-credits">Theme emblems: assets borrowed from Elite Dangerous, with permission of Frontier Developments plc;
       the Babylon 5 (© Warner Bros.) and Star Wars (Lucasfilm) emblems are fan redrawings and Wikimedia Commons files,
       unofficial non-commercial fan use (credits and licences: static/emblems/CREDITS.txt).</p>
@@ -643,9 +643,9 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
 </dialog>
 <dialog id="tabAlerts" class="tb-sheet tb-alerts" aria-labelledby="tabAlertsTitle">
   <form method="dialog">
-    <div class="tb-sheethead"><h2 id="tabAlertsTitle">Alerts on this tablet</h2><button type="button" data-close class="tb-btn" aria-label="close">✕</button></div>
-    <p class="tb-note">What this tablet says and plays with Play alerts here. The PC's browser keeps its own choices.</p>
-    <div class="tb-acts"><button type="button" id="tabAlertsCopy" class="tb-btn" hidden>Copy the PC's saved choices</button></div>
+    <div class="tb-sheethead"><h2 id="tabAlertsTitle" data-i18n-text="settings.form.tabletTitle">Alerts on this tablet</h2><button type="button" data-close class="tb-btn" aria-label="close">✕</button></div>
+    <p class="tb-note" data-i18n-text="settings.form.tabletAlertHelp">What this tablet says and plays with Play alerts here. The PC's browser keeps its own choices.</p>
+    <div class="tb-acts"><button type="button" id="tabAlertsCopy" class="tb-btn" hidden data-i18n-text="settings.form.tabletCopy">Copy the PC's saved choices</button></div>
     <div id="tabAlertList" class="tb-alertlist"></div>
   </form>
 </dialog>
@@ -664,263 +664,263 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
   <form method="dialog">
     <div class="sethead"><h3 id="settingsTitle"><span data-i18n-text="settings.title">Settings</span></h3>
       <span class="setfind"><input type="search" id="setFind" placeholder="Find a setting…" data-i18n-placeholder="settings.find" aria-label="find a setting" data-i18n-aria-label="settings.findAria" autocomplete="off"
-        title="a word of a setting's name, its help or its config key: only what matches shows"> <span id="setFindMsg" class="hint" role="status"></span></span>
+        title="a word of a setting's name, its help or its config key: only what matches shows" data-i18n-title="settings.help.settingsFind"> <span id="setFindMsg" class="hint" role="status"></span></span>
       <span class="setlinks"><a href="https://github.com/weslocke/ED-Outrider" target="_blank" rel="noopener" title="ED Outrider on GitHub: the source, releases, the README and issues">GitHub ↗</a> <span id="setVersion" class="unk"></span></span>
-      <span class="setfold"><button type="button" id="setOpenAll" title="open every section"><span data-i18n-text="settings.open">open all</span></button><button type="button" id="setCloseAll" title="close every section"><span data-i18n-text="settings.close">close all</span></button></span>
+      <span class="setfold"><button type="button" id="setOpenAll" title="open every section" data-i18n-title="settings.help.openEvery"><span data-i18n-text="settings.open">open all</span></button><button type="button" id="setCloseAll" title="close every section" data-i18n-title="settings.help.closeEvery"><span data-i18n-text="settings.close">close all</span></button></span>
       <button type="button" data-close class="primary"><span data-i18n-text="settings.done">Done</span></button>
       <nav id="alertChips" class="chips" aria-label="sections" data-i18n-aria-label="settings.sections"></nav></div>
     <div class="setbody">
     <details class="setsec" data-sec-key="alerts" data-chip="Alerts" id="alertsSettings"><summary><span data-i18n-text="settings.section.alerts">Alerts</span> <span class="sum-note" data-i18n-text="settings.note.alerts">what happens for each alert</span></summary>
-      <label class="master"><input type="checkbox" data-alert="enabled"> Desktop notifications (the browser will ask permission once)</label>
-      <table id="alertTable" class="alerttable"><thead><tr><th>Alert</th><th title="desktop notification">notify</th>
-        <th title="its sound (when 🔊 is on)">sound</th><th title="spoken (when 🗣 is on)">speak</th>
-        <th class="acrew" hidden title="the crew member who says it (Settings → Voice → Crew)">crew <span class="reset" data-reset="crewRows" title="every alert back to the crew member it starts with (marked · default); names, voices and personalities stay">(Revert to Crew Defaults)</span></th></tr></thead><tbody id="alertOpts"></tbody></table>
-      <div class="hint">Alerts only fire for something out of the ordinary. The tab title also carries the current state, so a background tab still tells you something.</div>
-      <div data-find="defaults.sounds" class="opts inline">Try the alert sounds:
-        <button type="button" class="try" data-try="fanfare" title="a brand-new discovery">▶ new</button>
-        <button type="button" class="try" data-try="upbeat" title="known but not fully scanned">▶ unscanned</button>
-        <button type="button" class="try" data-try="thud" title="visited or fully scanned">▶ known</button>
-        <button type="button" class="try" data-try="alert" title="leaving with unfinished work, fuel">▶ alert</button>
-        <button type="button" class="try" data-try="find" title="a valuable body just scanned">▶ find</button>
-        <button type="button" class="try" data-try="cash" title="docked with data to sell, a sale">▶ cash</button>
-        <button type="button" class="try" data-try="chime" title="carrier, codex">▶ chime</button>
-        <button type="button" class="try" data-try="routine" title="a routine system (Routine systems: sound only)">▶ routine</button>
-        <button type="button" class="try" data-try="danger" title="hull, heat, interdiction">▶ danger</button>
-        <button type="button" class="try" id="trySpeak" title="spoken alerts">▶ voice</button>
+      <label class="master"><input type="checkbox" data-alert="enabled"> <span data-i18n-text="settings.form.desktopNotify">Desktop notifications (the browser will ask permission once)</span></label>
+      <table id="alertTable" class="alerttable"><thead><tr><th data-i18n-text="settings.form.alertColumn">Alert</th><th title="desktop notification" data-i18n-text="settings.form.notify" data-i18n-title="settings.help.alertNotify">notify</th>
+        <th title="its sound (when 🔊 is on)" data-i18n-text="settings.form.sound" data-i18n-title="settings.help.alertSoundColumn">sound</th><th title="spoken (when 🗣 is on)" data-i18n-text="settings.form.speak" data-i18n-title="settings.help.alertSpeakColumn">speak</th>
+        <th class="acrew" hidden title="the crew member who says it (Settings → Voice → Crew)" data-i18n-title="settings.help.alertCrewColumn"><span data-i18n-text="settings.form.crew">crew</span> <span class="reset" data-reset="crewRows" title="every alert back to the crew member it starts with (marked · default); names, voices and personalities stay" data-i18n-text="settings.form.crewDefault" data-i18n-title="settings.help.alertCrewRestore">(Revert to Crew Defaults)</span></th></tr></thead><tbody id="alertOpts"></tbody></table>
+      <div class="hint" data-i18n-text="settings.form.alertHelp">Alerts only fire for something out of the ordinary. The tab title also carries the current state, so a background tab still tells you something.</div>
+      <div data-find="defaults.sounds" class="opts inline"><span data-i18n-text="settings.form.trySounds">Try the alert sounds:</span>
+        <button type="button" class="try" data-try="fanfare" title="a brand-new discovery" data-i18n-text="settings.form.newSound" data-i18n-title="settings.help.tryNew">▶ new</button>
+        <button type="button" class="try" data-try="upbeat" title="known but not fully scanned" data-i18n-text="settings.form.unscannedSound" data-i18n-title="settings.help.tryUnscanned">▶ unscanned</button>
+        <button type="button" class="try" data-try="thud" title="visited or fully scanned" data-i18n-text="settings.form.knownSound" data-i18n-title="settings.help.tryKnown">▶ known</button>
+        <button type="button" class="try" data-try="alert" title="leaving with unfinished work, fuel" data-i18n-text="settings.form.alertSound" data-i18n-title="settings.help.tryAlert">▶ alert</button>
+        <button type="button" class="try" data-try="find" title="a valuable body just scanned" data-i18n-text="settings.form.findSound" data-i18n-title="settings.help.tryFind">▶ find</button>
+        <button type="button" class="try" data-try="cash" title="docked with data to sell, a sale" data-i18n-text="settings.form.cashSound" data-i18n-title="settings.help.tryCash">▶ cash</button>
+        <button type="button" class="try" data-try="chime" title="carrier, codex" data-i18n-text="settings.form.chimeSound" data-i18n-title="settings.help.tryChime">▶ chime</button>
+        <button type="button" class="try" data-try="routine" title="a routine system (Routine systems: sound only)" data-i18n-text="settings.form.routineSound" data-i18n-title="settings.help.tryRoutine">▶ routine</button>
+        <button type="button" class="try" data-try="danger" title="hull, heat, interdiction" data-i18n-text="settings.form.dangerSound" data-i18n-title="settings.help.tryDanger">▶ danger</button>
+        <button type="button" class="try" id="trySpeak" title="spoken alerts" data-i18n-text="settings.form.voiceSound" data-i18n-title="settings.help.tryVoice">▶ voice</button>
       </div>
     </details>
     <details class="setsec" data-sec-key="voice" data-chip="Voice" id="voiceSettings"><summary><span data-i18n-text="settings.section.voice">Voice</span> <span id="ttsEngine" class="unk"></span> <span class="sum-note" data-i18n-text="settings.note.voice">what it says; the voice, its personality, pace and volume, which screen speaks</span></summary>
-      <div class="mod inlineopts" id="speakWithRow">Speak with
+      <div class="mod inlineopts" id="speakWithRow"><span data-i18n-text="settings.form.speakWith">Speak with</span>
         <label><input type="radio" name="speechEngine" value="piper"> Piper</label>
-        <label><input type="radio" name="speechEngine" value="browser"> this browser's voice</label>
-        <span id="browserVoiceWrap" hidden><select id="browserVoice" data-sfone aria-label="this browser's voice"></select>
-          <button type="button" class="try" id="tryBrowserVoice" title="say a sample line">▶</button>
+        <label><input type="radio" name="speechEngine" value="browser"> <span data-i18n-text="settings.form.browserVoice">this browser's voice</span></label>
+        <span id="browserVoiceWrap" hidden><select id="browserVoice" data-sfone aria-label="this browser's voice" data-i18n-aria-label="settings.help.browserVoiceAria"></select>
+          <button type="button" class="try" id="tryBrowserVoice" title="say a sample line" data-i18n-title="settings.help.voiceSample">▶</button>
           <span id="browserVoiceHint" class="hint"></span></span>
-        <div class="hint" id="browserVoiceNote" hidden>Per browser: each has voices of its own (Edge's natural voices, the system's on Linux). The browser's voice says every line, the co-pilot's too, in that one voice.</div></div>
+        <div class="hint" id="browserVoiceNote" hidden data-i18n-text="settings.form.browserVoiceHelp">Per browser: each has voices of its own (Edge's natural voices, the system's on Linux). The browser's voice says every line, the co-pilot's too, in that one voice.</div></div>
       <div id="piperBox" class="vmbox" data-find-block="piper">
         <h4 class="vmhead">Piper</h4>
-        <label data-find="defaults.voice defaults.voice_fallback" class="mod">Main voice<b id="ttsXo" hidden> = XO</b> <select id="ttsVoice"></select>
-          <span id="ttsSpkWrap" hidden>speaker <select id="ttsSpk" aria-label="speaker"></select></span>
+        <label data-find="defaults.voice defaults.voice_fallback" class="mod"><span data-i18n-text="settings.form.mainVoice">Main voice</span><b id="ttsXo" hidden> = XO</b> <select id="ttsVoice"></select>
+          <span id="ttsSpkWrap" hidden><span data-i18n-text="settings.form.speaker">speaker</span> <select id="ttsSpk" aria-label="speaker" data-i18n-aria-label="settings.help.speakerName"></select></span>
           <span id="ttsStatus" class="hint"></span></label>
         <div class="hint" id="ttsHint"></div>
-        <div class="mod"><button type="button" class="try" id="labOpen">🎙 Voice lab…</button>
-          <span class="hint">hear voices, their speakers and every alert's lines before you choose; download more voices</span></div>
-        <div class="mod" id="styleVoicesRow" data-find-block="personality voices" hidden>Personality voices <span id="styleVoicesCrew" class="hint" hidden>(used by crew members whose voice is "as the personality")</span>
-          <span class="hint">each personality in a voice of its own, or as another person of a several-person voice (the voice lab's Give to this personality does the same); Outrider keeps them for every browser and the tablet</span>
-          <table id="styleVoices" class="stylevoices"><thead><tr><th>Personality</th><th>Voice</th><th>Speaker</th><th></th><th></th></tr></thead><tbody></tbody></table>
+        <div class="mod"><button type="button" class="try" id="labOpen" data-i18n-text="settings.form.lab">🎙 Voice lab…</button>
+          <span class="hint" data-i18n-text="settings.form.labHelp">hear voices, their speakers and every alert's lines before you choose; download more voices</span></div>
+        <div class="mod" id="styleVoicesRow" data-find-block="personality voices" hidden><span data-i18n-text="settings.form.personalityVoices">Personality voices</span> <span id="styleVoicesCrew" class="hint" hidden data-i18n-text="settings.form.personalityUses">(used by crew members whose voice is "as the personality")</span>
+          <span class="hint" data-i18n-text="settings.form.personalityHelp">each personality in a voice of its own, or as another person of a several-person voice (the voice lab's Give to this personality does the same); Outrider keeps them for every browser and the tablet</span>
+          <table id="styleVoices" class="stylevoices"><thead><tr><th data-i18n-text="settings.form.personality">Personality</th><th>Voice</th><th data-i18n-text="settings.form.speakerColumn">Speaker</th><th></th><th></th></tr></thead><tbody></tbody></table>
           <span id="styleVoicesMsg" class="hint" role="status"></span></div>
         <div id="vmBox" class="vmbox" data-find-block="voices kept loaded" hidden>
-          <h4 class="vmhead">Voices kept loaded</h4>
+          <h4 class="vmhead" data-i18n-text="settings.form.voiceLoaded">Voices kept loaded</h4>
           <div id="vmNote" class="vmnote" role="status"></div>
-          <div data-find="speech.voices_loaded" class="mod inlineopts vmkeep">Keep loaded <select id="vmKeep" aria-label="voices kept loaded"></select>
+          <div data-find="speech.voices_loaded" class="mod inlineopts vmkeep"><span data-i18n-text="settings.form.keepLoaded">Keep loaded</span> <select id="vmKeep" aria-label="voices kept loaded" data-i18n-aria-label="settings.help.loadedVoices"></select>
             <span id="vmKeepOf"></span> <span id="vmCost" class="hint"></span></div>
-          <label data-find="speech.voices_preload" class="vmpre"><input type="checkbox" id="vmPreload"> Load them at start
-            <span class="hint">(off: each loads the first time it speaks, about a second)</span></label>
+          <label data-find="speech.voices_preload" class="vmpre"><input type="checkbox" id="vmPreload"> <span data-i18n-text="settings.form.startLoaded">Load them at start</span>
+            <span class="hint" data-i18n-text="settings.form.startLoadedHelp">(off: each loads the first time it speaks, about a second)</span></label>
           <span id="vmMsg" class="hint" role="status"></span>
         </div>
       </div>
-      <label data-find="defaults.speech_styles" class="mod">Main personality<b id="ttsXoP" hidden> = XO</b>
-        <select id="speechMain" aria-label="main personality"></select></label>
+      <label data-find="defaults.speech_styles" class="mod"><span data-i18n-text="settings.form.mainPersonality">Main personality</span><b id="ttsXoP" hidden> = XO</b>
+        <select id="speechMain" aria-label="main personality" data-i18n-aria-label="settings.help.speakMain"></select></label>
       <div class="hint" id="mainHint"></div>
       <div id="speechMixBox" class="mod" hidden>
-        <div class="inlineopts">In the mix: <span id="speechStyles" class="sstyles"></span></div>
-        <label><input type="checkbox" id="speechShift"> One personality per system
-          <span class="hint">the personality (and its own voice) changes at each arrival and at game start, not at every line; with one personality ticked it changes nothing</span></label>
+        <div class="inlineopts"><span data-i18n-text="settings.form.mix">In the mix:</span> <span id="speechStyles" class="sstyles"></span></div>
+        <label><input type="checkbox" id="speechShift"> <span data-i18n-text="settings.form.perSystem">One personality per system</span>
+          <span class="hint" data-i18n-text="settings.form.perSystemHelp">the personality (and its own voice) changes at each arrival and at game start, not at every line; with one personality ticked it changes nothing</span></label>
       </div>
       <div data-find="defaults.speech_profanity defaults.speech_profanity_pct" class="mod inlineopts">
-        <span class="profrow"><label><input type="checkbox" id="speechProfanity"> with profanity <span id="speechProfanityWho" class="unk"></span></label>
-        <label title="how often a line comes from the swearing versions instead of the clean ones"><input type="number" id="speechProfanityPct" min="0" max="100" step="5" style="width:4.5em">% of the time</label></span></div>
-      <label data-find="defaults.speech_danger_business" class="mod"><input type="checkbox" id="speechDangerBusiness"> Danger alerts always down to business
-        <span class="hint">hull, heat, interdiction, low fuel or an unscoopable star, your carrier leaving without you, the ship-loss debrief: only the business lines, never swearing</span></label>
+        <span class="profrow"><label><input type="checkbox" id="speechProfanity"> <span data-i18n-text="settings.form.profanity">with profanity</span> <span id="speechProfanityWho" class="unk"></span></label>
+        <label title="how often a line comes from the swearing versions instead of the clean ones"><input type="number" id="speechProfanityPct" min="0" max="100" step="5" style="width:4.5em"><span data-i18n-text="settings.form.percentTime">% of the time</span></label></span></div>
+      <label data-find="defaults.speech_danger_business" class="mod"><input type="checkbox" id="speechDangerBusiness"> <span data-i18n-text="settings.form.business">Danger alerts always down to business</span>
+        <span class="hint" data-i18n-text="settings.form.businessHelp">hull, heat, interdiction, low fuel or an unscoopable star, your carrier leaving without you, the ship-loss debrief: only the business lines, never swearing</span></label>
       <div class="vsaid" data-find-block="what the voice says">
-        <h4 class="vmhead">What the voice says</h4>
-        <div data-find="defaults.speak_bio_signals defaults.speak_geo_signals defaults.speak_codex_signals" class="mod inlineopts">Say signals as the FSS finds them:
-          <label><input type="checkbox" id="sayBio"> biological</label>
-          <label><input type="checkbox" id="sayGeo"> geological</label>
-          <label title="the species a body's signals could be, or the geology its volcanism could show, that your codex lacks in this region (✦) or anywhere (✪): geology once the body's scan is in, biology then too when every genus it could have is new, else once every body is scanned; said whether or not the counts are"><input type="checkbox" id="sayCodex"> possible new codex entries</label>
-          <span class="hint">"2 Biological and 1 Geological Signals found on body A 3"; "Possible new codex entries on body A 3: Bacterium Acies - Teal, new in this region" (when 🗣 is on)</span></div>
-        <label class="mod"><input type="checkbox" id="routineQuiet"> Routine systems: sound only
-          <span class="hint">arriving somewhere known with every body already found, a scoopable star, and nothing over your body or bio levels: a soft two-note sound instead of the arrival briefing (and of "nothing worth staying for" after the FSS); the card stays</span></label>
-        <label class="mod"><input type="checkbox" id="sayHazard"> Say the hazard when the FSD charges for a neutron star, white dwarf or black hole
-          <span class="hint">"… Neutron star ahead: throttle down on arrival, mind the jet cone" (part of the jump line)</span></label>
-        <label data-find="defaults.speak_mapped" class="mod"><input type="checkbox" id="sayMapped"> Say when a planet is mapped
-          <span class="hint">"A 2 mapped efficiently, 3.4M. Next: biology on C 2, up to 19M." after each DSS mapping (or "2 probes over target, no efficiency bonus"; or "Nothing else here over your levels"); its row in the table above chooses the card, notification and voice. Off by default ([defaults] speak_mapped)</span></label>
+        <h4 class="vmhead" data-i18n-text="settings.form.whatSaid">What the voice says</h4>
+        <div data-find="defaults.speak_bio_signals defaults.speak_geo_signals defaults.speak_codex_signals" class="mod inlineopts"><span data-i18n-text="settings.form.saySignals">Say signals as the FSS finds them:</span>
+          <label><input type="checkbox" id="sayBio"> <span data-i18n-text="settings.form.sayBio">biological</span></label>
+          <label><input type="checkbox" id="sayGeo"> <span data-i18n-text="settings.form.sayGeo">geological</span></label>
+          <label title="the species a body's signals could be, or the geology its volcanism could show, that your codex lacks in this region (✦) or anywhere (✪): geology once the body's scan is in, biology then too when every genus it could have is new, else once every body is scanned; said whether or not the counts are"><input type="checkbox" id="sayCodex"> <span data-i18n-text="settings.form.sayCodex">possible new codex entries</span></label>
+          <span class="hint" data-i18n-text="settings.form.signalSample">"2 Biological and 1 Geological Signals found on body A 3"; "Possible new codex entries on body A 3: Bacterium Acies - Teal, new in this region" (when 🗣 is on)</span></div>
+        <label class="mod"><input type="checkbox" id="routineQuiet"> <span data-i18n-text="settings.form.routineQuiet">Routine systems: sound only</span>
+          <span class="hint" data-i18n-text="settings.form.routineHelp">arriving somewhere known with every body already found, a scoopable star, and nothing over your body or bio levels: a soft two-note sound instead of the arrival briefing (and of "nothing worth staying for" after the FSS); the card stays</span></label>
+        <label class="mod"><input type="checkbox" id="sayHazard"> <span data-i18n-text="settings.form.sayHazard">Say the hazard when the FSD charges for a neutron star, white dwarf or black hole</span>
+          <span class="hint" data-i18n-text="settings.form.hazardSample">"… Neutron star ahead: throttle down on arrival, mind the jet cone" (part of the jump line)</span></label>
+        <label data-find="defaults.speak_mapped" class="mod"><input type="checkbox" id="sayMapped"> <span data-i18n-text="settings.form.sayMapped">Say when a planet is mapped</span>
+          <span class="hint" data-i18n-text="settings.form.mappedSample">"A 2 mapped efficiently, 3.4M. Next: biology on C 2, up to 19M." after each DSS mapping (or "2 probes over target, no efficiency bonus"; or "Nothing else here over your levels"); its row in the table above chooses the card, notification and voice. Off by default ([defaults] speak_mapped)</span></label>
       </div>
-      <label data-find="speech.pad_delay" class="mod">Say your landing pad
-        <input type="number" id="padDelay" min="0" max="20" step="1" style="width:4em" aria-label="seconds after docking is granted"> s after docking is granted
-        <span class="hint">after the station's own voice (some talk longer); with a docking computer fitted, 12 s unless it takes over</span>
+      <label data-find="speech.pad_delay" class="mod"><span data-i18n-text="settings.form.pad">Say your landing pad</span>
+        <input type="number" id="padDelay" min="0" max="20" step="1" style="width:4em" aria-label="seconds after docking is granted" data-i18n-aria-label="settings.help.alertDelay"> <span data-i18n-text="settings.form.padDelay">s after docking is granted</span>
+        <span class="hint" data-i18n-text="settings.form.padHelp">after the station's own voice (some talk longer); with a docking computer fitted, 12 s unless it takes over</span>
         <span id="padDelayMsg" class="hint" role="status"></span></label>
       <div id="chatBox" class="mod" data-find-block="space chatter">
-        <h4 class="vmhead">Space chatter</h4>
-        <div class="inlineopts chatrow"><label><input type="checkbox" id="chatOn"> Talk in quiet moments</label>
-          <label>How often <select id="chatLevel" aria-label="how often"><option value="rare">Rare: every 15 to 30 min</option>
-            <option value="occasional">Occasional: every 10 to 20 min</option><option value="normal">Normal: every 7 to 14 min</option>
-            <option value="chatty">Chatty: every 4 to 8 min</option><option value="nonstop">Non-stop: every 2 to 4 min</option></select></label>
-          <label><input type="checkbox" id="chatNames"> Name the speaker in captions</label>
-          <button type="button" class="try" id="chatTry">▶ Try chatter</button> <span id="chatMsg" class="hint" role="status"></span></div>
-        <div class="hint">In supercruise, or on foot or in the SRV on a planet, once no alert has come for a while; never in danger,
+        <h4 class="vmhead" data-i18n-text="settings.form.chatter">Space chatter</h4>
+        <div class="inlineopts chatrow"><label><input type="checkbox" id="chatOn"> <span data-i18n-text="settings.form.chatterQuiet">Talk in quiet moments</span></label>
+          <label><span data-i18n-text="settings.form.howOften">How often</span> <select id="chatLevel" aria-label="how often" data-i18n-aria-label="settings.help.howOftenAria"><option value="rare" data-i18n-text="settings.form.rare">Rare: every 15 to 30 min</option>
+            <option value="occasional" data-i18n-text="settings.form.occasional">Occasional: every 10 to 20 min</option><option value="normal" data-i18n-text="settings.form.normal">Normal: every 7 to 14 min</option>
+            <option value="chatty" data-i18n-text="settings.form.chatty">Chatty: every 4 to 8 min</option><option value="nonstop" data-i18n-text="settings.form.nonstop">Non-stop: every 2 to 4 min</option></select></label>
+          <label><input type="checkbox" id="chatNames"> <span data-i18n-text="settings.form.chatNames">Name the speaker in captions</span></label>
+          <button type="button" class="try" id="chatTry" data-i18n-text="settings.form.tryChatter">▶ Try chatter</button> <span id="chatMsg" class="hint" role="status"></span></div>
+        <div class="hint" data-i18n-text="settings.form.chatterHelp">In supercruise, or on foot or in the SRV on a planet, once no alert has come for a while; never in danger,
           during a jump, or with a map, the FSS or the DSS open. With the crew on, its stations talk among themselves (the Crew
           table's Chatter column picks which).</div>
       </div>
       <div id="chatReadBox" class="mod inlineopts" data-find-block="chat read aloud squadron wing">
-        <b>Chat</b>&nbsp; <label title="other players' messages (never NPCs'), read aloud by Comms after any alert, never while hushed; off by default"><input type="checkbox" id="chatRead"> Read aloud</label>
+        <b data-i18n-text="settings.form.chat">Chat</b>&nbsp; <label title="other players' messages (never NPCs'), read aloud by Comms after any alert, never while hushed; off by default"><input type="checkbox" id="chatRead"> <span data-i18n-text="settings.form.readAloud">Read aloud</span></label>
         <span id="chatChans"></span>
         <label>as <select id="chatHeader" aria-label="how a message starts"><option value="name">&lt;CommanderName&gt;: …</option>
-          <option value="full">Commander &lt;CommanderName&gt; on &lt;Channel&gt;: …</option><option value="none">the message only</option></select></label>
+          <option value="full"><span data-i18n-text="settings.form.tileCommander">Commander</span> &lt;CommanderName&gt; on &lt;Channel&gt;: …</option><option value="none" data-i18n-text="settings.form.messageOnly">the message only</option></select></label>
         <span id="chatMutedList" class="hint"></span>
       </div>
       <div id="crewBox" class="crewbox" data-find-block="crew">
-        <h4 class="crewhead">Crew</h4>
-        <div class="mod inlineopts crewsw"><label><input type="checkbox" id="crewOn"> <b>Split the alerts among a crew</b></label>
-          <label id="crewDangerWrap" hidden><input type="checkbox" id="crewDanger"> Danger lines always in Tactical's voice</label>
-          <button type="button" class="try" id="crewAudition" hidden title="each crew member says one of its own lines in its own voice and personality (here, in this browser)">▶ Audition: by crew</button>
-          <button type="button" class="try" id="crewLinesAudition" hidden title="one line naming another crew member for each alert that has them, in each personality, with the names given here (made-up ones for a member without); here, in this browser">▶ Audition: crew lines</button>
-          <span id="crewBrowserNote" class="hint" hidden>With this browser's voice (Speak with, above) every member speaks in it: their names, personalities and lines are kept, their own voices are Piper's.</span>
-          <span class="hint">each alert said by a crew member in its own personality and voice, so you know who is talking (and what about) before the sentence ends; who says which alert is in Settings → Alerts; off: one voice for everything</span></div>
-        <table id="crewTable" class="crewtable" hidden><thead><tr><th>Role</th><th>Name</th><th>Personality</th><th>Voice</th><th>Speaker</th><th title="takes part in space chatter (Space chatter, above)">Chatter</th><th class="cfor">Speaks for</th><th></th><th></th></tr></thead><tbody></tbody></table>
+        <h4 class="crewhead" data-i18n-text="settings.form.crewHeading">Crew</h4>
+        <div class="mod inlineopts crewsw"><label><input type="checkbox" id="crewOn"> <b data-i18n-text="settings.form.crewSplit">Split the alerts among a crew</b></label>
+          <label id="crewDangerWrap" hidden><input type="checkbox" id="crewDanger"> <span data-i18n-text="settings.form.crewDanger">Danger lines always in Tactical's voice</span></label>
+          <button type="button" class="try" id="crewAudition" hidden title="each crew member says one of its own lines in its own voice and personality (here, in this browser)" data-i18n-text="settings.form.crewAudition">▶ Audition: by crew</button>
+          <button type="button" class="try" id="crewLinesAudition" hidden title="one line naming another crew member for each alert that has them, in each personality, with the names given here (made-up ones for a member without); here, in this browser" data-i18n-text="settings.form.crewLines">▶ Audition: crew lines</button>
+          <span id="crewBrowserNote" class="hint" hidden data-i18n-text="settings.form.crewBrowserHelp">With this browser's voice (Speak with, above) every member speaks in it: their names, personalities and lines are kept, their own voices are Piper's.</span>
+          <span class="hint" data-i18n-text="settings.form.crewSplitHelp">each alert said by a crew member in its own personality and voice, so you know who is talking (and what about) before the sentence ends; who says which alert is in Settings → Alerts; off: one voice for everything</span></div>
+        <table id="crewTable" class="crewtable" hidden><thead><tr><th data-i18n-text="settings.form.crewRole">Role</th><th data-i18n-text="settings.form.crewName">Name</th><th data-i18n-text="settings.form.personality">Personality</th><th>Voice</th><th data-i18n-text="settings.form.speakerColumn">Speaker</th><th title="takes part in space chatter (Space chatter, above)" data-i18n-text="settings.form.crewChatter">Chatter</th><th class="cfor" data-i18n-text="settings.form.crewFor">Speaks for</th><th></th><th></th></tr></thead><tbody></tbody></table>
         <div id="crewXoNote" class="crewnote" hidden>The XO is your main voice: every crew member left "as the XO" speaks in it, and the XO steps in for any crew member whose voice cannot speak (not installed, failed to load), so no line is ever lost. A name is said when another crew member mentions that member ("ask Mira"); without one, its role ("ask the Engineer").</div>
         <span id="crewMsg" class="hint" role="status"></span>
       </div>
-      <div class="mod inlineopts">This screen speaks: <select id="speakMode">
-          <option value="auto">auto: one window at a time</option><option value="always">always</option><option value="never">never</option></select>
-        <span id="speakerStatus" class="hint"></span> <button type="button" class="try" id="speakerClaim" hidden>speak from this window</button>
-        <div class="hint">With the page open in several windows (a second screen at ?mode=now), auto lets only one of them speak and play the alert sounds; every window still shows the alerts. Remembered per browser: always makes every window of it speak, never keeps this browser quiet. The ▶ try buttons always work.</div></div>
-      <label data-find="speech.server_player" class="mod pcOnly"><input type="checkbox" id="serverPlay"> Play speech and sounds on this PC <span id="serverPlayStatus" class="unk"></span>
-        <span class="hint">the PC running Outrider plays the spoken lines (Piper) and the alert sounds through its own player, so the page needs no click to allow audio; a page must still be open, since it chooses what to say. Whatever the PC cannot play, this browser plays instead. Per browser; Linux only</span></label>
-      <label data-find="defaults.speech_speed" class="mod">Speed <input type="range" id="speechSpeed" min="0.5" max="2" step="0.05" style="width:12em;vertical-align:middle">
-        <span id="speechSpeedOut"></span><span class="reset" data-reset="speechSpeed">reset</span>
-        <span class="hint">1× is the voice's own pace; reset goes back to the config file's speech_speed</span></label>
+      <div class="mod inlineopts"><span data-i18n-text="settings.form.screenSpeaks">This screen speaks:</span> <select id="speakMode">
+          <option value="auto" data-i18n-text="settings.form.windowAuto">auto: one window at a time</option><option value="always" data-i18n-text="settings.form.windowYes">always</option><option value="never" data-i18n-text="settings.form.windowNo">never</option></select>
+        <span id="speakerStatus" class="hint"></span> <button type="button" class="try" id="speakerClaim" hidden data-i18n-text="settings.form.claim">speak from this window</button>
+        <div class="hint" data-i18n-text="settings.form.windowHelp">With the page open in several windows (a second screen at ?mode=now), auto lets only one of them speak and play the alert sounds; every window still shows the alerts. Remembered per browser: always makes every window of it speak, never keeps this browser quiet. The ▶ try buttons always work.</div></div>
+      <label data-find="speech.server_player" class="mod pcOnly"><input type="checkbox" id="serverPlay"> <span data-i18n-text="settings.form.pcAudio">Play speech and sounds on this PC</span> <span id="serverPlayStatus" class="unk"></span>
+        <span class="hint" data-i18n-text="settings.form.pcAudioHelp">the PC running Outrider plays the spoken lines (Piper) and the alert sounds through its own player, so the page needs no click to allow audio; a page must still be open, since it chooses what to say. Whatever the PC cannot play, this browser plays instead. Per browser; Linux only</span></label>
+      <label data-find="defaults.speech_speed" class="mod"><span data-i18n-text="settings.form.speed">Speed</span> <input type="range" id="speechSpeed" min="0.5" max="2" step="0.05" style="width:12em;vertical-align:middle">
+        <span id="speechSpeedOut"></span><span class="reset" data-reset="speechSpeed" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.speedHelp">1× is the voice's own pace; reset goes back to the config file's speech_speed</span></label>
       <div data-find="speech.sound_dir" class="hint" id="soundFiles"></div>
-      <label class="mod">Volume <input type="range" id="speechVolume" min="0" max="100" step="5" style="width:12em;vertical-align:middle">
+      <label class="mod"><span data-i18n-text="settings.form.volume">Volume</span> <input type="range" id="speechVolume" min="0" max="100" step="5" style="width:12em;vertical-align:middle">
         <span id="speechVolumeOut"></span>
-        <span class="hint">Outrider's own voice and alert sounds, on this device (or on the PC when it plays them); the game's sound is its own</span></label>
-      <label data-find="defaults.speech_names" class="mod">Call me <input type="text" id="speechNames" style="width:18em" placeholder="Boss, Hefay, Sir">
-        <span class="hint">comma separated; each line uses one at random, in place of your commander name (which a voice often cannot say); empty goes back to the default</span></label>
-      <details class="srvbk" id="voiceCmds" data-find-block="voice commands phrases questions"><summary>Voice commands <span class="sum-note">what you can ask by voice without the AI, and the phrases that ask it</span></summary>
+        <span class="hint" data-i18n-text="settings.form.volumeHelp">Outrider's own voice and alert sounds, on this device (or on the PC when it plays them); the game's sound is its own</span></label>
+      <label data-find="defaults.speech_names" class="mod"><span data-i18n-text="settings.form.callMe">Call me</span> <input type="text" id="speechNames" style="width:18em" placeholder="Boss, Hefay, Sir">
+        <span class="hint" data-i18n-text="settings.form.callMeHelp">comma separated; each line uses one at random, in place of your commander name (which a voice often cannot say); empty goes back to the default</span></label>
+      <details class="srvbk" id="voiceCmds" data-find-block="voice commands phrases questions"><summary><span data-i18n-text="settings.form.voiceCommands">Voice commands</span> <span class="sum-note" data-i18n-text="settings.form.commandHelp">what you can ask by voice without the AI, and the phrases that ask it</span></summary>
         <div id="voiceCmdList" class="vclist"></div>
       </details>
       <div class="hint" id="speechHint"></div>
       <div class="hint" id="speechTried"></div>
     </details>
     <details class="setsec" data-sec-key="values" data-chip="Worth stopping for"><summary><span data-i18n-text="settings.section.values">What is worth stopping for</span> <span class="sum-note" data-i18n-text="settings.note.values">these also drive the header colours and the leaving warning</span></summary>
-      <label data-find="defaults.bio_min" class="mod">Exobiology: only count a body as unfinished if it could pay over
-        <input type="number" id="bioMin" min="0" step="1000000" style="width:9em"> cr<span class="reset" data-reset="bioMin">reset</span>
-        <span class="hint">straight Vista Genomics payout, no first-log bonus; sampling you have already started always counts; a body the rules cannot price always counts</span></label>
+      <label data-find="defaults.bio_min" class="mod"><span data-i18n-text="settings.form.bioMin">Exobiology: only count a body as unfinished if it could pay over</span>
+        <input type="number" id="bioMin" min="0" step="1000000" style="width:9em"> cr<span class="reset" data-reset="bioMin" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.bioMinHelp">straight Vista Genomics payout, no first-log bonus; sampling you have already started always counts; a body the rules cannot price always counts</span></label>
       <div class="hint" id="bioRules"></div>
-      <label data-find="defaults.codex_interesting" class="mod"><input type="checkbox" id="codexNewCounts"> Codex finds count: a body whose likeliest species is new to your codex in this region (✦) is worth stopping for whatever its value (Now's next stops, the leaving warnings; [defaults] codex_interesting)
-        <span class="hint">codex entries earn vouchers and are per region and per colour variant; where the colour can be told (the surface materials, or the parent star once every star in the system is known and agrees) a new colour of a logged species is flagged too, otherwise only a new species is</span></label>
-      <label data-find="defaults.body_highlight_level" class="mod">Highlight a body in Here when its scan + map data pays over
-        <input type="number" id="hlBody" min="0" step="100000" style="width:9em"> cr<span class="reset" data-reset="hlBody">reset</span>
-        <span class="hint">the row turns green; straight Universal Cartographics value, no first-discovery, first-mapped or efficiency bonus</span></label>
-      <label data-find="defaults.biology_highlight_value" class="mod">Highlight a body's bio when its species could pay over
-        <input type="number" id="hlBio" min="0" step="1000000" style="width:9em"> cr<span class="reset" data-reset="hlBio">reset</span>
-        <span class="hint">the Bio cell and the body name turn violet; straight Vista Genomics value, no first-footfall ×5</span></label>
-      <label data-find="defaults.body_max_value_include_bonus" class="mod"><input type="checkbox" id="maxBonus"> Here's <b>Max</b> column counts first-discovery, first-mapped and first-footfall bonuses<span class="reset" data-reset="maxBonus">reset</span>
-        <span class="hint">off shows plain payouts, for comparing bodies on their own merits; <b>Now</b> always includes the bonuses you have earned, since that is what a sale pays</span></label>
-      <label class="mod">Here's suggested order: mark an item "skip?" under
-        <input type="number" id="skipFloor" min="0" step="10000" style="width:8em"> cr per minute of supercruise<span class="reset" data-reset="skipFloor">reset</span>
-        <span class="hint">the minutes a stop adds to the whole order (its detour), body to body, on a rough community curve (about 40 s for 2,000 ls, 6 min for 100,000 ls); started samples and first-discovery Earth-likes, water worlds, ammonia worlds and terraformables are never marked</span></label>
+      <label data-find="defaults.codex_interesting" class="mod"><input type="checkbox" id="codexNewCounts"> <span data-i18n-text="settings.form.codexInteresting">Codex finds count: a body whose likeliest species is new to your codex in this region (✦) is worth stopping for whatever its value (Now's next stops, the leaving warnings; [defaults] codex_interesting)</span>
+        <span class="hint" data-i18n-text="settings.form.codexInterestingHelp">codex entries earn vouchers and are per region and per colour variant; where the colour can be told (the surface materials, or the parent star once every star in the system is known and agrees) a new colour of a logged species is flagged too, otherwise only a new species is</span></label>
+      <label data-find="defaults.body_highlight_level" class="mod"><span data-i18n-text="settings.form.bodyHighlight">Highlight a body in Here when its scan + map data pays over</span>
+        <input type="number" id="hlBody" min="0" step="100000" style="width:9em"> cr<span class="reset" data-reset="hlBody" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.bodyHighlightHelp">the row turns green; straight Universal Cartographics value, no first-discovery, first-mapped or efficiency bonus</span></label>
+      <label data-find="defaults.biology_highlight_value" class="mod"><span data-i18n-text="settings.form.bioHighlight">Highlight a body's bio when its species could pay over</span>
+        <input type="number" id="hlBio" min="0" step="1000000" style="width:9em"> cr<span class="reset" data-reset="hlBio" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.bioHighlightHelp">the Bio cell and the body name turn violet; straight Vista Genomics value, no first-footfall ×5</span></label>
+      <label data-find="defaults.body_max_value_include_bonus" class="mod"><input type="checkbox" id="maxBonus"> <span data-i18n-text="settings.form.hereBonusPrefix">Here's</span> <b>Max</b> <span data-i18n-text="settings.form.hereBonusSuffix">column counts first-discovery, first-mapped and first-footfall bonuses</span><span class="reset" data-reset="maxBonus" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint"><span data-i18n-text="settings.form.hereBonusHelp">off shows plain payouts, for comparing bodies on their own merits;</span> <b>Now</b> <span data-i18n-text="settings.form.hereBonusNow">always includes the bonuses you have earned, since that is what a sale pays</span></span></label>
+      <label class="mod"><span data-i18n-text="settings.form.skipOrder">Here's suggested order: mark an item "skip?" under</span>
+        <input type="number" id="skipFloor" min="0" step="10000" style="width:8em"> <span data-i18n-text="settings.form.skipUnit">cr per minute of supercruise</span><span class="reset" data-reset="skipFloor" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.detourHelp">the minutes a stop adds to the whole order (its detour), body to body, on a rough community curve (about 40 s for 2,000 ls, 6 min for 100,000 ls); started samples and first-discovery Earth-likes, water worlds, ammonia worlds and terraformables are never marked</span></label>
     </details>
     <details class="setsec" data-sec-key="risk" data-chip="Risk & warnings"><summary><span data-i18n-text="settings.section.risk">Risk and warnings</span> <span class="sum-note" data-i18n-text="settings.note.risk">unsold data, rebuy, gravity, modules, fuel, streaks</span></summary>
-      <label data-find="defaults.high_gravity" class="mod">Approach warning: a landable body of
-        <input type="number" id="highG" min="0" step="0.1" style="width:5em"> g or more<span class="reset" data-reset="highG">reset</span>
-        <span class="hint">said when you drop into orbital cruise there with unsold data over the amber level or the rebuy multiple below ("2.6 g, 480 million aboard, 3.2 rebuys"); the approach alert above switches it off</span></label>
-      <label data-find="defaults.module_warn" class="mod">Core modules: show them next to hull under
-        <input type="number" id="moduleWarn" min="1" max="100" step="1" style="width:4.5em"> % health<span class="reset" data-reset="moduleWarn">reset</span>
+      <label data-find="defaults.high_gravity" class="mod"><span data-i18n-text="settings.form.approach">Approach warning: a landable body of</span>
+        <input type="number" id="highG" min="0" step="0.1" style="width:5em"> <span data-i18n-text="settings.form.gravity">g or more</span><span class="reset" data-reset="highG" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.approachHelp">said when you drop into orbital cruise there with unsold data over the amber level or the rebuy multiple below ("2.6 g, 480 million aboard, 3.2 rebuys"); the approach alert above switches it off</span></label>
+      <label data-find="defaults.module_warn" class="mod"><span data-i18n-text="settings.form.moduleWarn">Core modules: show them next to hull under</span>
+        <input type="number" id="moduleWarn" min="1" max="100" step="1" style="width:4.5em"> <span data-i18n-text="settings.form.healthUnit">% health</span><span class="reset" data-reset="moduleWarn" data-i18n-text="settings.form.reset">reset</span>
         <span class="hint">FSD, power plant, thrusters, life support, sensors, fuel scoop and the AFMU, as of their last reading in the journal (a Loadout, an AFMU repair or a repair at a station),
           with the jet-cone boosts since; also in the welcome back and the co-pilot's status report. Nothing shows while all are over it. Blank = the config file's <code>module_warn</code> (80).</span></label>
-      <label class="mod">Fuel alerts: also warn under
-        <input type="number" id="fuelJumps" min="0" max="99" step="1" style="width:4.5em"> jumps of fuel left<span class="reset" data-reset="fuelJumps">reset</span>
-        <span class="hint">blank = off (the default). Once when the jumps left at your pace fall under it (said like the game's low fuel warning), and the low-fuel warnings for an unscoopable arrival star or target then count it as well as under 30%; it also becomes the level for the "top up here" warning, which otherwise asks for two of your usual gaps between scoopable stars (at least 4 jumps)</span></label>
-      <label data-find="defaults.unsold_warn defaults.unsold_urgent" class="mod">Unsold data on board: amber "worth selling soon" at
-        <input type="number" id="unsoldWarn" min="0" step="10000000" style="width:10em"> cr<span class="reset" data-reset="unsoldWarn">reset</span>, red "go sell" at
-        <input type="number" id="unsoldUrgent" min="0" step="10000000" style="width:10em"> cr<span class="reset" data-reset="unsoldUrgent">reset</span>
-        <span class="hint">compared with the header total: cartographics after any NPC crew cut plus the exobiology estimate; crossing a level also sends a notification. Blank = default.</span></label>
-      <label class="mod">Or as a multiple of your ship's rebuy: amber at
-        <input type="number" id="rebuyWarn" min="0" step="1" style="width:5em">× , red at
-        <input type="number" id="rebuyUrgent" min="0" step="1" style="width:5em">× your rebuy <span class="reset" data-reset="rebuy">reset</span>
-        <span class="hint">blank = off; either rule can turn the header amber or red (a cheap ship carrying a fortune is the risk). Not for a ship whose hull has no credit value (bought with Arx): its rebuy covers the modules only, so no "× rebuy" is shown for it</span></label>
-      <label class="mod">Discovery streak: say so at
-        <input type="number" id="streakKnown" min="0" max="99" step="1" style="width:4.5em"> fully known systems in a row, and at
-        <input type="number" id="streakNew" min="0" max="99" step="1" style="width:4.5em"> undiscovered ones in a row<span class="reset" data-reset="streak">reset</span>
-        <span class="hint">once per streak, as part of the arrival alert ("10 known systems in a row, maybe change heading"; the new-streak line replaces "undiscovered"); a system with unreported bodies or one you visited before ends a known run; 0 = off, and the smallest streak is 2</span></label>
+      <label class="mod"><span data-i18n-text="settings.form.fuelWarn">Fuel alerts: also warn under</span>
+        <input type="number" id="fuelJumps" min="0" max="99" step="1" style="width:4.5em"> <span data-i18n-text="settings.form.jumpsLeft">jumps of fuel left</span><span class="reset" data-reset="fuelJumps" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.fuelWarnHelp">blank = off (the default). Once when the jumps left at your pace fall under it (said like the game's low fuel warning), and the low-fuel warnings for an unscoopable arrival star or target then count it as well as under 30%; it also becomes the level for the "top up here" warning, which otherwise asks for two of your usual gaps between scoopable stars (at least 4 jumps)</span></label>
+      <label data-find="defaults.unsold_warn defaults.unsold_urgent" class="mod"><span data-i18n-text="settings.form.unsoldAmber">Unsold data on board: amber "worth selling soon" at</span>
+        <input type="number" id="unsoldWarn" min="0" step="10000000" style="width:10em"> cr<span class="reset" data-reset="unsoldWarn" data-i18n-text="settings.form.reset">reset</span><span data-i18n-text="settings.form.unsoldRed">, red "go sell" at</span>
+        <input type="number" id="unsoldUrgent" min="0" step="10000000" style="width:10em"> cr<span class="reset" data-reset="unsoldUrgent" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.unsoldHelp">compared with the header total: cartographics after any NPC crew cut plus the exobiology estimate; crossing a level also sends a notification. Blank = default.</span></label>
+      <label class="mod"><span data-i18n-text="settings.form.rebuyAmber">Or as a multiple of your ship's rebuy: amber at</span>
+        <input type="number" id="rebuyWarn" min="0" step="1" style="width:5em"><span data-i18n-text="settings.form.rebuyRed">× , red at</span>
+        <input type="number" id="rebuyUrgent" min="0" step="1" style="width:5em"><span data-i18n-text="settings.form.rebuyUnits">× your rebuy</span> <span class="reset" data-reset="rebuy" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.rebuyHelp">blank = off; either rule can turn the header amber or red (a cheap ship carrying a fortune is the risk). Not for a ship whose hull has no credit value (bought with Arx): its rebuy covers the modules only, so no "× rebuy" is shown for it</span></label>
+      <label class="mod"><span data-i18n-text="settings.form.streak">Discovery streak: say so at</span>
+        <input type="number" id="streakKnown" min="0" max="99" step="1" style="width:4.5em"> <span data-i18n-text="settings.form.knownStreak">fully known systems in a row, and at</span>
+        <input type="number" id="streakNew" min="0" max="99" step="1" style="width:4.5em"> <span data-i18n-text="settings.form.newStreak">undiscovered ones in a row</span><span class="reset" data-reset="streak" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint" data-i18n-text="settings.form.streakHelp">once per streak, as part of the arrival alert ("10 known systems in a row, maybe change heading"; the new-streak line replaces "undiscovered"); a system with unreported bodies or one you visited before ends a known run; 0 = off, and the smallest streak is 2</span></label>
     </details>
     <details class="setsec" data-sec-key="surface" data-chip="Surface map"><summary><span data-i18n-text="settings.section.surface">Surface map</span></summary>
-      <label data-find="defaults.surface_alt defaults.rig_spacing defaults.surface_map_min defaults.rig_warn" class="mod">Surface map (Now): show it below
-        <input type="number" id="surfAlt" min="10" step="100" style="width:6em"> m, never narrower than
-        <input type="number" id="surfMin" min="50" step="100" style="width:6em"> m across, rig spacing ring
-        <input type="number" id="surfSpacing" min="0" step="1" style="width:5em"> m, a rig far away at
-        <input type="number" id="surfWarn" min="100" max="4900" step="100" style="width:6em" aria-label="metres from the Rhino"> m<span class="reset" data-reset="surfaceCfg">reset</span>
+      <label data-find="defaults.surface_alt defaults.rig_spacing defaults.surface_map_min defaults.rig_warn" class="mod"><span data-i18n-text="settings.form.surfaceNow">Surface map (Now): show it below</span>
+        <input type="number" id="surfAlt" min="10" step="100" style="width:6em"> <span data-i18n-text="settings.form.surfaceWidth">m, never narrower than</span>
+        <input type="number" id="surfMin" min="50" step="100" style="width:6em"> <span data-i18n-text="settings.form.rigSpacing">m across, rig spacing ring</span>
+        <input type="number" id="surfSpacing" min="0" step="1" style="width:5em"> <span data-i18n-text="settings.form.rigRange">m, a rig far away at</span>
+        <input type="number" id="surfWarn" min="100" max="4900" step="100" style="width:6em" aria-label="metres from the Rhino"> m<span class="reset" data-reset="surfaceCfg" data-i18n-text="settings.form.reset">reset</span>
         <span class="hint">the map shows while you are on the ground, or flying below the altitude (it hides again 100 m higher). The rig ring is an estimate
           (rigs closer than about 50 m may not deploy; 0 = no ring). A rig past the far distance turns red on the map and in the legend, and is said;
           that distance is saved in the config file (<code>rig_warn</code>) for every window. Blank = the config file's value; reset leaves the far distance as it is.</span>
         <span id="surfWarnMsg" class="hint" role="status"></span></label>
-      <label data-find="defaults.surface_map_strip" class="mod"><input type="checkbox" id="surfStrip"> Also a small copy of the surface map in the on-body strip (under the header), with a one-line legend</label>
-      <label data-find="defaults.pickup_pins" class="mod"><input type="checkbox" id="surfPickupPins"> Pin Guardian and Thargoid sites where you pick something up
+      <label data-find="defaults.surface_map_strip" class="mod"><input type="checkbox" id="surfStrip"> <span data-i18n-text="settings.form.surfaceStrip">Also a small copy of the surface map in the on-body strip (under the header), with a one-line legend</span></label>
+      <label data-find="defaults.pickup_pins" class="mod"><input type="checkbox" id="surfPickupPins"> <span data-i18n-text="settings.form.pickupPins">Pin Guardian and Thargoid sites where you pick something up</span>
         <span class="hint">on foot, in the SRV or landed: a relic, an orb, a Sensor, a Guardian or Thargoid material drops a 📍 "Guardian site (pickup)" or
           "Thargoid site (pickup)" where you stand, one per site (a pickup within 2 km adds to it), never spoken. Saved in the config file
           (<code>pickup_pins</code>) for every window.</span>
         <span id="surfPickupMsg" class="hint" role="status"></span></label>
     </details>
     <details class="setsec" data-sec-key="mining" data-chip="Mining"><summary><span data-i18n-text="settings.section.mining">Mining</span> <span class="sum-note" data-i18n-text="settings.note.mining">rings to watch for</span></summary>
-      <div class="mod inlineopts" id="miningRings">Say when a scanned body has a ring of these types:
-        <label data-ringtip="Icy"><input type="checkbox" data-ring="Icy"> Icy</label>
-        <label data-ringtip="Rocky"><input type="checkbox" data-ring="Rocky"> Rocky</label>
-        <label data-ringtip="Metallic"><input type="checkbox" data-ring="Metallic"> Metallic</label>
-        <label data-ringtip="Metal Rich"><input type="checkbox" data-ring="Metal Rich"> Metal Rich</label>
-        <label title="only bodies whose reserves are pristine (the scan says so; the system map shows it too)"><input type="checkbox" id="ringPristine"> pristine only</label>
+      <div class="mod inlineopts" id="miningRings"><span data-i18n-text="settings.form.watchRings">Say when a scanned body has a ring of these types:</span>
+        <label data-ringtip="Icy"><input type="checkbox" data-ring="Icy"> <span data-i18n-text="settings.form.ice">Icy</span></label>
+        <label data-ringtip="Rocky"><input type="checkbox" data-ring="Rocky"> <span data-i18n-text="settings.form.rock">Rocky</span></label>
+        <label data-ringtip="Metallic"><input type="checkbox" data-ring="Metallic"> <span data-i18n-text="settings.form.metal">Metallic</span></label>
+        <label data-ringtip="Metal Rich"><input type="checkbox" data-ring="Metal Rich"> <span data-i18n-text="settings.form.metalRich">Metal Rich</span></label>
+        <label title="only bodies whose reserves are pristine (the scan says so; the system map shows it too)"><input type="checkbox" id="ringPristine"> <span data-i18n-text="settings.form.pristine">pristine only</span></label>
         <span class="hint">"A 3 has a pristine metallic ring" as the FSS resolves it (or the arrival's scan, a nav beacon), once per body and visit, said by the Mining Officer; bodies scanned together in one line. Off until you tick a type; its row in the table below chooses the sound, notification and voice. Hover a type for what lasers and cores give in it.</span>
         <div id="ringTip" class="ringtip" role="tooltip" hidden></div></div>
-      <label class="mod">While mining in a ring, warn when limpets drop to
-        <input type="number" id="limpetsLow" min="2" max="50" step="1" style="width:4.5em"> or fewer
-        <span class="hint">the Mining Officer, once a stint; also the hold nearly full (about 5 minutes at your rate) and full, with the best price nearby for what you carry. Now and the overlay's system strip show the mining line while you mine</span></label>
-      <label class="mod"><input type="checkbox" id="miningLimpets"> Remind me to take limpets when I undock in a mining ship without any
-        <span class="hint">a ship with a refinery, or a collector or prospector limpet controller, leaving the pad (a station or a carrier) with none in the hold: the Mining Officer reminds you while you can still turn back. Off by default</span></label>
-      <div class="mod inlineopts" id="prospectOpts">Prospector call-out: say a rock with
-        <input type="number" id="prospectPct" min="1" max="100" step="1" style="width:4.5em" aria-label="threshold %"> % or more of the minerals ticked (each can have its own beside it)
-        <label title="their percentages added up: tick Platinum, Palladium, Gold, Silver and Osmium with 50 for a rock half precious metals"><input type="checkbox" id="prospectCombined"> combined</label>
-        <span class="hint">laser-minable minerals (motherlodes are cores: below); none ticked, nothing is said but motherlodes</span>
+      <label class="mod"><span data-i18n-text="settings.form.limpets">While mining in a ring, warn when limpets drop to</span>
+        <input type="number" id="limpetsLow" min="2" max="50" step="1" style="width:4.5em"> <span data-i18n-text="settings.form.orFewer">or fewer</span>
+        <span class="hint" data-i18n-text="settings.form.miningLimpetsHelp">the Mining Officer, once a stint; also the hold nearly full (about 5 minutes at your rate) and full, with the best price nearby for what you carry. Now and the overlay's system strip show the mining line while you mine</span></label>
+      <label class="mod"><input type="checkbox" id="miningLimpets"> <span data-i18n-text="settings.form.limpetDeparture">Remind me to take limpets when I undock in a mining ship without any</span>
+        <span class="hint" data-i18n-text="settings.form.miningLeaveHelp">a ship with a refinery, or a collector or prospector limpet controller, leaving the pad (a station or a carrier) with none in the hold: the Mining Officer reminds you while you can still turn back. Off by default</span></label>
+      <div class="mod inlineopts" id="prospectOpts"><span data-i18n-text="settings.form.prospect">Prospector call-out: say a rock with</span>
+        <input type="number" id="prospectPct" min="1" max="100" step="1" style="width:4.5em" aria-label="threshold %"> <span data-i18n-text="settings.form.mineralThreshold">% or more of the minerals ticked (each can have its own beside it)</span>
+        <label title="their percentages added up: tick Platinum, Palladium, Gold, Silver and Osmium with 50 for a rock half precious metals"><input type="checkbox" id="prospectCombined"> <span data-i18n-text="settings.form.combined">combined</span></label>
+        <span class="hint" data-i18n-text="settings.form.miningLaserHelp">laser-minable minerals (motherlodes are cores: below); none ticked, nothing is said but motherlodes</span>
         <span id="prospectMinerals" class="inlineopts"></span>
-        <details class="pmore"><summary>more minerals</summary><span id="prospectMore" class="inlineopts"></span></details>
-        <label><input type="checkbox" id="prospectLode"> always say a motherlode</label>
-        <label title="a prospector's Material Content: High is about the raw materials engineers want, not the commodity"><input type="checkbox" id="prospectHigh"> say High material content (engineering materials)</label>
-        <span class="hint">said by the Mining Officer as each prospector reports, a rock already mined never; the minerals ticked also rate your hotspots (CMDR → Sessions: hit rate)</span></div>
-      <table id="miningAlertTable" class="alerttable"><thead><tr><th>Mining alert</th><th title="desktop notification">notify</th>
-        <th title="its sound (when 🔊 is on)">sound</th><th title="spoken (when 🗣 is on)">speak</th>
-        <th class="acrew" hidden title="the crew member who says it (Settings → Voice → Crew)">crew <span class="reset" data-reset="crewRows" title="every alert back to the crew member it starts with (marked · default); names, voices and personalities stay">(Revert to Crew Defaults)</span></th></tr></thead><tbody id="miningAlertOpts"></tbody></table>
-      <div class="hint">These are mining's own alerts, here rather than under Alerts for now.</div>
+        <details class="pmore"><summary data-i18n-text="settings.form.moreMinerals">more minerals</summary><span id="prospectMore" class="inlineopts"></span></details>
+        <label><input type="checkbox" id="prospectLode"> <span data-i18n-text="settings.form.motherlode">always say a motherlode</span></label>
+        <label title="a prospector's Material Content: High is about the raw materials engineers want, not the commodity"><input type="checkbox" id="prospectHigh"> <span data-i18n-text="settings.form.highMats">say High material content (engineering materials)</span></label>
+        <span class="hint" data-i18n-text="settings.form.miningProspectHelp">said by the Mining Officer as each prospector reports, a rock already mined never; the minerals ticked also rate your hotspots (CMDR → Sessions: hit rate)</span></div>
+      <table id="miningAlertTable" class="alerttable"><thead><tr><th data-i18n-text="settings.form.miningAlert">Mining alert</th><th title="desktop notification" data-i18n-text="settings.form.notify" data-i18n-title="settings.help.alertNotify">notify</th>
+        <th title="its sound (when 🔊 is on)" data-i18n-text="settings.form.sound" data-i18n-title="settings.help.alertSoundColumn">sound</th><th title="spoken (when 🗣 is on)" data-i18n-text="settings.form.speak" data-i18n-title="settings.help.alertSpeakColumn">speak</th>
+        <th class="acrew" hidden title="the crew member who says it (Settings → Voice → Crew)" data-i18n-title="settings.help.alertCrewColumn"><span data-i18n-text="settings.form.crew">crew</span> <span class="reset" data-reset="crewRows" title="every alert back to the crew member it starts with (marked · default); names, voices and personalities stay" data-i18n-text="settings.form.crewDefault" data-i18n-title="settings.help.alertCrewRestore">(Revert to Crew Defaults)</span></th></tr></thead><tbody id="miningAlertOpts"></tbody></table>
+      <div class="hint" data-i18n-text="settings.form.miningHelp">These are mining's own alerts, here rather than under Alerts for now.</div>
     </details>
     <details class="setsec pcOnly" data-sec-key="honk" data-chip="Auto honk" id="honkSettings"><summary><span data-i18n-text="settings.section.honk">Auto honk and the co-pilot button</span></summary>
-      <div id="autoHonkReady" class="honkready" role="status"><span class="hint">checking whether auto honk can work here…</span></div>
-      <label data-find="autohonk.enabled" class="mod"><input type="checkbox" id="autoHonk"> Honk automatically on arriving in a system by hyperspace
+      <div id="autoHonkReady" class="honkready" role="status"><span class="hint" data-i18n-text="settings.form.autoHonkCheck">checking whether auto honk can work here…</span></div>
+      <label data-find="autohonk.enabled" class="mod"><input type="checkbox" id="autoHonk"> <span data-i18n-text="settings.form.autoHonk">Honk automatically on arriving in a system by hyperspace</span>
         <span id="autoHonkStatus" class="hint"></span></label>
-      <label data-find="autohonk.announce" class="mod"><input type="checkbox" id="autoHonkSay"> When it completes, say how many bodies it found
+      <label data-find="autohonk.announce" class="mod"><input type="checkbox" id="autoHonkSay"> <span data-i18n-text="settings.form.autoHonkCount">When it completes, say how many bodies it found</span>
         <span class="hint">"System Scan Completed, 12 Bodies discovered", or "System scan complete, and all bodies were found" when the honk found everything</span></label>
-      <div class="hint"><b>The Discovery Scanner must be on primary fire</b> in the fire group that is active when you jump.
+      <div class="hint"><b data-i18n-text="settings.form.discoveryScanner">The Discovery Scanner must be on primary fire</b> in the fire group that is active when you jump.
         Outrider presses Primary Fire's keyboard binding from your controls preset (<b id="autoHonkKey"></b>); give Primary
         Fire one as its second binding if it has none, keeping your trigger as the first (the key field below overrides
         it). Systems you have already honked are left alone. The keys go to whichever window has focus, so switch
         this off before alt-tabbing away mid-jump.
-        <button type="button" class="try" id="autoHonkTest" title="press Primary Fire once, 5 seconds from now">▶ test in 5 s</button>
+        <button type="button" class="try" id="autoHonkTest" title="press Primary Fire once, 5 seconds from now" data-i18n-text="settings.form.test5">▶ test in 5 s</button>
         <span id="autoHonkTestMsg"></span></div>
       <div class="hint" id="autoHonkGroups" hidden><span id="autoHonkGroupsText"></span>
-        <a href="#" id="autoHonkForget" title="clear what auto honk learned about this ship's fire groups">forget</a></div>
+        <a href="#" id="autoHonkForget" title="clear what auto honk learned about this ship's fire groups" data-i18n-text="settings.form.forget">forget</a></div>
       <div class="mod inlineopts" data-find="autohonk.key autohonk.delay autohonk.hold autohonk.skip_honked">
         <label title="auto: Primary Fire's keyboard binding from your controls preset; or keys by name, e.g. KEY_KP0 or alt+k (the Macro cheatsheet's names)">key <input type="text" id="ahKey" class="hcfg" data-sec="autohonk" data-key="key" placeholder="auto" spellcheck="false" autocapitalize="off" size="14"></label>
-        <label title="seconds after arriving before the press (the jump tunnel ignores input); used from the next honk">wait after arriving <input type="number" id="ahDelay" class="hcfg" data-sec="autohonk" data-key="delay" min="0" max="30" step="any" inputmode="decimal"> s</label>
+        <label title="seconds after arriving before the press (the jump tunnel ignores input); used from the next honk"><span data-i18n-text="settings.form.afterArrival">wait after arriving</span> <input type="number" id="ahDelay" class="hcfg" data-sec="autohonk" data-key="delay" min="0" max="30" step="any" inputmode="decimal"> s</label>
         <label title="seconds to hold the trigger (the scanner fires once charged)">hold <input type="number" id="ahHold" class="hcfg" data-sec="autohonk" data-key="hold" min="0.5" max="20" step="any" inputmode="decimal"> s</label>
-        <label title="systems you have already honked are left alone; used from the next honk"><input type="checkbox" id="ahSkip" class="hcfg" data-sec="autohonk" data-key="skip_honked"> leave systems already honked alone</label></div>
-      <h4 class="hchead">The co-pilot button</h4>
-      <div class="hint">Linux: one HOTAS or keyboard button, read only: a tap targets the next route system, a double tap gives a status report, a hold hushes the voice.</div>
+        <label title="systems you have already honked are left alone; used from the next honk"><input type="checkbox" id="ahSkip" class="hcfg" data-sec="autohonk" data-key="skip_honked"> <span data-i18n-text="settings.form.skiphonk">leave systems already honked alone</span></label></div>
+      <h4 class="hchead" data-i18n-text="settings.form.copilot">The co-pilot button</h4>
+      <div class="hint" data-i18n-text="settings.form.copilotHelp">Linux: one HOTAS or keyboard button, read only: a tap targets the next route system, a double tap gives a status report, a hold hushes the voice.</div>
       <div class="mod inlineopts" data-find="copilot.enabled copilot.device copilot.button copilot.hold_ms copilot.double_ms">
-        <label><input type="checkbox" id="cpOn" class="hcfg" data-sec="copilot" data-key="enabled"> use it</label>
-        <label title="a part of the device's name, or a /dev/input/by-id/... path">device <input type="text" id="cpDevice" class="hcfg" data-sec="copilot" data-key="device" spellcheck="false" autocapitalize="off" size="18"></label>
-        <label title="the button's evdev name (e.g. BTN_TRIGGER_HAPPY5) or its code number">button <input type="text" id="cpButton" class="hcfg" data-sec="copilot" data-key="button" spellcheck="false" autocapitalize="off" size="16"></label>
+        <label><input type="checkbox" id="cpOn" class="hcfg" data-sec="copilot" data-key="enabled"> <span data-i18n-text="settings.form.copilotUse">use it</span></label>
+        <label title="a part of the device's name, or a /dev/input/by-id/... path"><span data-i18n-text="settings.form.copilotDevice">device</span> <input type="text" id="cpDevice" class="hcfg" data-sec="copilot" data-key="device" spellcheck="false" autocapitalize="off" size="18"></label>
+        <label title="the button's evdev name (e.g. BTN_TRIGGER_HAPPY5) or its code number"><span data-i18n-text="settings.form.copilotButton">button</span> <input type="text" id="cpButton" class="hcfg" data-sec="copilot" data-key="button" spellcheck="false" autocapitalize="off" size="16"></label>
         <label title="held this long (or more): a hold">hold <input type="number" id="cpHold" class="hcfg" data-sec="copilot" data-key="hold_ms" min="200" max="3000" step="1"> ms</label>
-        <label title="a press this soon after a tap's release: a double tap">double tap <input type="number" id="cpDouble" class="hcfg" data-sec="copilot" data-key="double_ms" min="100" max="1000" step="1"> ms</label></div>
-      <div class="hint">To find the device and button: <code>python3 -m outrider.button --listen</code> in the Outrider folder, then press the button.</div>
+        <label title="a press this soon after a tap's release: a double tap"><span data-i18n-text="settings.form.copilotDouble">double tap</span> <input type="number" id="cpDouble" class="hcfg" data-sec="copilot" data-key="double_ms" min="100" max="1000" step="1"> ms</label></div>
+      <div class="hint"><span data-i18n-text="settings.form.copilotFind">To find the device and button:</span> <code>python3 -m outrider.button --listen</code> <span data-i18n-text="settings.form.copilotFindHelp">in the Outrider folder, then press the button.</span></div>
       <div class="hint" id="copilotLine" hidden></div>
-      <div class="btns" data-find-keep><button type="button" id="hcSave" class="primary">Save</button><span id="hcMsg" class="hint" role="status"></span></div>
+      <div class="btns" data-find-keep><button type="button" id="hcSave" class="primary" data-i18n-text="settings.form.save">Save</button><span id="hcMsg" class="hint" role="status"></span></div>
     </details>
     <details class="setsec pcOnly" data-sec-key="autotarget" data-chip="Auto-target" id="atSettings"><summary><span data-i18n-text="settings.section.autotarget">Auto-target</span> <span class="sum-note" data-i18n-text="settings.note.autotarget">the galaxy map keys every target button presses</span></summary>
       <div class="hint">Every target button <span class="mk mk-destination mkg" aria-hidden="true"></span> uses these steps (a bookmark's, Nearby's, Search's, the Map's, a checklist find's, the header's
@@ -928,45 +928,45 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         supercharge (its switch and delay are in Plot Route). Opening the galaxy map, entering the name, closing the map
         and checking the target are always done; the parts below are yours to change (a route's next stop one jump away is targeted rather than plotted: the switch under them). A saved change is used by the
         next run: no restart needed. <a id="atCheat" href="help/autotarget" target="_blank" rel="noopener"
-        title="every command, game control, key name and alias the boxes take, with your own key for each control (a new tab)">Macro cheatsheet ↗</a></div>
+        title="every command, game control, key name and alias the boxes take, with your own key for each control (a new tab)" data-i18n-text="settings.form.macroSheet">Macro cheatsheet ↗</a></div>
       <div class="mod inlineopts" data-find="highway.autotarget highway.autotarget_delay">
-        <label title="after an FSD supercharge on a Neutron Highway route, target the next route system (the same switch as Plot Route's)"><input type="checkbox" id="atAutoOn"> Auto-target after a supercharge</label>
+        <label title="after an FSD supercharge on a Neutron Highway route, target the next route system (the same switch as Plot Route's)"><input type="checkbox" id="atAutoOn"> <span data-i18n-text="settings.form.autoTargetBoost">Auto-target after a supercharge</span></label>
         <label title="seconds after the supercharge before the keys are pressed (0 to 60)">after <input type="number" id="atAutoDelay" min="0" max="60" step="any" inputmode="decimal"> s</label>
-        <span class="hint">the same switch as the Plot Route tab's</span></div>
+        <span class="hint" data-i18n-text="settings.form.macroSame">the same switch as the Plot Route tab's</span></div>
       <div class="atsteps mod" data-find="highway.autotarget_search highway.autotarget_submit highway.autotarget_plot highway.autotarget_target">
-    <label class="atstep"><span>2 · into the search field <button type="button" class="mini" data-atdef="search" title="put back Outrider's own steps (used once you save)">↺ default</button></span>
+    <label class="atstep"><span><span data-i18n-text="settings.form.macroField">2 · into the search field</span> <button type="button" class="mini" data-atdef="search" title="put back Outrider's own steps (used once you save)" data-i18n-text="settings.form.macroDefault">↺ default</button></span>
       <textarea id="atSearch" data-at="search" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="one step per line"></textarea></label>
-    <label class="atstep"><span>4 · submit the search <button type="button" class="mini" data-atdef="submit" title="put back Outrider's own steps (used once you save)">↺ default</button></span>
+    <label class="atstep"><span><span data-i18n-text="settings.form.macroSubmit">4 · submit the search</span> <button type="button" class="mini" data-atdef="submit" title="put back Outrider's own steps (used once you save)" data-i18n-text="settings.form.macroDefault">↺ default</button></span>
       <textarea id="atSubmit" data-at="submit" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="one step per line"></textarea></label>
-    <label class="atstep"><span>5 · plot the route <button type="button" class="mini" data-atdef="plot" title="put back Outrider's own steps (used once you save)">↺ default</button></span>
+    <label class="atstep"><span><span data-i18n-text="settings.form.macroPlot">5 · plot the route</span> <button type="button" class="mini" data-atdef="plot" title="put back Outrider's own steps (used once you save)" data-i18n-text="settings.form.macroDefault">↺ default</button></span>
       <textarea id="atPlot" data-at="plot" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="one step per line"></textarea></label>
-    <label class="atstep"><span>5 · target the system <button type="button" class="mini" data-atdef="target" title="put back Outrider's own steps (used once you save)">↺ default</button></span>
+    <label class="atstep"><span><span data-i18n-text="settings.form.macroTarget">5 · target the system</span> <button type="button" class="mini" data-atdef="target" title="put back Outrider's own steps (used once you save)" data-i18n-text="settings.form.macroDefault">↺ default</button></span>
       <textarea id="atTarget" data-at="target" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="one step per line"></textarea></label>
       </div>
-      <label class="mod" data-find="highway.autotarget_route_target"><input type="checkbox" id="atRouteTarget"> Target a route's next stop instead of plotting a route to it
+      <label class="mod" data-find="highway.autotarget_route_target"><input type="checkbox" id="atRouteTarget"> <span data-i18n-text="settings.form.autoTargetHelp">Target a route's next stop instead of plotting a route to it</span>
         <span class="hint">when the route makes it one jump (the Neutron Highway's, Road to Riches', Exomastery's: not a trade
         route's hops). A plotted route is the game's own, and with Use Jet-Cone Boost off in its Route Settings it ignores
         the supercharge (six jumps where one would do). Every other target button plots: a far system needs a route. Either way a
         one-jump stop must end up the target itself, or the run says so. Uses UI_Right and UI_Down (plots instead where
         they have no keyboard key)</span></label>
-      <div class="hint">One step per line: <code>press UI_Select</code>, <code>hold UI_Select 1</code> (seconds, up to 10) or
+      <div class="hint"><span data-i18n-text="settings.form.macroOneStep">One step per line:</span> <code>press UI_Select</code>, <code>hold UI_Select 1</code> (seconds, up to 10) or
         <code>wait 0.5</code> (up to 30). A key is a control from your controls preset (UI_Up, UI_Down, UI_Select,
         CamZoomOut…, in any case), <code>Enter</code>, <code>Paste</code>, or keyboard keys such as <code>KEY_LEFTALT+KEY_T</code>.</div>
       <div data-find="highway.autotarget_entry highway.autotarget_map_wait highway.autotarget_search_wait highway.autotarget_key_delay highway.autotarget_step_pause" class="mod inlineopts">
-        <label title="type the name on the virtual keyboard (US layout), or paste it (the clipboard, then Ctrl+V)">the name <select id="atEntry"><option value="type">typed</option><option value="paste">pasted</option></select></label>
-        <label title="seconds to wait for the galaxy map to open (and close) before giving up (1 to 30)">map wait <input type="number" id="atMapWait" min="1" max="30" step="any" inputmode="decimal"> s</label>
-        <label title="seconds after submitting the search for the map to fly to the system (0 to 30; a second more for each 200 ly to the system, up to 7: the map's flight there is longer)">search wait <input type="number" id="atSearchWait" min="0" max="30" step="any" inputmode="decimal"> s</label>
-        <label title="seconds between the name's characters when it is typed (0 to 1; not used when it is pasted)">typing delay <input type="number" id="atKeyDelay" min="0" max="1" step="any" inputmode="decimal"> s</label>
-        <label title="seconds after each key of the parts above (0 to 2): the galaxy map can miss a key pressed straight after another">pause between keys <input type="number" id="atStepPause" min="0" max="2" step="any" inputmode="decimal"> s</label></div>
+        <label title="type the name on the virtual keyboard (US layout), or paste it (the clipboard, then Ctrl+V)">the name <select id="atEntry"><option value="type" data-i18n-text="settings.form.macroTyped">typed</option><option value="paste" data-i18n-text="settings.form.macroPasted">pasted</option></select></label>
+        <label title="seconds to wait for the galaxy map to open (and close) before giving up (1 to 30)"><span data-i18n-text="settings.form.macroMapWait">map wait</span> <input type="number" id="atMapWait" min="1" max="30" step="any" inputmode="decimal"> s</label>
+        <label title="seconds after submitting the search for the map to fly to the system (0 to 30; a second more for each 200 ly to the system, up to 7: the map's flight there is longer)"><span data-i18n-text="settings.form.macroSearchWait">search wait</span> <input type="number" id="atSearchWait" min="0" max="30" step="any" inputmode="decimal"> s</label>
+        <label title="seconds between the name's characters when it is typed (0 to 1; not used when it is pasted)"><span data-i18n-text="settings.form.macroTypeDelay">typing delay</span> <input type="number" id="atKeyDelay" min="0" max="1" step="any" inputmode="decimal"> s</label>
+        <label title="seconds after each key of the parts above (0 to 2): the galaxy map can miss a key pressed straight after another"><span data-i18n-text="settings.form.macroKeyDelay">pause between keys</span> <input type="number" id="atStepPause" min="0" max="2" step="any" inputmode="decimal"> s</label></div>
       <div class="hint" id="atEntryCheck" hidden></div>
       <div class="mod inlineopts" data-find="highway.autotarget_dry_run highway.autotarget_keys">
-        <label title="go through the steps and log them (Settings → Server → Show log) without pressing anything"><input type="checkbox" id="atDryRun"> dry run: log the steps, press nothing</label>
-        <label class="atkeys" title="a control's own key, whatever your controls preset says, as JSON: control or Enter/Paste → keys by name (the Macro cheatsheet's names)">your own keys
+        <label title="go through the steps and log them (Settings → Server → Show log) without pressing anything"><input type="checkbox" id="atDryRun"> <span data-i18n-text="settings.form.macroDryRun">dry run: log the steps, press nothing</span></label>
+        <label class="atkeys" title="a control's own key, whatever your controls preset says, as JSON: control or Enter/Paste → keys by name (the Macro cheatsheet's names)"><span data-i18n-text="settings.form.macroOwnKeys">your own keys</span>
           <input type="text" id="atKeys" spellcheck="false" autocapitalize="off" autocomplete="off" size="40" placeholder='{"UI_Select": "KEY_SPACE"}'></label></div>
-      <div class="btns" data-find-keep><button type="button" id="atSave" class="primary">Save the steps</button><span id="atMsg" class="hint" role="status"></span></div>
+      <div class="btns" data-find-keep><button type="button" id="atSave" class="primary" data-i18n-text="settings.form.macroSave">Save the steps</button><span id="atMsg" class="hint" role="status"></span></div>
       <div id="atMissing" class="warnc" hidden></div>
       <details id="atStepsBox"><summary>the whole sequence, with your keys</summary><ul id="atSteps"></ul></details>
-      <div class="srow"><button type="button" class="try" id="atTest" title="one run against the system typed beside it, or with none typed the nearest known system a plain jump away (no route needed): Outrider brings the game to the front where it can, else 5 seconds from now: click into the game meanwhile">▶ test now</button>
+      <div class="srow"><button type="button" class="try" id="atTest" title="one run against the system typed beside it, or with none typed the nearest known system a plain jump away (no route needed): Outrider brings the game to the front where it can, else 5 seconds from now: click into the game meanwhile" data-i18n-text="settings.form.testNow">▶ test now</button>
         <label>against <input type="search" id="atTestSys" placeholder="the nearest system" maxlength="100" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
           title="a system to test the steps on, by its full name (a short one such as Sol lists several systems: a good test of the submit steps); empty: the nearest known system a plain jump away. A far one plots a route there: clear it in game afterwards"></label>
         <span id="atTestMsg" role="status"></span></div>
@@ -974,11 +974,11 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     <details class="setsec pcOnly" data-sec-key="overlay" data-chip="In-game overlay"><summary><span data-i18n-text="settings.section.overlay">In-game overlay</span> <span class="sum-note" data-i18n-text="settings.note.overlay">panels drawn over the game: what they show, where they go</span></summary>
       <div id="overlayBox"></div>
       <ul class="hint ovhelp">
-        <li><b>Game PC only.</b> Outrider runs the overlay window itself while the overlay is on (an Outrider on a server
-          has none). It installs PyQt6, which the window needs, in its own venv the first time.</li>
-        <li><b>Play Elite borderless or windowed.</b> The window sits over the game and lets every click through.</li>
-        <li><b>Arrange panels</b> right over the game: drag to move, drag the corner to resize, mouse wheel for the
-          background's transparency, Shift + wheel for the whole panel's, Ctrl + wheel for all panels' size. <b>Done</b>
+        <li><b data-i18n-text="settings.form.overlayPC">Game PC only.</b> <span data-i18n-text="settings.form.overlayRuntimeHelp">Outrider runs the overlay window itself while the overlay is on (an Outrider on a server
+          has none). It installs PyQt6, which the window needs, in its own venv the first time.</span></li>
+        <li><b data-i18n-text="settings.form.overlayBorderless">Play Elite borderless or windowed.</b> <span data-i18n-text="settings.form.overlayClick">The window sits over the game and lets every click through.</span></li>
+        <li><b data-i18n-text="settings.form.overlayArrange">Arrange panels</b> <span data-i18n-text="settings.form.overlayArrangeHelp">right over the game: drag to move, drag the corner to resize, mouse wheel for the
+          background's transparency, Shift + wheel for the whole panel's, Ctrl + wheel for all panels' size.</span> <b>Done</b>
           there or here ends it.</li>
         <li><b>Alerts</b> shows each alert switched on in Settings → Alerts (notify, sound or speak ticked) for a few
           seconds, danger longer and in red. The alerts are worded by this page: with no Outrider page open anywhere
@@ -987,68 +987,68 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     </details>
     <details class="setsec pcOnly" data-sec-key="screenshots" data-chip="Screenshots" id="shotSettings"><summary><span data-i18n-text="settings.section.screenshots">Screenshots</span> <span class="sum-note" data-i18n-text="settings.note.screenshots">the game's F10 and Alt+F10 shots converted as you take them</span></summary>
       <div id="shotStatus" class="hint" role="status"></div>
-      <label data-find="screenshots.enabled" class="mod"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="enabled"> Convert each screenshot as you take it
-        <span class="hint">the game saves F10 (and Alt+F10, HighRes) shots as huge BMP files; each is exported as a PNG, JPG or WebP named after where it was taken</span></label>
-      <h4 class="hchead">Folders</h4>
+      <label data-find="screenshots.enabled" class="mod"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="enabled"> <span data-i18n-text="settings.form.shotsEnable">Convert each screenshot as you take it</span>
+        <span class="hint" data-i18n-text="settings.form.shotsEnableHelp">the game saves F10 (and Alt+F10, HighRes) shots as huge BMP files; each is exported as a PNG, JPG or WebP named after where it was taken</span></label>
+      <h4 class="hchead" data-i18n-text="settings.form.shotFolders">Folders</h4>
       <div class="mod inlineopts" data-find="screenshots.pictures">
-        <label title="where the game saves its screenshots (empty: found beside its journals)">Game's pictures <input type="text" class="scfg" data-sec="screenshots" data-key="pictures" size="44" spellcheck="false" autocapitalize="off" placeholder="found beside the journals"></label><button type="button" class="mini folderpick" data-pick="pictures" title="choose the folder on the game PC" aria-label="choose the game's Pictures folder">📁</button>
-        <span class="hint">where the game saves its screenshots; leave it empty and Outrider finds it</span></div>
+        <label title="where the game saves its screenshots (empty: found beside its journals)"><span data-i18n-text="settings.form.shotGameFolder">Game's pictures</span> <input type="text" class="scfg" data-sec="screenshots" data-key="pictures" size="44" spellcheck="false" autocapitalize="off" placeholder="found beside the journals"></label><button type="button" class="mini folderpick" data-pick="pictures" title="choose the folder on the game PC" aria-label="choose the game's Pictures folder">📁</button>
+        <span class="hint" data-i18n-text="settings.form.shotGameHelp">where the game saves its screenshots; leave it empty and Outrider finds it</span></div>
       <div class="mod inlineopts" data-find="screenshots.folder">
-        <label title="where the exported pictures go (empty: a Converted folder inside the game's pictures)">Export pictures to <input type="text" class="scfg" data-sec="screenshots" data-key="folder" size="44" spellcheck="false" autocapitalize="off" placeholder="Converted, inside the game's pictures"></label><button type="button" class="mini folderpick" data-pick="folder" title="choose the folder on the game PC" aria-label="choose the folder the pictures are exported to">📁</button>
-        <span class="hint">leave it empty for a Converted folder inside the game's pictures</span></div>
+        <label title="where the exported pictures go (empty: a Converted folder inside the game's pictures)"><span data-i18n-text="settings.form.shotExport">Export pictures to</span> <input type="text" class="scfg" data-sec="screenshots" data-key="folder" size="44" spellcheck="false" autocapitalize="off" placeholder="Converted, inside the game's pictures"></label><button type="button" class="mini folderpick" data-pick="folder" title="choose the folder on the game PC" aria-label="choose the folder the pictures are exported to">📁</button>
+        <span class="hint" data-i18n-text="settings.form.shotExportHelp">leave it empty for a Converted folder inside the game's pictures</span></div>
       <div class="mod inlineopts" data-find="screenshots.by_cmdr screenshots.by_system screenshots.subfolder">
-        <span class="optlbl">Sort them into</span>
-        <label title="each commander's pictures in a folder of their own"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="by_cmdr"> a folder per commander</label>
-        <label title="inside that, a folder per system"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="by_system"> and one per system</label>
-        <label title="your own folders, used instead of the two ticks: {cmdr} {system} {date}, a / for a folder inside a folder">or your own <input type="text" class="scfg" data-sec="screenshots" data-key="subfolder" size="18" placeholder="{cmdr}/{date}" spellcheck="false" autocapitalize="off"></label>
-        <span class="hint">your own: {cmdr} {system} {date}, with a / for a folder inside a folder; when set, it replaces the two ticks</span></div>
-      <h4 class="hchead">Files</h4>
+        <span class="optlbl" data-i18n-text="settings.form.shotSort">Sort them into</span>
+        <label title="each commander's pictures in a folder of their own"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="by_cmdr"> <span data-i18n-text="settings.form.shotCmdrFolder">a folder per commander</span></label>
+        <label title="inside that, a folder per system"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="by_system"> <span data-i18n-text="settings.form.shotSystemFolder">and one per system</span></label>
+        <label title="your own folders, used instead of the two ticks: {cmdr} {system} {date}, a / for a folder inside a folder"><span data-i18n-text="settings.form.shotOwnFolder">or your own</span> <input type="text" class="scfg" data-sec="screenshots" data-key="subfolder" size="18" placeholder="{cmdr}/{date}" spellcheck="false" autocapitalize="off"></label>
+        <span class="hint" data-i18n-text="settings.form.shotOwnFolderHelp">your own: {cmdr} {system} {date}, with a / for a folder inside a folder; when set, it replaces the two ticks</span></div>
+      <h4 class="hchead" data-i18n-text="settings.form.shotFiles">Files</h4>
       <div class="mod inlineopts" data-find="screenshots.filename">
-        <label title="each picture's name, from {system} {body} {date} {time} {cmdr} {highres} {subject}">File name <input type="text" class="scfg" data-sec="screenshots" data-key="filename" size="44" spellcheck="false" autocapitalize="off"></label>
+        <label title="each picture's name, from {system} {body} {date} {time} {cmdr} {highres} {subject}"><span data-i18n-text="settings.form.shotFilename">File name</span> <input type="text" class="scfg" data-sec="screenshots" data-key="filename" size="44" spellcheck="false" autocapitalize="off"></label>
         <span class="hint">{system} {body} {date} {time} {cmdr} {highres} (" (HighRes)" for an Alt+F10 shot) {subject} (the plant or formation, below)</span></div>
       <div class="mod inlineopts" data-find="screenshots.format screenshots.quality screenshots.full">
-        <label title="PNG keeps every pixel (a large file); JPG and WebP are far smaller, WebP the smallest at the same quality">Full-size picture as <select class="scfg" data-sec="screenshots" data-key="format"><option value="png">PNG (lossless)</option><option value="jpg">JPG</option><option value="webp">WebP (smallest)</option></select></label>
-        <label id="shotFullQ" title="50 to 100: higher is sharper and larger">at quality <input type="number" class="scfg" data-sec="screenshots" data-key="quality" min="50" max="100" step="1"></label>
-        <label title="untick to keep only the copies and the crop below (the full size is still written when there are none)"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="full"> keep the full-size picture</label>
+        <label title="PNG keeps every pixel (a large file); JPG and WebP are far smaller, WebP the smallest at the same quality"><span data-i18n-text="settings.form.shotFormat">Full-size picture as</span> <select class="scfg" data-sec="screenshots" data-key="format"><option value="png" data-i18n-text="settings.form.shotPng">PNG (lossless)</option><option value="jpg">JPG</option><option value="webp" data-i18n-text="settings.form.shotWebp">WebP (smallest)</option></select></label>
+        <label id="shotFullQ" title="50 to 100: higher is sharper and larger"><span data-i18n-text="settings.form.shotQuality">at quality</span> <input type="number" class="scfg" data-sec="screenshots" data-key="quality" min="50" max="100" step="1"></label>
+        <label title="untick to keep only the copies and the crop below (the full size is still written when there are none)"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="full"> <span data-i18n-text="settings.form.shotKeepFull">keep the full-size picture</span></label>
         <span class="hint">a 3072 x 1728 shot: about 8.5 MB as PNG, 1.2 MB as JPG at 90, 1 MB as WebP at 90</span></div>
       <div class="mod inlineopts" data-find="screenshots.medium screenshots.small">
-        <span class="optlbl">Smaller copies to post</span>
-        <label title="a copy in a medium folder beside each picture, its long edge this many px (never enlarged): Reddit, Discord"><input type="checkbox" class="shotsize" data-for="medium" data-px="1920"> medium</label>
+        <span class="optlbl" data-i18n-text="settings.form.shotSmallCopies">Smaller copies to post</span>
+        <label title="a copy in a medium folder beside each picture, its long edge this many px (never enlarged): Reddit, Discord"><input type="checkbox" class="shotsize" data-for="medium" data-px="1920"> <span data-i18n-text="settings.form.shotMediumSize">medium</span></label>
         <input type="number" class="scfg" data-sec="screenshots" data-key="medium" min="0" max="7680" step="1" title="the medium copy's long edge in px (never enlarged)" aria-label="medium copy's long edge, px"> <span class="unit">px</span>
-        <label title="a copy in a small folder beside each picture, its long edge this many px (never enlarged): phones, quick posts"><input type="checkbox" class="shotsize" data-for="small" data-px="1080"> small</label>
+        <label title="a copy in a small folder beside each picture, its long edge this many px (never enlarged): phones, quick posts"><input type="checkbox" class="shotsize" data-for="small" data-px="1080"> <span data-i18n-text="settings.form.shotSmallSize">small</span></label>
         <input type="number" class="scfg" data-sec="screenshots" data-key="small" min="0" max="3840" step="1" title="the small copy's long edge in px (never enlarged)" aria-label="small copy's long edge, px"> <span class="unit">px</span>
-        <span class="hint">in medium and small folders beside the full-size picture, sized by their long edge</span></div>
+        <span class="hint" data-i18n-text="settings.form.shotCopiesHelp">in medium and small folders beside the full-size picture, sized by their long edge</span></div>
       <div class="mod inlineopts" data-find="screenshots.crop screenshots.crop_px">
-        <label title="a cut-out of every shot in a crop folder: the part of the picture in the box below, in % so it fits a HighRes shot too"><input type="checkbox" id="shotCropOn"> a crop</label>
+        <label title="a cut-out of every shot in a crop folder: the part of the picture in the box below, in % so it fits a HighRes shot too"><input type="checkbox" id="shotCropOn"> <span data-i18n-text="settings.form.shotCropLabel">a crop</span></label>
         <input type="hidden" class="scfg" data-sec="screenshots" data-key="crop">
-        <span id="shotCropBox"><label title="% of the picture's width from its left edge">left <input type="number" class="cropv" data-i="0" min="0" max="99" step="1"></label><span class="unit">%</span>
-        <label title="% of the picture's height from its top">top <input type="number" class="cropv" data-i="1" min="0" max="99" step="1"></label><span class="unit">%</span>
-        <label title="% of the picture's width">width <input type="number" class="cropv" data-i="2" min="1" max="100" step="1"></label><span class="unit">%</span>
-        <label title="% of the picture's height">height <input type="number" class="cropv" data-i="3" min="1" max="100" step="1"></label><span class="unit">%</span>
-        <label title="the crop's long edge in px (0: as cut, never enlarged)">resized to <input type="number" class="scfg" data-sec="screenshots" data-key="crop_px" min="0" max="7680" step="1"></label><span class="unit">px</span></span>
-        <span class="hint">e.g. the middle without the HUD's edges, or a square for an avatar; 0 px keeps it as cut</span>
+        <span id="shotCropBox"><label title="% of the picture's width from its left edge"><span data-i18n-text="settings.form.shotCropLeft">left</span> <input type="number" class="cropv" data-i="0" min="0" max="99" step="1"></label><span class="unit">%</span>
+        <label title="% of the picture's height from its top"><span data-i18n-text="settings.form.shotCropTop">top</span> <input type="number" class="cropv" data-i="1" min="0" max="99" step="1"></label><span class="unit">%</span>
+        <label title="% of the picture's width"><span data-i18n-text="settings.form.shotCropWidth">width</span> <input type="number" class="cropv" data-i="2" min="1" max="100" step="1"></label><span class="unit">%</span>
+        <label title="% of the picture's height"><span data-i18n-text="settings.form.shotCropHeight">height</span> <input type="number" class="cropv" data-i="3" min="1" max="100" step="1"></label><span class="unit">%</span>
+        <label title="the crop's long edge in px (0: as cut, never enlarged)"><span data-i18n-text="settings.form.shotCropResize">resized to</span> <input type="number" class="scfg" data-sec="screenshots" data-key="crop_px" min="0" max="7680" step="1"></label><span class="unit">px</span></span>
+        <span class="hint" data-i18n-text="settings.form.shotCropHelp">e.g. the middle without the HUD's edges, or a square for an avatar; 0 px keeps it as cut</span>
         <div id="shotCropPv" class="croppv" hidden><img alt="your latest screenshot, the crop drawn on it"><div class="cropbox"></div></div></div>
       <div class="mod inlineopts" data-find="screenshots.copies_format screenshots.copies_quality" id="shotCopiesFmt">
-        <label title="the copies and the crop: JPG everywhere takes it; WebP is smaller (Discord and browsers show it)">Copies and crop as <select class="scfg" data-sec="screenshots" data-key="copies_format"><option value="jpg">JPG</option><option value="webp">WebP (smaller)</option></select></label>
-        <label title="50 to 100: higher is sharper and larger">at quality <input type="number" class="scfg" data-sec="screenshots" data-key="copies_quality" min="50" max="100" step="1"></label></div>
+        <label title="the copies and the crop: JPG everywhere takes it; WebP is smaller (Discord and browsers show it)"><span data-i18n-text="settings.form.shotCopiesFormat">Copies and crop as</span> <select class="scfg" data-sec="screenshots" data-key="copies_format"><option value="jpg">JPG</option><option value="webp" data-i18n-text="settings.form.shotWebpSmall">WebP (smaller)</option></select></label>
+        <label title="50 to 100: higher is sharper and larger"><span data-i18n-text="settings.form.shotQuality">at quality</span> <input type="number" class="scfg" data-sec="screenshots" data-key="copies_quality" min="50" max="100" step="1"></label></div>
       <div class="mod inlineopts" data-find="screenshots.original screenshots.move_to">
-        <label title="what happens to the game's own BMP once every picture is written and checked">Afterwards, the game's BMP is <select class="scfg" data-sec="screenshots" data-key="original"><option value="keep">kept</option><option value="delete">deleted</option><option value="move">moved to</option></select></label>
+        <label title="what happens to the game's own BMP once every picture is written and checked"><span data-i18n-text="settings.form.shotBMP">Afterwards, the game's BMP is</span> <select class="scfg" data-sec="screenshots" data-key="original"><option value="keep" data-i18n-text="settings.form.shotKeep">kept</option><option value="delete" data-i18n-text="settings.form.shotDelete">deleted</option><option value="move" data-i18n-text="settings.form.shotMove">moved to</option></select></label>
         <span id="shotMoveTo" hidden><input type="text" class="scfg" data-sec="screenshots" data-key="move_to" size="34" placeholder="a folder for the BMPs" spellcheck="false" autocapitalize="off" title="the folder the game's BMPs are moved to" aria-label="the folder the game's BMPs are moved to"><button type="button" class="mini folderpick" data-pick="move_to" title="choose the folder on the game PC" aria-label="choose the folder the BMPs are moved to">📁</button></span></div>
       <div class="mod inlineopts" data-find="screenshots.clipboard">
-        <label title="after each shot you take (never the ones converted later), that picture goes on the clipboard, ready to paste into Discord or a post">After each shot, copy <select class="scfg" data-sec="screenshots" data-key="clipboard"><option value="">nothing</option><option value="full">the full-size picture</option><option value="medium">the medium copy</option><option value="small">the small copy</option><option value="crop">the crop</option></select> to the clipboard</label>
-        <span class="hint">it replaces whatever was on the clipboard (a system name copied for the galaxy map, say); a medium or small copy not kept as a file is made for the clipboard alone, from the full size (or a bigger copy kept); never more than 3,840 px across (a HighRes shot is shrunk); the status line above says what went</span></div>
-      <h4 class="hchead">What a shot shows</h4>
-      <label data-find="screenshots.subject_m" class="mod" title="a shot taken on a surface this close to a plant you sampled or scanned, or a geology formation you logged in your codex, keeps its name (0: never)">Note the plant or formation a surface shot shows, when it is within <input type="number" class="scfg" data-sec="screenshots" data-key="subject_m" min="0" max="500" step="1" title="metres (0: never)"> m
-        <span class="hint">a plant you sampled or tagged with the composition scanner, or a geology formation you logged in your codex: its name ("Stratum Tectonicas - Lime", "Water Ice Geyser") is kept with the shot, written into the picture and offered as {subject} for the file name; 0: never</span></label>
+        <label title="after each shot you take (never the ones converted later), that picture goes on the clipboard, ready to paste into Discord or a post"><span data-i18n-text="settings.form.shotClipboard">After each shot, copy</span> <select class="scfg" data-sec="screenshots" data-key="clipboard"><option value="" data-i18n-text="settings.form.shotNone">nothing</option><option value="full" data-i18n-text="settings.form.shotFull">the full-size picture</option><option value="medium" data-i18n-text="settings.form.shotMedium">the medium copy</option><option value="small" data-i18n-text="settings.form.shotSmall">the small copy</option><option value="crop" data-i18n-text="settings.form.shotCropOption">the crop</option></select> <span data-i18n-text="settings.form.shotClipboardAfter">to the clipboard</span></label>
+        <span class="hint" data-i18n-text="settings.form.shotClipboardHelp">it replaces whatever was on the clipboard (a system name copied for the galaxy map, say); a medium or small copy not kept as a file is made for the clipboard alone, from the full size (or a bigger copy kept); never more than 3,840 px across (a HighRes shot is shrunk); the status line above says what went</span></div>
+      <h4 class="hchead" data-i18n-text="settings.form.shotsCrop">What a shot shows</h4>
+      <label data-find="screenshots.subject_m" class="mod" title="a shot taken on a surface this close to a plant you sampled or scanned, or a geology formation you logged in your codex, keeps its name (0: never)"><span data-i18n-text="settings.form.shotSubject">Note the plant or formation a surface shot shows, when it is within</span> <input type="number" class="scfg" data-sec="screenshots" data-key="subject_m" min="0" max="500" step="1" title="metres (0: never)"> m
+        <span class="hint" data-i18n-text="settings.form.shotSubjectHelp">a plant you sampled or tagged with the composition scanner, or a geology formation you logged in your codex: its name ("Stratum Tectonicas - Lime", "Water Ice Geyser") is kept with the shot, written into the picture and offered as {subject} for the file name; 0: never</span></label>
       <div class="mod inlineopts" data-find="screenshots.codex screenshots.codex_format screenshots.codex_quality">
-        <label title="each shot of a plant or formation it names (a tagged shot), saved again in Biology, Geology or Phenomena folders inside the export folder, one per genus, species and colour (a formation or phenomenon by group and name): your own codex"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="codex"> Also save tagged screenshots into your codex folders</label>
-        <label id="shotCodexFmt" title="a copy of the picture exported above, or the game's shot converted again at full size for the codex alone: small everyday pictures and fine codex ones">as <select class="scfg" data-sec="screenshots" data-key="codex_format"><option value="">a copy of the exported picture</option><option value="png">PNG, full size (lossless)</option><option value="jpg">JPG, full size</option><option value="webp">WebP, full size (smallest)</option></select></label>
-        <label id="shotCodexQ" title="50 to 100: higher is sharper and larger">at quality <input type="number" class="scfg" data-sec="screenshots" data-key="codex_quality" min="50" max="100" step="1"></label>
+        <label title="each shot of a plant or formation it names (a tagged shot), saved again in Biology, Geology or Phenomena folders inside the export folder, one per genus, species and colour (a formation or phenomenon by group and name): your own codex"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="codex"> <span data-i18n-text="settings.form.shotCodex">Also save tagged screenshots into your codex folders</span></label>
+        <label id="shotCodexFmt" title="a copy of the picture exported above, or the game's shot converted again at full size for the codex alone: small everyday pictures and fine codex ones">as <select class="scfg" data-sec="screenshots" data-key="codex_format"><option value="" data-i18n-text="settings.form.shotCodexCopy">a copy of the exported picture</option><option value="png" data-i18n-text="settings.form.shotCodexPng">PNG, full size (lossless)</option><option value="jpg" data-i18n-text="settings.form.shotCodexJpg">JPG, full size</option><option value="webp" data-i18n-text="settings.form.shotCodexWebp">WebP, full size (smallest)</option></select></label>
+        <label id="shotCodexQ" title="50 to 100: higher is sharper and larger"><span data-i18n-text="settings.form.shotQuality">at quality</span> <input type="number" class="scfg" data-sec="screenshots" data-key="codex_quality" min="50" max="100" step="1"></label>
         <span class="hint">tagged: the plant (and its colour) or formation is known. Biology/Tussock/Tussock Albata/Green, Geology/Geyser/Water Geyser… inside the export folder (not per commander); a shot whose plant, colour or formation cannot be told is not saved there</span></div>
-      <label data-find="screenshots.codex_show" class="mod subopt" title="the Bio/Geo checklists show one of your own pictures of a species' colour or a formation, picked at random from its codex folder each time; Canonn's when the folder has none"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="codex_show"> Show your own pictures on the Bio/Geo checklists
-        <span class="hint">a random one from the matching folder, any picture you put there too (crop or edit them as you like); Canonn's when there is none</span></label>
-      <div class="mod" data-find-keep><button type="button" id="shotSave">Save</button> <span id="shotMsg" class="hint"></span></div>
-      <div class="mod"><button type="button" id="shotBacklog" title="the BMPs still in the game's pictures folder, each matched to its journal line (where and when it was taken); those exported already are left alone">Convert the screenshots already there</button> <span id="shotBacklogMsg" class="hint"></span></div>
+      <label data-find="screenshots.codex_show" class="mod subopt" title="the Bio/Geo checklists show one of your own pictures of a species' colour or a formation, picked at random from its codex folder each time; Canonn's when the folder has none"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="codex_show"> <span data-i18n-text="settings.form.shotChecklist">Show your own pictures on the Bio/Geo checklists</span>
+        <span class="hint" data-i18n-text="settings.form.shotChecklistHelp">a random one from the matching folder, any picture you put there too (crop or edit them as you like); Canonn's when there is none</span></label>
+      <div class="mod" data-find-keep><button type="button" id="shotSave" data-i18n-text="settings.form.save">Save</button> <span id="shotMsg" class="hint"></span></div>
+      <div class="mod"><button type="button" id="shotBacklog" title="the BMPs still in the game's pictures folder, each matched to its journal line (where and when it was taken); those exported already are left alone" data-i18n-text="settings.form.shotConvert">Convert the screenshots already there</button> <span id="shotBacklogMsg" class="hint"></span></div>
     </details>
     <details class="setsec" data-sec-key="uploads" data-chip="Uploads"><summary><span data-i18n-text="settings.section.uploads">Uploads</span> <span class="sum-note" data-i18n-text="settings.note.uploads">EDDN, EDSM and Inara: send what you find, keep your profiles current (off by default)</span></summary>
       <div id="uploadsBox"></div>
@@ -1058,63 +1058,63 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     </details>
     <details class="setsec" data-sec-key="display" data-chip="Display"><summary><span data-i18n-text="settings.section.display">Display</span> <span class="sum-note" data-i18n-text="settings.note.display">this device: theme, text size, header tiles</span></summary>
       <label class="mod"><span data-i18n-text="settings.display.theme">Theme on this browser</span> <select id="deskTheme"><option value="">Default - Outrider</option></select>
-        <span class="hint">the tablet's themes, for this page too (dark; only the Default follows your system's light mode). The tablet chooses its own</span></label>
+        <span class="hint" data-i18n-text="settings.form.themeHelp">the tablet's themes, for this page too (dark; only the Default follows your system's light mode). The tablet chooses its own</span></label>
       <label class="mod"><span data-i18n-text="settings.language">Interface language</span> <select id="uiLanguage"><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select><span class="hint" data-ui-language-error role="status" hidden></span></label>
       <label class="mod"><span data-i18n-text="settings.deviceTextSize">Text size on this device</span> <select id="textScale"><option value="0.8">80 %</option><option value="0.9">90 %</option><option value="1">100 %</option><option value="1.1">110 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option></select>
-        <span class="hint">the font size only, the layout keeps its widths (the maps' labels too); Ctrl + and Ctrl − in the browser zoom everything instead</span></label>
+        <span class="hint" data-i18n-text="settings.form.textSizeHelp">the font size only, the layout keeps its widths (the maps' labels too); Ctrl + and Ctrl − in the browser zoom everything instead</span></label>
       <label class="mod"><span data-i18n-text="settings.display.clock">Clock beside the title</span> <select id="clockMode"><option value="utc" data-i18n-text="settings.display.option.utc">UTC (the game's time)</option><option value="local" data-i18n-text="settings.display.option.local">local time</option><option value="off" data-i18n-text="settings.display.option.off">off</option></select>
         <span class="hint"><span data-i18n-text="settings.display.clockHelp">this device only; its hover gives the other one</span></span></label>
       <label class="mod"><span data-i18n-text="settings.display.tilesMode">Header tiles on this device</span> <select id="tilesMode">
-          <option value="">as ▴/▾ sets them (shared)</option><option value="auto" data-i18n-text="settings.display.option.auto">one line on a small window</option>
+          <option value="" data-i18n-text="settings.form.tilesShared">as ▴/▾ sets them (shared)</option><option value="auto" data-i18n-text="settings.display.option.auto">one line on a small window</option>
           <option value="six" data-i18n-text="settings.display.option.six">always the six tiles</option><option value="line" data-i18n-text="settings.display.option.line">always one line</option></select>
-        <span class="hint">"small" is under 800 px high or 1200 px wide; ▴/▾ beside the tiles still folds or unfolds them, and makes that this device's choice</span></label>
+        <span class="hint" data-i18n-text="settings.form.tilesHelp">"small" is under 800 px high or 1200 px wide; ▴/▾ beside the tiles still folds or unfolds them, and makes that this device's choice</span></label>
       <div class="mod inlineopts" id="tilesShown"><span data-i18n-text="settings.display.tilesShown">Header tiles shown on this device:</span>&nbsp;
-        <label><input type="checkbox" data-tile="where" checked> Where I am</label><label><input type="checkbox" data-tile="cmdr" checked> Commander</label><label><input type="checkbox" data-tile="fuel" checked> Fuel</label><label><input type="checkbox" data-tile="carrier" checked> Carrier</label><label><input type="checkbox" data-tile="unsold" checked> Unsold</label><label><input type="checkbox" data-tile="data" checked> Data</label>
-        <span class="hint">an unticked tile is left out on this device, from the one line too; at least one stays. Where I am holds Nearby's radius</span></div>
+        <label><input type="checkbox" data-tile="where" checked> <span data-i18n-text="settings.form.tileWhere">Where I am</span></label><label><input type="checkbox" data-tile="cmdr" checked> <span data-i18n-text="settings.form.tileCommander">Commander</span></label><label><input type="checkbox" data-tile="fuel" checked> <span data-i18n-text="settings.form.tileFuel">Fuel</span></label><label><input type="checkbox" data-tile="carrier" checked> <span data-i18n-text="settings.form.tileCarrier">Carrier</span></label><label><input type="checkbox" data-tile="unsold" checked> <span data-i18n-text="settings.form.tileUnsold">Unsold</span></label><label><input type="checkbox" data-tile="data" checked> <span data-i18n-text="settings.form.tileData">Data</span></label>
+        <span class="hint" data-i18n-text="settings.form.tileShownHelp">an unticked tile is left out on this device, from the one line too; at least one stays. Where I am holds Nearby's radius</span></div>
       <label class="mod"><input type="checkbox" id="hereHideDone"> <span data-i18n-text="settings.display.hideBio">Here: leave out species you have finished</span>
         <span class="hint"><span data-i18n-text="settings.display.hideBioHelp">the bio column lists only what is still to do (a sample lost with the ship stays)</span></span></label>
       <label class="mod"><input type="checkbox" id="hereColours"> <span data-i18n-text="settings.display.bioColours">Here: species in their colour</span>
-        <span class="hint">in a codex line the colour's word in that colour ("Bacterium Alcyoneum - Red": "Red" in red)</span></label>
-      <label class="mod">Here: leave out the bio of bodies with fewer than <input type="number" id="hereMinSig" min="0" max="20" step="1" style="width: 4em"> signals
-        <span class="hint">0 shows them all; such a body says only its count, muted</span></label>
+        <span class="hint" data-i18n-text="settings.form.colorHelp">in a codex line the colour's word in that colour ("Bacterium Alcyoneum - Red": "Red" in red)</span></label>
+      <label class="mod"><span data-i18n-text="settings.form.bioMinSignal">Here: leave out the bio of bodies with fewer than</span> <input type="number" id="hereMinSig" min="0" max="20" step="1" style="width: 4em"> <span data-i18n-text="settings.form.bioSignals">signals</span>
+        <span class="hint" data-i18n-text="settings.form.bioSignalHelp">0 shows them all; such a body says only its count, muted</span></label>
     </details>
     <details class="setsec" data-sec-key="sharing" data-chip="Sharing"><summary><span data-i18n-text="settings.section.sharing">Sharing these settings</span> <span class="sum-note" data-i18n-text="settings.note.sharing">export, import, defaults for new browsers</span></summary>
       <div class="opts inline">
-        <button type="button" class="try" id="settingsExport" data-blobsave title="download this browser's settings as a file"><span data-i18n-text="settings.export">Export settings</span></button>
-        <span class="nosave" hidden>Export settings from a browser on the PC</span>
-        <button type="button" class="try" id="settingsImport" data-picker title="load settings from an exported file (the page reloads)"><span data-i18n-text="settings.import">Import settings…</span></button>
+        <button type="button" class="try" id="settingsExport" data-blobsave title="download this browser's settings as a file" data-i18n-title="settings.help.exportHelp"><span data-i18n-text="settings.export">Export settings</span></button>
+        <span class="nosave" hidden data-i18n-text="settings.form.exportPC">Export settings from a browser on the PC</span>
+        <button type="button" class="try" id="settingsImport" data-picker title="load settings from an exported file (the page reloads)" data-i18n-title="settings.help.importHelp"><span data-i18n-text="settings.import">Import settings…</span></button>
         <input type="file" id="settingsFile" accept=".json,application/json" hidden>
-        <span class="nopicker" hidden>Import settings from a browser on the PC</span>
-        <button type="button" class="try" id="settingsServer" title="save these settings on the server: a browser uses them for anything it has not set itself"><span data-i18n-text="settings.default">Use these for new browsers</span></button>
-        <button type="button" class="try" id="settingsServerClear" hidden>stop</button>
+        <span class="nopicker" hidden data-i18n-text="settings.form.importPC">Import settings from a browser on the PC</span>
+        <button type="button" class="try" id="settingsServer" title="save these settings on the server: a browser uses them for anything it has not set itself" data-i18n-title="settings.help.defaultCopy"><span data-i18n-text="settings.default">Use these for new browsers</span></button>
+        <button type="button" class="try" id="settingsServerClear" hidden data-i18n-text="settings.form.stopDefaults">stop</button>
       </div>
-      <div class="hint" id="settingsHint">Thresholds, alert choices, personalities, "Call me" names, speed, sorts and filters live in this browser.
+      <div class="hint" id="settingsHint" data-i18n-text="settings.form.sharingHelp">Thresholds, alert choices, personalities, "Call me" names, speed, sorts and filters live in this browser.
         Export them to a file (Import on another browser or after clearing the cache), or save them on the server so a new browser (a tablet running Now) starts with them.
         The view, layouts, the search form and which screen speaks stay per device. The voice (and each personality's) is kept by the server already.</div>
     </details>
     <details class="setsec" data-sec-key="server" data-chip="Server" id="serverSettings"><summary><span data-i18n-text="settings.section.server">Server settings</span> <span class="sum-note" data-i18n-text="settings.note.server">the config file: network and password, files and backups, online checks, Nearby, Plot Route, the voice's AI</span></summary>
       <div class="srvtop"><b>Outrider <span id="srvVersion"></span></b> · <button type="button" id="srvLogBtn" title="what Outrider has printed in its terminal since it started (and saved beside its database)"><span data-i18n-text="settings.log">Show log</span></button>
         · <button type="button" id="srvRestartBtn" data-restart><span data-i18n-text="common.restart">Restart</span></button> <span id="srvRestartMsg" class="hint" role="status"></span></div>
-      <details class="srvbk" id="srvBackups" data-find-block="backups"><summary><span data-i18n-text="settings.backups">Backups</span> <span class="sum-note">the zips Outrider made, and the command that puts one back</span></summary>
+      <details class="srvbk" id="srvBackups" data-find-block="backups"><summary><span data-i18n-text="settings.backups">Backups</span> <span class="sum-note" data-i18n-text="settings.form.backupsHelp">the zips Outrider made, and the command that puts one back</span></summary>
         <div id="srvBackupsBody"><div class="hint"><span data-i18n-text="common.loading">loading…</span></div></div>
       </details>
-      <details class="srvbk" id="srvService" data-find-block="start with this computer service"><summary><span data-i18n-text="settings.autostart">Start with this computer</span> <span class="sum-note">Outrider as a service: no terminal to keep open</span></summary>
+      <details class="srvbk" id="srvService" data-find-block="start with this computer service"><summary><span data-i18n-text="settings.autostart">Start with this computer</span> <span class="sum-note" data-i18n-text="settings.form.serviceHelp">Outrider as a service: no terminal to keep open</span></summary>
         <div id="srvServiceBody"><div class="hint"><span data-i18n-text="common.loading">loading…</span></div></div>
       </details>
       <div id="serverSettingsBody" class="srvset"><div class="hint"><span data-i18n-text="common.loading">loading…</span></div></div>
     </details>
     <details id="speechLogBox" class="speechlog setsec" data-sec-key="log" data-chip="Spoken lines"><summary><span data-i18n-text="settings.section.log">Spoken lines</span> <span class="sum-note" data-i18n-text="settings.note.log">the last 100 alerts in this window and what became of each</span></summary>
-      <div class="hint">Newest first: said, cut short, dropped (waited too long, you left the system, replaced by newer news, a cooldown, hushed) or
+      <div class="hint"><span data-i18n-text="settings.form.speechLogHelp">Newest first: said, cut short, dropped (waited too long, you left the system, replaced by newer news, a cooldown, hushed) or
         silent (speech off, not ticked, another window speaks, hushed). Only this window's, and a reload starts afresh.
-        👎 on a line from the lines file means never say that one again (for every browser; the last line of a list stays).
-        <button type="button" class="try" id="speechLogCopy">copy</button></div>
+        👎 on a line from the lines file means never say that one again (for every browser; the last line of a list stays).</span>
+        <button type="button" class="try" id="speechLogCopy" data-i18n-text="settings.form.copy">copy</button></div>
       <div id="speechTally" class="hint"></div>
       <div id="speechBans" class="hint"></div>
       <div id="speechLog"></div></details>
     <details id="askLogBox" class="speechlog setsec" data-sec-key="asked" data-chip="Questions asked"><summary><span data-i18n-text="settings.section.asked">Questions asked</span> <span class="sum-note" data-i18n-text="settings.note.asked">what the voice heard, what it matched and what it answered</span></summary>
-      <div class="hint">Newest first, from every device that asks (the tablet app's voice): the words heard, the phrase they matched
-        (or that none did, and what the AI made of it), and the answer. Outrider keeps the last 50 in its memory only: a restart starts afresh.
-        <button type="button" class="try" id="askLogCopy">copy</button></div>
+      <div class="hint"><span data-i18n-text="settings.form.askLogHelp">Newest first, from every device that asks (the tablet app's voice): the words heard, the phrase they matched
+        (or that none did, and what the AI made of it), and the answer. Outrider keeps the last 50 in its memory only: a restart starts afresh.</span>
+        <button type="button" class="try" id="askLogCopy" data-i18n-text="settings.form.copy">copy</button></div>
       <div id="askLog"></div></details>
     </div>
   </form>

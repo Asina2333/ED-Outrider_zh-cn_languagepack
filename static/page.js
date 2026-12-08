@@ -12749,13 +12749,20 @@ document.getElementById("voiceCmds").addEventListener("toggle", e => { if (e.tar
 // ---- alert settings ----
 const alertDialog = document.getElementById("alertDialog");
 // a row: its name and line, the fine print in the line's hover (searched too: data-find), its group's heading first
-const alertWhatHtml = (k, label) => `<b class="aname">${esc(ALERT_NAMES[k] || k)}</b> ` + (ALERT_DETAILS[k]
-  ? `<span class="adesc" title="${esc(ALERT_DETAILS[k])}" data-find="${esc(ALERT_DETAILS[k])}">${esc(label)}</span>` : `<span class="adesc">${esc(label)}</span>`);
+const alertNameUi = k => uiText(`settings.alertName.${k}`, ALERT_NAMES[k] || k);
+const alertSummaryUi = (k, label) => uiText(`settings.alertSummary.${k}`, label);
+const alertGroupUi = k => uiText(`settings.alertGroup.${k}`, ALERT_GROUPS[k]);
+function alertWhatHtml(k, label) {
+  const detail = ALERT_DETAILS[k];
+  const title = detail ? ` title="${esc(uiText(`settings.alertDetail.${k}`, detail))}"` : "";
+  const search = [ALERT_NAMES[k], label, detail].filter(Boolean).join(" ");
+  return `<b class="aname">${esc(alertNameUi(k))}</b> <span class="adesc"${title} data-find="${esc(search)}">${esc(alertSummaryUi(k, label))}</span>`;
+}
 const alertRowsHtml = rows => rows.map(([k, label, snd]) =>
-  (ALERT_GROUPS[k] ? `<tr class="agroup"><th colspan="5">${esc(ALERT_GROUPS[k])}</th></tr>` : "") +
-  `<tr><td>${alertWhatHtml(k, label)}</td><td><input type="checkbox" data-alert="${k}" aria-label="notify"></td>` +
-  `<td>${snd || k === "arrival" ? `<input type="checkbox" data-asound="${k}" aria-label="sound">` : `<span class="unk" title="${k === "discovery" ? "the target sound" : "no sound"}">·</span>`}</td>` +
-  `<td>${UNSPOKEN.has(k) ? `<span class="unk" title="not spoken: ${esc(UNSPOKEN_WHY[k])}">·</span>` : `<input type="checkbox" data-aspeak="${k}" aria-label="speak">`}</td>` +
+  (ALERT_GROUPS[k] ? `<tr class="agroup"><th colspan="5">${esc(alertGroupUi(k))}</th></tr>` : "") +
+  `<tr><td>${alertWhatHtml(k, label)}</td><td><input type="checkbox" data-alert="${k}" aria-label="${esc(uiText("settings.form.notify", "notify"))}"></td>` +
+  `<td>${snd || k === "arrival" ? `<input type="checkbox" data-asound="${k}" aria-label="${esc(uiText("settings.form.sound", "sound"))}">` : `<span class="unk" title="${esc(k === "discovery" ? uiText("settings.form.targetSound", "the target sound") : uiText("settings.form.noSound", "no sound"))}">·</span>`}</td>` +
+  `<td>${UNSPOKEN.has(k) ? `<span class="unk" title="${esc(uiText(`settings.form.unspoken.${k}`, `not spoken: ${UNSPOKEN_WHY[k]}`))}">·</span>` : `<input type="checkbox" data-aspeak="${k}" aria-label="${esc(uiText("settings.form.speak", "speak"))}">`}</td>` +
   `<td class="acrew" data-acrew="${k}" hidden></td></tr>`).join("");
 document.getElementById("alertOpts").innerHTML = alertRowsHtml(ALERTS.filter(([k]) => !MINING_ALERTS.has(k)));
 document.getElementById("miningAlertOpts").innerHTML = alertRowsHtml(ALERTS.filter(([k]) => MINING_ALERTS.has(k)));
@@ -17666,10 +17673,10 @@ function tabSetAudio(on) {
 function tabDrawAlerts() {
   const tog = (attr, k, on, what) => `<label class="tb-tog"><input type="checkbox" data-${attr}="${esc(k)}"${on ? " checked" : ""}> ${what}</label>`;
   document.getElementById("tabAlertList").innerHTML = ALERTS.map(([k, label, snd]) =>
-    (ALERT_GROUPS[k] ? `<h4 class="tb-alertgroup">${esc(ALERT_GROUPS[k])}</h4>` : "") +
-    `<div class="tb-alertrow"><div class="tb-alertname"><b>${esc(ALERT_NAMES[k] || k)}</b><span class="tb-note">${esc(label)}</span></div>` +
-    `<div class="tb-alerttogs">${UNSPOKEN.has(k) ? "" : tog("tspeak", k, alertSpeak[k], "🗣 Voice")}` +
-    `${snd || k === "arrival" ? tog("tsound", k, alertSound[k], "🔊 Sound") : ""}</div></div>`).join("");
+    (ALERT_GROUPS[k] ? `<h4 class="tb-alertgroup">${esc(alertGroupUi(k))}</h4>` : "") +
+    `<div class="tb-alertrow"><div class="tb-alertname"><b>${esc(alertNameUi(k))}</b><span class="tb-note">${esc(alertSummaryUi(k, label))}</span></div>` +
+    `<div class="tb-alerttogs">${UNSPOKEN.has(k) ? "" : tog("tspeak", k, alertSpeak[k], esc(uiText("settings.form.tabletVoice", "🗣 Voice")))}` +
+    `${snd || k === "arrival" ? tog("tsound", k, alertSound[k], esc(uiText("settings.form.tabletSound", "🔊 Sound"))) : ""}</div></div>`).join("");
   const sd = serverSettings();
   document.getElementById("tabAlertsCopy").hidden = !(isObj(sd.alertSpeak) || isObj(sd.alertSound));
 }

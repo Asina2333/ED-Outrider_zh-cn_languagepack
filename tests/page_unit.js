@@ -54,6 +54,37 @@ t("interface language defaults to English and is independent of shared settings"
   assert.equal(w.uiLanguage(w.localStorage), "zh-CN");
   w.localStorage.removeItem("outrider.uiLanguage");
 });
+t("settings translate every alert in both layouts and keep the same controls", () => {
+  const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN");
+  try {
+    const ids = win => [...win.document.querySelectorAll('#alertOpts input, #miningAlertOpts input')]
+      .map(input => JSON.stringify({...input.dataset}));
+    assert.deepStrictEqual(ids(cn.w), ids(w));
+    const doc = cn.w.document;
+    assert.equal(doc.querySelector('#alertTable th').textContent, "告警项目");
+    assert.equal(doc.querySelector('[data-alert="discovery"]').getAttribute("aria-label"), "通知");
+    assert.match(doc.querySelector('#alertOpts .agroup').textContent, /跃迁与抵达/);
+    assert.match(doc.querySelector('#alertOpts .adesc').title, /轻快音效/);
+    assert.ok(cn.w.sfSet("锁定星系") >= 1);
+    assert.ok(cn.w.sfSet("Targeting a system") >= 1);
+    assert.match(doc.querySelector('[data-find="defaults.bio_min"]').textContent, /异星生物估算收益/);
+    assert.match(doc.querySelector('[data-find="screenshots.codex screenshots.codex_format screenshots.codex_quality"]').textContent, /已识别的截图/);
+    assert.equal(doc.querySelector('#speakMode [value="auto"]').textContent, "自动：同一时间只允许一个窗口");
+    cn.w.tabDrawAlerts();
+    assert.equal(doc.querySelector('#tabAlertList .tb-alertname b').textContent, "锁定星系");
+    assert.match(doc.querySelector('#tabAlertList [data-tsound="discovery"]').parentElement.textContent, /音效/);
+    const missing = cn.w.eval(`[
+      ...ALERTS.flatMap(([key, english]) => [alertNameUi(key) === ALERT_NAMES[key] && key,
+        alertSummaryUi(key, english) === english && key]),
+      ...Object.keys(ALERT_GROUPS).map(key => alertGroupUi(key) === ALERT_GROUPS[key] && key),
+      ...Object.entries(ALERT_DETAILS).map(([key, english]) =>
+        uiText("settings.alertDetail." + key, english) === english && key),
+    ].filter(Boolean)`);
+    assert.equal(missing.join(", "), "");
+  } finally {
+    cn.dom.window.close();
+  }
+});
 t("Chinese interface language translates both device settings and falls back for missing keys", () => {
   const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN");
   try {

@@ -295,6 +295,16 @@ const releasePayloads = async () => {
         assert.deepEqual(await showUnsold(page, tablet, "zh-CN"), englishAmounts);
         await page.reload();
         assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
+        if (!tablet) {
+          await page.locator("#alertsBtn").click();
+          const alerts = page.locator("#alertsSettings");
+          if (!(await alerts.evaluate(el => el.open))) await alerts.locator("summary").click();
+          await alerts.locator("#alertOpts .aname").first().waitFor({state: "visible"});
+          assert.equal(await alerts.locator("#alertOpts .aname").first().innerText(), "锁定星系");
+          assert.match(await alerts.locator("#alertOpts .adesc").first().getAttribute("title"), /轻快音效/);
+          await screenshot(page, "settings-alerts-desktop-zh-CN");
+          await page.locator('#alertDialog [data-close]').click();
+        }
         await setLang(page, tablet, "en");
         assert.equal(await page.locator("html").getAttribute("lang"), "en");
         assert.deepEqual(errors, []);
