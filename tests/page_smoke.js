@@ -254,6 +254,10 @@ const releasePayloads = async () => {
         assert.match(await heading.innerText(), /Talvik Reach 1.*高金属含量天体/s);
         await heading.getByRole("button", {name: "复制名称"}).click();
         assert.equal(await page.evaluate(() => copiedName), "Talvik Reach 1");
+        if (!tablet) {
+          await page.locator("#nearNoScan").uncheck();
+          await page.locator("#nearDistTh").click();
+        }
         await screenshot(page, tablet ? "tablet-zh-CN" : "desktop-zh-CN");
         await page.reload();
         assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");

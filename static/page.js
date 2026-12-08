@@ -218,6 +218,19 @@ const nameWords = n => { const split = esc(n).split(" ").map(w => /-/.test(w) ? 
   return split === esc(n) ? split : `<span class="c2hide">${esc(n)}</span><span class="sf2">${split}</span>`; };
 // a plain text in both forms
 const gameClass = name => uiText("game.class." + name, name);
+// Keep original item names for identifiers and request values, even when a label has a glossary entry.
+const gameTermKey = name => "game.term." + String(name ?? "").trim().toLowerCase();
+const glossaryName = name => uiText(gameTermKey(name), name, {name});
+const glossarySearch = name => {
+  const term = window.OUTRIDER_ZH_CN?.[gameTermKey(name)];
+  return (term ? name + " " + term.replace("{name}", "") : name).toLowerCase();
+};
+function commoditySearchName(input) {
+  if (UI_LANGUAGE !== "zh-CN") return input;
+  const key = Object.keys(window.OUTRIDER_ZH_CN || {}).find(k =>
+    k.startsWith("game.commodity.") && window.OUTRIDER_ZH_CN[k] === input);
+  return key ? key.slice("game.commodity.".length) : input;
+}
 const sfText = (kind, text, opts) => {
   const full = kind === "planet" || kind === "star" ? gameClass(text) : text;
   const short = shortForm(kind, text);
@@ -295,7 +308,7 @@ function geoCandidatesHtml(b, region) {
   if (!b || !b.geo || !list.length) return "";
   const v = String(b.volcanism || "").replace(/ volcanism$/i, "").toLowerCase();
   const states = list.map(t => codexTypeState(t, region));
-  const items = list.map((t, i) => esc(t.name) + (states[i] === "galaxy" ? ` <span class="cxnew cxgal" title="new to your codex anywhere">✪</span>`
+  const items = list.map((t, i) => esc(glossaryName(t.name)) + (states[i] === "galaxy" ? ` <span class="cxnew cxgal" title="new to your codex anywhere">✪</span>`
     : states[i] === "region" ? ` <span class="cxnew" title="new to your codex in this region">✦</span>` : ""));
   return `<div class="unk">from its ${esc(v)}${list.length > 1 ? ", one of" : ""}: ${items.join(" · ")}</div>` +
     (states.some(Boolean) ? `<div class="unk">✪ new to your codex anywhere, ✦ new in this region: logged when you scan one on the surface. The DSS map shows where the signals are.</div>` : "");
@@ -421,7 +434,9 @@ const rareStarTag = list => !list || !list.length ? "" :
 function phenomenaTag(list) {
   if (!list || !list.length) return "";
   const n = phenomenaCount(list), done = phenomenaVisited(list) >= n;
-  return `<span class="nb nsp${done ? " done" : ""}" title="${esc(phenomenaWhat(Object.fromEntries(list.map(p => [p.kind, p.n || 1]))))}` +
+  const description = UI_LANGUAGE === "zh-CN" ? uiText("phenomena.count", "{count} notable stellar phenomena", {count: n}) :
+    phenomenaWhat(Object.fromEntries(list.map(p => [p.kind, p.n || 1])));
+  return `<span class="nb nsp${done ? " done" : ""}" title="${esc(description)}` +
     ` · ${phenomenaLeftText(list)}">🌀 ${n}</span>`;
 }
 // Journal ship ids -> the names the game shows.
@@ -5951,18 +5966,26 @@ const ringsText = (b, sys = hereData && hereData.id64) => {
 function systemSummaryMd(h) {
   if (!h || h.error) return "";
   const B = name => `**${name}**`;
-  const out = [`**${h.name}**${h.region ? ` (${h.region})` : ""} · ${h.bodies.length} bod${h.bodies.length === 1 ? "y" : "ies"} known`];
-  const f = h.firsts, n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-  const firsts = f ? [f.system && "first to discover the system", f.bodies && n(f.bodies, "body first discovered", "bodies first discovered"),
-    f.mapped && n(f.mapped, "first mapped", "first mapped"), f.footfall && n(f.footfall, "first footfall", "first footfalls")].filter(Boolean) : [];
-  if (firsts.length) out.push(`- Firsts: ${firsts.join(" · ")}`);
+  const out = [`**${h.name}**${h.region ? ` (${h.region})` : ""} · ${uiText("here.count", "{count} {bodies} known", {count: h.bodies.length, bodies: h.bodies.length === 1 ? "body" : "bodies"})}`];
+  const f = h.firsts, n = (k, one, many, key) => uiText("md.system." + key, "{count} {unit}", {count: k, unit: k === 1 ? one : many});
+  const firsts = f ? [f.system && uiText("md.system.firstSystem", "first to discover the system"), f.bodies && n(f.bodies, "body first discovered", "bodies first discovered", "firstBodies"),
+    f.mapped && n(f.mapped, "first mapped", "first mapped", "firstMapped"), f.footfall && n(f.footfall, "first footfall", "first footfalls", "firstFootfall")].filter(Boolean) : [];
+  if (firsts.length) out.push(`- ${uiText("md.system.firsts", "Firsts:")} ${firsts.join(" · ")}`);
   const NOTABLE = {ELW: "Earth-like world", WW: "water world", AW: "ammonia world"};
   const notable = h.bodies.filter(b => b.notable && NOTABLE[b.notable] || b.terraformable)
-    .map(b => `${B(b.name)}: ${NOTABLE[b.notable] || b.subtype || ""}${b.terraformable ? " (terraformable)" : ""}`.trim());
-  if (notable.length) out.push(`- Notable: ${notable.join(", ")}`);
+    .map(b => `${B(b.name)}: ${UI_LANGUAGE === "zh-CN" ? gameClass(b.notable === "ELW" ? "Earth-like world" : b.notable === "WW" ? "Water world" : b.notable === "AW" ? "Ammonia world" : b.subtype || "") : NOTABLE[b.notable] || b.subtype || ""}${b.terraformable ? uiText("md.system.terra", " (terraformable)") : ""}`.trim());
+  if (notable.length) out.push(`- ${uiText("md.system.notable", "Notable:")} ${notable.join(", ")}`);
   const sure = h.bodies.filter(b => b.ggg && b.ggg.confirmed), guess = h.bodies.filter(b => b.ggg && !b.ggg.confirmed);
-  if (sure.length) out.push(`- ${gggSureWords(sure, B)}`);
-  if (guess.length) out.push(`- Potential green gas giant: ${guess.map(b => `${B(b.name)} (${b.ggg.chance})`).join(", ")}`);
+  if (sure.length) {
+    const found = UI_LANGUAGE === "zh-CN" ? [
+      sure.some(b => !(b.ggg.of > 1)) && uiText("md.system.gggSure", "Confirmed: {bodies}",
+        {bodies: sure.filter(b => !(b.ggg.of > 1)).map(b => B(b.name)).join(", ")}),
+      sure.some(b => b.ggg.of > 1) && uiText("md.system.gggAmong", "Among: {bodies}",
+        {bodies: sure.filter(b => b.ggg.of > 1).map(b => B(b.name)).join(", ")}),
+    ].filter(Boolean).join(" · ") : gggSureWords(sure, B);
+    out.push(`- ${found}`);
+  }
+  if (guess.length) out.push(`- ${uiText("md.system.ggg", "Potential green gas giant:")} ${guess.map(b => `${B(b.name)} (${b.ggg.chance})`).join(", ")}`);
   // a reason only when it adds a figure: a body's name in it ("orbits inside 2's rings") is no figure (in-depth review)
   // (a name only where the reasons put one: before "'s" or at the end, so body "3" leaves "3 radii from 2" its figure)
   const names = h.bodies.map(b => b.name).filter(Boolean).sort((a, b) => b.length - a.length);
@@ -5970,21 +5993,21 @@ function systemSummaryMd(h) {
   // the green giants are named on their own line above: not again here (fourth in-depth review 2026-10-25)
   const curOf = b => (b.curiosities || []).filter(c => !/^green gas giant/.test(c.tag));
   const cur = h.bodies.filter(b => curOf(b).length)
-    .map(b => `${B(b.name)}: ${curOf(b).map(c => `${c.tag}${figure(c.why) ? ` (${c.why})` : ""}`).join(", ")}`);
-  if (cur.length) out.push(`- Curiosities: ${cur.join("; ")}`);
+    .map(b => `${B(b.name)}: ${curOf(b).map(c => `${uiText("body.curiosity." + c.tag, c.tag)}${figure(c.why) ? ` (${c.why})` : ""}`).join(", ")}`);
+  if (cur.length) out.push(`- ${uiText("md.system.curiosities", "Curiosities:")} ${cur.join("; ")}`);
   for (const b of h.bodies) {
     const orgs = (b.organics || []).filter(o => !o.lost), fct = bioFactor(b);
     const left = (b.genera || []).filter(g => !orgs.some(o => o.genus === g && o.done));
     if (!orgs.length && !left.length) continue;
-    out.push(`- Life on ${B(b.name)}${fct === 5 ? " (first footfall ×5)" : ""}: ` + [
+    out.push(`- ${uiText("md.system.life", "Life on {body}", {body: B(b.name)})}${fct === 5 ? uiText("md.system.footfallBonus", " (first footfall ×5)") : ""}: ` + [
       orgs.map(o => `${o.variant || o.species}${o.done ? "" : ` ${o.samples}/3`}${o.value ? ` ${credits(o.value * fct)}` : ""}`).join(", "),
-      left.filter(g => !orgs.some(o => o.genus === g)).length ? `still to sample: ${left.filter(g => !orgs.some(o => o.genus === g)).join(", ")}` : ""
+      left.filter(g => !orgs.some(o => o.genus === g)).length ? `${uiText("md.system.toSample", "still to sample: {species}", {species: left.filter(g => !orgs.some(o => o.genus === g)).join(", ")})}` : ""
     ].filter(Boolean).join("; "));
   }
   const rings = h.bodies.flatMap(b => (b.ring_details || []).filter(r => Object.keys(r.hotspots || {}).length)
-    .map(r => `${B(`${b.name} ${r.name}`)} (${r.type || "?"}): ${Object.entries(r.hotspots).map(([k, v]) => `${mineral(k)} ×${v}`).join(", ")}`));
-  if (rings.length) out.push(`- Ring hotspots: ${rings.join("; ")}`);
-  out.push(`- Worth: ${credits(h.value_now || 0)} cr on board, ${credits(maxOf(h) || 0)} cr at most`);
+    .map(r => `${B(`${b.name} ${r.name}`)} (${r.type || "?"}): ${Object.entries(r.hotspots).map(([k, v]) => `${glossaryName(mineral(k))} ×${v}`).join(", ")}`));
+  if (rings.length) out.push(`- ${uiText("md.system.hotspots", "Ring hotspots:")} ${rings.join("; ")}`);
+  out.push(`- ${uiText("md.system.value", "Worth: {now} cr on board, {max} cr at most", {now: credits(h.value_now || 0), max: credits(maxOf(h) || 0)})}`);
   return out.join("\n");
 }
 // round 10's S17: 📋 on History's "Since your last sale" row: the trip so far in Markdown for Reddit or Discord, lists
@@ -5994,21 +6017,21 @@ function systemSummaryMd(h) {
 function tripSummaryMd(ss, u, records) {
   if (!ss || !ss.since) return "";
   const num = n => Math.round(n).toLocaleString("en-US"), pl = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
-  const out = [`**Trip since ${ss.since.slice(0, 10)}**${ss.days ? ` · ${ss.days} day${ss.days === 1 ? "" : "s"}` : ""}`];
+  const out = [`**${uiText("md.trip.title", "Trip since {date}", {date: ss.since.slice(0, 10)})}**${ss.days ? ` · ${uiText("md.trip.days", "{days} {unit}", {days: ss.days, unit: ss.days === 1 ? "day" : "days"})}` : ""}`];
   const line = (n, text) => { if (n) out.push(`- ${text}`); };
-  line(ss.jumps, `${pl(ss.jumps, "jump", "jumps")}${ss.ly ? `, ${num(ss.ly)} ly` : ""}`);
-  line(ss.systems, pl(ss.systems, "system visited", "systems visited"));
-  line(ss.max_sol, `Farthest from Sol: ${num(ss.max_sol)} ly`);
-  line(ss.firsts || ss.bodies_first, `First discovered: ${[ss.firsts && pl(ss.firsts, "system", "systems"),
-    ss.bodies_first && pl(ss.bodies_first, "body", "bodies")].filter(Boolean).join(", ")}`);
-  line(ss.mapped, pl(ss.mapped, "body mapped", "bodies mapped"));
-  line(ss.footfalls, `Set foot on ${pl(ss.footfalls, "body", "bodies")}`);
-  line(ss.samples, `${pl(ss.samples, "species", "species")} sampled`);
-  line(ss.codex_new, pl(ss.codex_new, "new codex entry", "new codex entries"));
+  line(ss.jumps, `${uiText("md.trip.jumps", "{value}", {value: pl(ss.jumps, "jump", "jumps"), count: num(ss.jumps)})}${ss.ly ? `, ${num(ss.ly)} ly` : ""}`);
+  line(ss.systems, uiText("md.trip.systems", "{value}", {value: pl(ss.systems, "system visited", "systems visited"), count: num(ss.systems)}));
+  line(ss.max_sol, `${uiText("md.trip.farthest", "Farthest from Sol:")} ${num(ss.max_sol)} ly`);
+  line(ss.firsts || ss.bodies_first, `${uiText("md.trip.firsts", "First discovered:")} ${[ss.firsts && uiText("md.trip.firstSystems", "{value}", {value: pl(ss.firsts, "system", "systems"), count: num(ss.firsts)}),
+    ss.bodies_first && uiText("md.trip.firstBodies", "{value}", {value: pl(ss.bodies_first, "body", "bodies"), count: num(ss.bodies_first)})].filter(Boolean).join(", ")}`);
+  line(ss.mapped, uiText("md.trip.mapped", "{value}", {value: pl(ss.mapped, "body mapped", "bodies mapped"), count: num(ss.mapped)}));
+  line(ss.footfalls, `${uiText("md.trip.landed", "Set foot on")} ${uiText("md.trip.footfalls", "{value}", {value: pl(ss.footfalls, "body", "bodies"), count: num(ss.footfalls)})}`);
+  line(ss.samples, uiText("md.trip.samples", "{value} sampled", {value: pl(ss.samples, "species", "species"), count: num(ss.samples)}));
+  line(ss.codex_new, uiText("md.trip.codex", "{value}", {value: pl(ss.codex_new, "new codex entry", "new codex entries"), count: num(ss.codex_new)}));
   const ok = u && !u.error ? u : {}, carto = (ok.carto || {}).estimated_payout, bio = (ok.bio || {}).estimated_value;
-  line(ok.total, `Unsold aboard: ${credits(ok.total || 0)} cr${carto && bio ? ` (cartography ${credits(carto)} · exobiology ${credits(bio)})` : ""}`);
+  line(ok.total, `${uiText("md.trip.unsold", "Unsold aboard:")} ${credits(ok.total || 0)} cr${carto && bio ? uiText("md.trip.breakdown", " (cartography {carto} · exobiology {bio})", {carto: credits(carto), bio: credits(bio)}) : ""}`);
   const set = (records || []).filter(r => r && r.ts && r.ts > ss.since).sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 3);
-  line(set.length, `Records set: ${set.map(r => `${r.label}: ${r.text}${r.body || r.system ? ` (**${r.body || r.system}**)` : ""}`).join("; ")}`);
+  line(set.length, `${uiText("md.trip.records", "Records set:")} ${set.map(r => `${r.label}: ${r.text}${r.body || r.system ? ` (**${r.body || r.system}**)` : ""}`).join("; ")}`);
   return out.join("\n");
 }
 document.addEventListener("click", e => {
@@ -7232,26 +7255,26 @@ function renderMat() {
   const have = Object.fromEntries(m.rows.map(r => [r.id, r]));
   document.getElementById("matSources").innerHTML = Object.keys(src).length ? `<h3 class="subhead">Where to find FSD-injection materials <span class="unk">· scanned landable bodies within 300 ly, nearest first</span></h3>` +
     `<table class="srcTable"><tbody>` + Object.entries(src).map(([mat, list]) => { const h = have[mat] || {};
-      return `<tr class="${limits.has(h.name) ? "limiting" : ""}"><td><b>${esc(h.name || mat)}</b>${limits.has(h.name) ? ` <span class="noscoop" title="limits how many injections you can make">limiting</span> ${traderBtn(h.category)}` : ""}</td>` +
+      return `<tr class="${limits.has(h.name) ? "limiting" : ""}"><td><b>${esc(glossaryName(h.name || mat))}</b>${limits.has(h.name) ? ` <span class="noscoop" title="limits how many injections you can make">limiting</span> ${traderBtn(h.category)}` : ""}</td>` +
         `<td class="num">${h.count ?? 0}${h.cap ? " / " + h.cap : ""}</td><td>` +
         (list.map(x => `<span class="name" data-name="${esc(x.system)}" title="click to copy the system">${esc(x.body)}</span> <span class="unk">${x.pct}% · ${x.distance} ly</span>`).join(" · ") || `<span class="unk">none scanned nearby</span>`) + `</td></tr>`; }).join("") +
     `</tbody></table>` : "";
   document.getElementById("matSites").innerHTML = matSitesHtml(m.mining_sites || []);
   if (matScroll && Object.keys(src).length) { matScroll = false; revealIn(document.getElementById("matSources"), "start"); }
   const f = mFilter.value.trim().toLowerCase();
-  const rows = m.rows.filter(r => (!mHeld.checked || r.count) && (!f || r.name.toLowerCase().includes(f)));
+  const rows = m.rows.filter(r => (!mHeld.checked || r.count) && (!f || glossarySearch(r.name).includes(f)));
   const cats = ["Raw", "Manufactured", "Encoded", "Other"];
   document.getElementById("matGrid").innerHTML = cats.map(c => {
     const list = rows.filter(r => r.category === c);
     if (!list.length) return "";
     const grades = [...new Set(list.map(r => r.grade))].sort();
-    return `<div><h4>${c}</h4>` + grades.map(g => `<div class="grade">${g ? `Grade ${g} · cap ${list.find(r => r.grade === g).cap}` : "Unknown grade"}</div>` +
+    return `<div><h4>${uiText("materials.category." + c, c)}</h4>` + grades.map(g => `<div class="grade">${g ? `Grade ${g} · cap ${list.find(r => r.grade === g).cap}` : "Unknown grade"}</div>` +
       list.filter(r => r.grade === g).sort((a, b) => a.name.localeCompare(b.name)).map(r => {
         const pct = r.cap ? Math.min(100, 100 * r.count / r.cap) : 0;
-        return `<div class="mrow${!r.count ? " none" : r.cap && r.count >= r.cap ? " full" : ""}"><span>${esc(r.name)}</span>` +
+        return `<div class="mrow${!r.count ? " none" : r.cap && r.count >= r.cap ? " full" : ""}"><span>${esc(glossaryName(r.name))}</span>` +
           `<span class="cnt"><b>${r.count}</b>${r.cap ? " / " + r.cap : ""}</span><span class="bar"><i style="width:${pct}%"></i></span></div>`;
       }).join("")).join("") + `</div>`;
-  }).join("") || `<div class="unk">No materials match.</div>`;
+  }).join("") || `<div class="unk">${uiText("materials.empty", "No materials match.")}</div>`;
 }
 
 // The Materials tab's synthesis (S15): the FSD injections' cards open, every other group folded into one line that says
@@ -7516,10 +7539,10 @@ function renderCargo(cg) {
   const ship = s.type || (s.name || "").trim() ? shipLabel(s.name, s.type) : "";
   // the review's #15: "Sell all" with two lines or more you can sell (limpets, mission cargo and stolen tons aside)
   const sellAll = s.lines.filter(x => x.id !== "drones" && x.count - (x.stolen || 0) - (x.mission || 0) > 0).length >= 2
-    ? ` <button type="button" class="mini" id="sellAllBtn" title="where to sell the whole hold: Spansh's stations ranked by what they pay for all of it">Sell all</button>` : "";
-  let h = `<h3 class="subhead">Cargo</h3><div class="csub">Ship${ship ? ` · ${esc(ship)}` : ""}${s.capacity ? ` · ${tons(s.capacity)} hold` : ""}${sellAll}</div>`;
+    ? ` <button type="button" class="mini" id="sellAllBtn" title="where to sell the whole hold: Spansh's stations ranked by what they pay for all of it">${uiText("cargo.sellAll", "Sell all")}</button>` : "";
+  let h = `<h3 class="subhead">${uiText("cargo.heading", "Cargo")}</h3><div class="csub">Ship${ship ? ` · ${esc(ship)}` : ""}${s.capacity ? ` · ${tons(s.capacity)} hold` : ""}${sellAll}</div>`;
   h += s.lines.length ? `<table class="cargoTable"><tbody>` + s.lines.map(x =>
-    `<tr data-cid="${esc(x.id)}" data-from="ship"><td>${esc(x.name)}${x.avg_text ? ` <span class="unk" title="what you paid: the game's method, the average over your purchases; a sale or transfer leaves it">· ${esc(x.avg_text)}</span>` : ""}` +
+    `<tr data-cid="${esc(x.id)}" data-from="ship"><td>${esc(glossaryName(x.name))}${x.avg_text ? ` <span class="unk" title="what you paid: the game's method, the average over your purchases; a sale or transfer leaves it">· ${esc(x.avg_text)}</span>` : ""}` +
     `${x.stolen ? ` <span class="noscoop">${x.stolen} stolen</span>` : ""}${x.mission ? ` <span class="unk">· ${x.mission} for a mission</span>` : ""}</td>` +
     `<td class="num">${tons(x.count)}</td><td class="num cact">${shipLookBtns(x)}</td></tr>`).join("") + `</tbody></table>` : `<div class="unk">Nothing in the hold.</div>`;
   if (c) {
@@ -7534,12 +7557,12 @@ function renderCargo(cg) {
     }
     h += c.lines.length ? `<table class="cargoTable"><tbody>` + c.lines.map(x => {
       const mark = CARGO_MARK[x.state] || CARGO_MARK.seen;
-      return `<tr data-cid="${esc(x.id)}" data-from="carrier"><td><span class="st ${mark[1]}" title="${esc(cargoLineTitle(x))}">${mark[0]}</span>${cargoAgeHtml(x)} ${esc(x.name)}</td>` +
+      return `<tr data-cid="${esc(x.id)}" data-from="carrier"><td><span class="st ${mark[1]}" title="${esc(cargoLineTitle(x))}">${mark[0]}</span>${cargoAgeHtml(x)} ${esc(glossaryName(x.name))}</td>` +
         `<td class="num">${tons(x.count)}</td><td class="num cact">${LOOK_BTNS}</td></tr>`;
     }).join("") + `</tbody></table>` : `<div class="unk">Nothing tracked at your carrier yet.</div>`;
   }
-  h += `<div class="csub">Buy something else</div><div class="cfind"><input type="text" id="cargoFindName" placeholder="commodity" maxlength="80" spellcheck="false">` +
-    `<input type="number" id="cargoFindTons" placeholder="tons" min="1" max="100000" step="1"><button type="button" class="mini" id="cargoFind">Find</button></div>`;
+  h += `<div class="csub">${uiText("cargo.buyOther", "Buy something else")}</div><div class="cfind"><input type="text" id="cargoFindName" placeholder="${uiText("cargo.commodity", "commodity")}" maxlength="80" spellcheck="false">` +
+    `<input type="number" id="cargoFindTons" placeholder="${uiText("cargo.tons", "tons")}" min="1" max="100000" step="1"><button type="button" class="mini" id="cargoFind">${uiText("search.find", "Find")}</button></div>`;
   // what is typed in "Buy something else" survives the redraw (every Materials filter key redrew it empty)
   const typed = ["cargoFindName", "cargoFindTons"].map(id => document.getElementById(id)),
         vals = typed.map(x => x ? x.value : ""), focused = typed.findIndex(x => x && x === document.activeElement);
@@ -7548,8 +7571,8 @@ function renderCargo(cg) {
   if (focused >= 0) document.getElementById(["cargoFindName", "cargoFindTons"][focused]).focus();
   markLookRow();
 }
-const LOOK_BTNS = `<button type="button" class="mini" data-look="sell" title="where to sell it: Spansh's stations that take all of it">Sell</button>` +
-  `<button type="button" class="mini" data-look="buy" title="where to buy more: Spansh's stations that have this much">Buy</button>`;
+const LOOK_BTNS = `<button type="button" class="mini" data-look="sell" title="${esc(uiText("cargo.sellHelp", "where to sell it: Spansh\'s stations that take all of it"))}">${uiText("cargo.sell", "Sell")}</button>` +
+  `<button type="button" class="mini" data-look="buy" title="${esc(uiText("cargo.buyHelp", "where to buy more: Spansh\'s stations that have this much"))}">${uiText("cargo.buy", "Buy")}</button>`;
 // S9-S14: a ship line's Sell asks only for what can be sold: its title says what is left out; mission cargo alone sells nowhere
 function shipLookBtns(x) {
   const sv = sellable(x);
@@ -7647,7 +7670,7 @@ document.getElementById("cargoList").addEventListener("click", e => {
                                    b.dataset.look === "sell" && from === "ship" ? sellable(line) : {}));
   }
   if (e.target.closest("#cargoFind")) {
-    const name = document.getElementById("cargoFindName").value.trim(), n = parseInt(document.getElementById("cargoFindTons").value, 10) || 1;
+    const name = commoditySearchName(document.getElementById("cargoFindName").value.trim()), n = parseInt(document.getElementById("cargoFindTons").value, 10) || 1;
     if (!name) return document.getElementById("cargoFindName").focus();
     startLook({commodity: name, label: name, mode: "buy", tons: n, from: "here", key: null});
   }
@@ -8008,6 +8031,35 @@ function openBodyIn(id, name) {
 }
 const localTime = ts => { const d = new Date(ts); return isNaN(d) ? ts : d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"}); };
 const localDay = ts => { const d = new Date(ts); return isNaN(d) ? "" : d.toLocaleDateString([], {weekday: "short", year: "numeric", month: "short", day: "numeric"}); };
+function logSummaryUi(row) {
+  if (UI_LANGUAGE !== "zh-CN" || !row.raw) return row.summary;
+  const ev = row.raw;
+  switch (row.event) {
+    case "FSDJump":
+      return (ev.StarSystem) ? uiText("log.event.jump", "", {system: ev.StarSystem, distance: Number.isFinite(ev.JumpDist) ? " · " + ev.JumpDist + " ly" : ""}) : row.summary;
+    case "CarrierJump":
+      return (ev.StarSystem) ? uiText("log.event.carrierJump", "", {system: ev.StarSystem}) : row.summary;
+    case "Docked":
+      return (ev.StationName) ? uiText("log.event.docked", "", {station: ev.StationName}) : row.summary;
+    case "Undocked":
+      return (ev.StationName) ? uiText("log.event.undocked", "", {station: ev.StationName}) : row.summary;
+    case "Touchdown":
+      return (ev.Body) ? uiText("log.event.landed", "", {body: ev.Body}) : row.summary;
+    case "Liftoff":
+      return (ev.Body) ? uiText("log.event.lifted", "", {body: ev.Body}) : row.summary;
+    case "Scan":
+      return (ev.BodyName && (ev.PlanetClass || ev.StarType)) ? uiText("log.event.scan", "", {body: ev.BodyName, kind: gameClass(ev.PlanetClass || ev.StarType || "")}) : row.summary;
+    case "SAAScanComplete":
+      return (ev.BodyName) ? uiText("log.event.mapped", "", {body: ev.BodyName}) : row.summary;
+    case "FSSDiscoveryScan":
+      return (Number.isFinite(ev.BodyCount)) ? uiText("log.event.fss", "", {count: ev.BodyCount}) : row.summary;
+    case "FSSAllBodiesFound":
+      return (ev.SystemName && Number.isFinite(ev.Count)) ? uiText("log.event.found", "", {system: ev.SystemName, count: ev.Count}) : row.summary;
+    case "ScanOrganic":
+      return (ev.Species_Localised || ev.Genus_Localised) ? uiText("log.event.organic", "", {species: ev.Species_Localised || ev.Genus_Localised, stage: uiText("log.organic." + ev.ScanType, ev.ScanType || "")}) : row.summary;
+    default: return row.summary;
+  }
+}
 function renderLog() {
   const st = document.getElementById("lStatus");
   st.textContent = L.error ? L.error : L.loading || L.partial ? `searching…${L.rows.length ? ` ${L.rows.length} so far` : ""}`
@@ -8021,10 +8073,10 @@ function renderLog() {
       (r.id64 ? `<span class="goto" data-goto="${esc(r.id64)}" title="open in Here">⌖</span>` : "") : "";
     const body = r.body && r.id64 ? ` <span class="goto" data-body="${esc(r.body)}" data-bsys="${esc(r.id64)}" title="open ${esc(r.body)} in Here">🔍</span>` : "";
     h += `<tr class="ln ${r.cat}${L.fresh.has(r.id) ? " fresh" : ""}" data-id="${esc(r.id)}"><td class="t" title="${esc(r.ts)}">${localTime(r.ts)}</td>` +
-      `<td title="${r.cat} · ${esc(r.event)}">${CAT_GLYPH[r.cat] || ""}</td><td class="ev hide-sm c2hide">${esc(r.event)}</td><td class="sum">${esc(r.summary)}${body}${logMarksHtml(r.up)}</td><td>${sys}</td></tr>`;
+      `<td title="${r.cat} · ${esc(r.event)}">${CAT_GLYPH[r.cat] || ""}</td><td class="ev hide-sm c2hide">${esc(r.event)}</td><td class="sum">${esc(logSummaryUi(r))}${body}${logMarksHtml(r.up)}</td><td>${sys}</td></tr>`;
     if (L.open.has(r.id)) h += `<tr class="raw"><td colspan="5"><pre>${esc(JSON.stringify(r.raw, null, 2))}</pre></td></tr>`;
   }
-  document.getElementById("logRows").innerHTML = h || `<tr><td colspan="5" class="unk">${L.loading ? "" : "No events match."}</td></tr>`;
+  document.getElementById("logRows").innerHTML = h || `<tr><td colspan="5" class="unk">${L.loading ? "" : uiText("log.empty", "No events match.")}</td></tr>`;
   document.getElementById("lMore").hidden = !L.next || L.key === null;
 }
 lCatBoxes.forEach(b => b.onchange = () => { saveLog(); loadLog(); });
@@ -14532,25 +14584,25 @@ function cmdrEngineeringHtml(d) {
   const eng = d.engineers || [], unlocked = eng.filter(e => e.progress === "Unlocked").length;
   const gradeRow = g => {
     // short: a link to the Materials tab on it, and ⇄ the nearest trader of its kind (as the Materials tab's own)
-    const mats = g.materials.map(x => x.have >= x.need ? `<span class="cmmat ok" title="you hold ${cmNum(x.have)}">${esc(x.name)} ${cmNum(x.have)}/${cmNum(x.need)}</span>`
-      : `<span class="cmshort"><span class="cmmat short cmlink" data-cmmat="${esc(x.name)}" role="link" tabindex="0" title="you hold ${cmNum(x.have)}: show it in the Materials tab">${esc(x.name)} ${cmNum(x.have)}/${cmNum(x.need)}</span>${traderBtn(x.category, true)}</span>`).join("");
+    const mats = g.materials.map(x => x.have >= x.need ? `<span class="cmmat ok" title="you hold ${cmNum(x.have)}">${esc(glossaryName(x.name))} ${cmNum(x.have)}/${cmNum(x.need)}</span>`
+      : `<span class="cmshort"><span class="cmmat short cmlink" data-cmmat="${esc(x.name)}" role="link" tabindex="0" title="you hold ${cmNum(x.have)}: show it in the Materials tab">${esc(glossaryName(x.name))} ${cmNum(x.have)}/${cmNum(x.need)}</span>${traderBtn(x.category, true)}</span>`).join("");
     const who = g.engineers.map(e => `<span class="${e.ready ? "ok" : "unk"}" title="${esc(e.progress ? `${e.progress}${e.rank != null ? `, crafts up to grade ${e.rank}` : ""}` : "not met yet")}">${esc(e.name)}</span>`).join(", ");
     return `<tr><td><b>G${cmNum(g.grade)}</b></td><td><div class="cmstats">${mats}</div></td>` +
       `<td class="num ${g.rolls ? "ok" : "unk"}" title="how many times you could craft this grade now">${g.rolls ? `×${cmNum(g.rolls)}` : "–"}</td><td>${who}</td></tr>`;
   };
   const groups = new Map();
   for (const b of d.blueprints || []) {
-    if (q && !`${b.module} ${b.name} ${b.grades.map(g => g.materials.map(x => x.name).join(" ")).join(" ")}`.toLowerCase().includes(q)) continue;
+    if (q && ![b.module, b.name, ...b.grades.flatMap(g => g.materials.map(x => x.name))].map(glossarySearch).join(" ").includes(q)) continue;
     const grades = CM.craft ? b.grades.filter(g => g.rolls > 0) : b.grades;
     if (!grades.length) continue;
     if (!groups.has(b.module)) groups.set(b.module, []);
-    groups.get(b.module).push(`<h4 class="cmbp">${esc(b.name)}</h4>` + cmTable([["Grade"], ["Materials <span class=\"unk\">(held / one roll)</span>"], ["Rolls", 1], ["Engineers"]], grades.map(gradeRow)));
+    groups.get(b.module).push(`<h4 class="cmbp">${esc(glossaryName(b.name))}</h4>` + cmTable([["Grade"], ["Materials <span class=\"unk\">(held / one roll)</span>"], ["Rolls", 1], ["Engineers"]], grades.map(gradeRow)));
   }
   const open = k => q || CM.craft || CM.open[k];   // a filter shows what it found
   if (d.unreadable) return `<div class="short">Blueprint table unreadable: resources/blueprints.json is missing or damaged (a fresh copy of Outrider brings it back).</div>`;
   return `<div class="unk cmnote">${eng.length ? `${unlocked} of ${eng.length} engineers unlocked` : "no engineer on record yet"} · ship modules only: no experimental effects, suits or weapons</div>` +
-    ([...groups].map(([mod, list]) => `<details class="cmmod" data-cmmod="${esc(mod)}"${open(mod) ? " open" : ""}><summary><b>${esc(mod)}</b> <span class="unk">${list.length} blueprint${list.length === 1 ? "" : "s"}</span></summary>${list.join("")}</details>`).join("")
-      || `<div class="unk">Nothing matches.</div>`);
+    ([...groups].map(([mod, list]) => `<details class="cmmod" data-cmmod="${esc(mod)}"${open(mod) ? " open" : ""}><summary><b>${esc(glossaryName(mod))}</b> <span class="unk">${list.length} blueprint${list.length === 1 ? "" : "s"}</span></summary>${list.join("")}</details>`).join("")
+      || `<div class="unk">${uiText("engineering.empty", "Nothing matches.")}</div>`);
 }
 
 // A mining mission's search (ideas from EliteMining's feature list, 2026-10-24), by its commodity's journal id: its

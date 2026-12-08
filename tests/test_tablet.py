@@ -69,7 +69,10 @@ class Tablet(unittest.TestCase):
         self.assertNotIn("tablet.css", desk)
         for t in ed_outrider.TABLET_THEMES:
             self.assertRegex(desk, rf'href="static/themes/{t}\.css\?v=\d+"')
-        self.assertIn('<nav id="tabNav" class="tb-nav" aria-label="Pages" hidden>', desk)
+        self.assertRegex(desk, r'<nav id="tabNav" class="tb-nav" aria-label="Pages"[^>]+ hidden>')
+        for html in (desk, tablet):
+            for script in ("i18n.js", "zh-cn.js"):
+                self.assertRegex(html, rf'src="static/{re.escape(script)}\?v=\d+"')
         # every theme the page offers has its stylesheet, scoped to its data-theme
         for t in ed_outrider.TABLET_THEMES:
             with open(os.path.join(ed_outrider.STATIC_DIR, "themes", f"{t}.css"), encoding="utf-8") as f:

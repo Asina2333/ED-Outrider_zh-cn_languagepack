@@ -79,6 +79,15 @@ t("Chinese interface language translates both device settings and falls back for
     assert.match(panel.textContent, /岩石天体/);
     assert.match(panel.textContent, /潮汐锁定、可着陆且有大气/);
     assert.match(panel.querySelector("h3 button").getAttribute("onclick"), /Sol <b>1<\/b>/);
+    assert.equal(cn.w.eval('glossaryName("Iron")'), "铁（Iron）");
+    assert.equal(cn.w.eval('glossaryName("Unlisted item")'), "Unlisted item");
+    assert.match(cn.w.eval('glossarySearch("Iron")'), /iron.*铁/);
+    assert.equal(cn.w.commoditySearchName("铂"), "Platinum");
+    const jump = {event: "FSDJump", raw: {StarSystem: "Talvik Reach", JumpDist: 20}, summary: "original"};
+    assert.equal(cn.w.logSummaryUi(jump), "跳跃至 Talvik Reach · 20 ly");
+    assert.equal(cn.w.logSummaryUi({event: "Unknown", summary: "original", raw: {}}), "original");
+    assert.match(cn.w.systemSummaryMd({name: "Talvik Reach", bodies: []}), /Talvik Reach.*已知 0 个天体/);
+    assert.match(cn.w.tripSummaryMd({since: "2026-09-20", systems: 2}, {}, []), /访问了 2 个星系/);
 
   } finally {
     cn.dom.window.close();
