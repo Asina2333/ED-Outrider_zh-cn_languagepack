@@ -95,8 +95,6 @@ cd ED-Outrider_zh-cn_languagepack
 | <a id="-settings"></a><a id="-good-to-know"></a>[设置](docs/guide/settings.md) | 设置搜索、服务器、备份、配置项和命令行。 |
 | <a id="-for-the-curious"></a>[贡献与开发](docs/guide/for-developers.md) | 代码结构与状态 API。 [贡献者指南](docs/AGENT_GUIDE.md) |
 
-汉化问题可以在本仓库提交。报告时可注明使用的平台、页面、未翻译原文或截图。 [汉化问题反馈](https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack/issues)
-
 ## 来源、致谢与许可
 
 原项目由 weslocke 维护，基础功能和历史详见上游。ED Outrider 按 [GNU GPL v3 或更高版本](LICENSE) 发布。各项数据和素材适用其各自的许可。 [上游项目](https://github.com/weslocke/ED-Outrider) · [更新日志](docs/CHANGELOG.md)
