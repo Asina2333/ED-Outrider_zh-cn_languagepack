@@ -88,6 +88,11 @@ t("Chinese interface language translates both device settings and falls back for
     assert.equal(cn.w.logSummaryUi({event: "Unknown", summary: "original", raw: {}}), "original");
     assert.match(cn.w.systemSummaryMd({name: "Talvik Reach", bodies: []}), /Talvik Reach.*已知 0 个天体/);
     assert.match(cn.w.tripSummaryMd({since: "2026-09-20", systems: 2}, {}, []), /访问了 2 个星系/);
+    assert.match(cn.w.eval('nowNextCard({what: "Talvik Reach"})'), /下一步.*Talvik Reach/s);
+    const plots = [...cn.w.document.querySelectorAll('input[name="hwyPlotter"]')];
+    assert.equal(plots.find(el => el.value === "riches").parentElement.textContent, "Road to Riches");
+    assert.match(plots.find(el => el.value === "riches").parentElement.title, /高价值天体/);
+
 
   } finally {
     cn.dom.window.close();

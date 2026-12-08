@@ -1727,11 +1727,11 @@ function splitTop(html) {
 }
 // a status row: its label, its value's parts, and detail lines ({c, h}: h already parts) under it
 const nowRow = (slot, label, value, details = [], cls = "", attrs = "") => !value ? "" :
-  `<div class="now-row${cls ? " " + cls : ""}" data-slot="${slot}"${attrs}><span class="now-k">${label}</span> <div class="now-v now-parts">${value}</div>` +
+  `<div class="now-row${cls ? " " + cls : ""}" data-slot="${slot}"${attrs}><span class="now-k">${esc(uiText("now.row." + slot, label))}</span> <div class="now-v now-parts">${value}</div>` +
   details.filter(d => d && d.h).map(d => ` <div class="now-d now-parts${d.c ? " " + d.c : ""}">${d.h}</div>`).join("") + `</div>`;
 // the headline card's Next: what (left), its value or state (right), the facts under it, and then what comes after
 const nowNextCard = ({what, right = "", detail = "", then = "", cls = ""}) =>
-  `<div class="now-card now-next${cls ? " " + cls : ""}" data-slot="next"><div class="now-head"><span class="now-hl"><span class="now-k">Next</span> ` +
+  `<div class="now-card now-next${cls ? " " + cls : ""}" data-slot="next"><div class="now-head"><span class="now-hl"><span class="now-k">${uiText("now.next", "Next")}</span> ` +
   `<span class="now-what">${what}</span></span>${right ? ` <span class="now-right now-parts">${right}</span>` : ""}</div>` +
   (detail ? ` <div class="now-detail now-parts">${detail}</div>` : "") + (then ? ` <div class="now-then now-parts">${then}</div>` : "") + `</div>`;
 // the body's title on Now with the map up: the system's sector left out of a procedural name ("Smojooe ZC-D c12-22 8"
@@ -1780,7 +1780,7 @@ function nowHeadline(ob, c) {
     return `<div class="now-card alert" data-slot="denied">🛬 Docking denied${dk.station ? ` at ${esc(dk.station)}` : ""}: ${esc(dk.words)}</div>`;
   // the arrival verdict, for twenty seconds after a jump
   if (a && a.id64 === posId() && Date.now() - Date.parse(a.ts) < 20000)
-    return `<div class="now-card ${a.undiscovered ? "yes" : "no"}" data-slot="verdict">${a.undiscovered ? "🏁 Undiscovered — first discovery is yours" : "Already discovered"}</div>`;
+    return `<div class="now-card ${a.undiscovered ? "yes" : "no"}" data-slot="verdict">${a.undiscovered ? uiText("now.undiscovered", "🏁 Undiscovered — first discovery is yours") : uiText("now.discovered", "Already discovered")}</div>`;
   return ob ? nowBodyNext(ob) : nowSystemNext(c);
 }
 // "then:": the stop after Next in the suggested order (i: its place), its leg time and how many more come after it;
@@ -1841,7 +1841,7 @@ function nowTargetHtml(c, compact = false) {
   const main = nowParts([[`<b>${esc(b.name)}</b>`, d.subtype, d.g, d.atm].filter(Boolean).map((x, i) => i ? esc(x) : x).join(" · "),
     d.ls, d.geo, [d.bioN, verdict].filter(Boolean).join(", ")]);
   const under = compact ? "" : nowParts([...d.bio.map(esc), d.max]);
-  return `<div class="now-target" data-slot="target"><div class="now-tmain now-parts"><span class="now-k">Target</span> ${main}</div>` +
+  return `<div class="now-target" data-slot="target"><div class="now-tmain now-parts"><span class="now-k">${uiText("now.target", "Target")}</span> ${main}</div>` +
     (under ? ` <div class="now-tdetail now-parts">${under}</div>` : "") + `</div>`;
 }
 // the system targeted for the next jump: what Spansh knows, the star, the jump's cost (S19)
@@ -5203,7 +5203,7 @@ function render() {
     if (!M.open) M.key = null; M.open = true; loadMap(); drawMap();
     // S72: what a click does here (the card under the pointer says it per system)
     const cw = document.getElementById("mClickWhat");   // the tablet's hint is its own (a tap shows the card)
-    if (cw) cw.textContent = canAim() ? `target it in game${hwyFront() ? "" : " (5 s)"} (your own system: copy its name)` : "copy its name";
+    if (cw) cw.textContent = canAim() ? uiText("map.aim", "target it in game{delay} (your own system: copy its name)", {delay: hwyFront() ? "" : " (5 s)"}) : uiText("map.copy", "copy its name");
   } else M.open = false;
   if (view === "hwy") { loadHwy(); loadRich(); }
   refreshPop();
@@ -5730,9 +5730,9 @@ function renderBookmarks(bms) {
       <td class="bmcell">${bmIcon(b.id, b.name, bms)}${sweepTick(b.name)}</td>
       <td class="name" data-name="${esc(b.name)}" title="click to copy">${nameWords(b.name)}${sysAimBtn(b.name, b.id)}${plotBtn(b.name)}</td>
       <td class="num dist">${b.distance == null ? "?" : b.distance.toLocaleString("en-US", {maximumFractionDigits: 2})}</td>
-      <td class="note">${esc(b.note) || `<span class="unk">no note</span>`}</td>
+      <td class="note">${esc(b.note) || `<span class="unk">${uiText("bookmarks.noNote", "no note")}</span>`}</td>
       <td class="hide-sm unk c2hide">${esc((b.created || "").slice(0, 10))}</td></tr>`).join("") ||
-    `<tr><td colspan="5" class="unk">No bookmarks yet. Click ☆ beside any system to add one.</td></tr>`;
+    `<tr><td colspan="5" class="unk">${uiText("bookmarks.empty", "No bookmarks yet. Click ☆ beside any system to add one.")}</td></tr>`;
   refocus("bmRows", fk);
   drawSweep();
   drawBmPins();
@@ -5770,7 +5770,7 @@ bmDialog.addEventListener("close", async () => {
     const r = await fetch("api/bookmark", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify(action === "remove" ? {id, remove: true} : {id, note: bmNote.value.trim()})});
     if (!r.ok) throw new Error((await r.json()).error || r.status);
-    toast(action === "remove" ? "bookmark removed" : "bookmarked");
+    toast(action === "remove" ? uiText("bookmarks.removed", "bookmark removed") : uiText("bookmarks.saved", "bookmarked"));
     version = -1;  // fetch fresh data right away
     poll(true);
   } catch (err) { toast("bookmark failed: " + err.message); }
@@ -8826,7 +8826,7 @@ function drawMap() {
   const byColour = mSettings.color === "star", byWork = mSettings.color === "work";
   const work = byWork ? mapWork() : null, C2 = {warn: col("--warn"), bad: col("--bad")};
   // Legend first: its height is part of the sizing below (written after it, the first draw was sized wrong).
-  const dot = (color, text, ring) => `<span><i class="${ring ? "ring" : ""}" style="background:${color};border-color:${color}"></i>${text}</span>`;
+  const dot = (color, text, ring) => `<span><i class="${ring ? "ring" : ""}" style="background:${color};border-color:${color}"></i>${esc(uiText("map.legend." + text, text))}</span>`;
   const inView = k => byWork && M.data.points.some(pt => work.by[pt.id] && work.by[pt.id].kind === k);
   const legend = byWork
     ? [dot(C.accent, "you are here"), inView("lost") ? dot(C2.bad, "lost firsts to rescan") : "",
@@ -8839,12 +8839,12 @@ function drawMap() {
       dot(C.muted, "class unknown", true)
     : [dot(C.accent, "you are here"), dot(C.gold, "you discovered it"), dot(C.info, "visited"),
        dot(C.muted, "known, has bodies"), dot(C.muted, "no scan data", true),
-       dot(C.text, "your route plots only", true), `<span style="color:${C.accent}">— your path</span>`,
-       `<span style="color:${C.accent}">◌ previous / target</span>`, `<span style="color:${C.gold}">★ bookmark</span>`]
+       dot(C.text, "your route plots only", true), `<span style="color:${C.accent}">${uiText("map.legend.\u2014 your path", "— your path")}</span>`,
+       `<span style="color:${C.accent}">${uiText("map.legend.\u25cc previous / target", "◌ previous / target")}</span>`, `<span style="color:${C.gold}">${uiText("map.legend.\u2605 bookmark", "★ bookmark")}</span>`]
        .concat(M.data.boost ? [`<span style="color:#5ce1e6">▵ neutron · □ white dwarf · ┄ boosted range</span>`] : []).join("");
   const rm = mapRouteMarks(M.data);   // S50: the route's entries, whichever the colouring
-  const routeLegend = !rm ? "" : (rm.nav ? `<span style="color:${C.accent}">┄ route plotted in game</span>` : "") +
-    (rm.rows ? `<span style="color:${C.good}">┄ ${esc(rm.kind)}</span>` : "") + (rm.next ? `<span style="color:${C.good}">◎ next stop</span>` : "");
+  const routeLegend = !rm ? "" : (rm.nav ? `<span style="color:${C.accent}">${uiText("map.legend.\u2504 route plotted in game", "┄ route plotted in game")}</span>` : "") +
+    (rm.rows ? `<span style="color:${C.good}">┄ ${esc(rm.kind)}</span>` : "") + (rm.next ? `<span style="color:${C.good}">${uiText("map.legend.\u25ce next stop", "◎ next stop")}</span>` : "");
   if (M.legend !== legend + routeLegend) { M.legend = legend + routeLegend; mEl("mLegend").innerHTML = M.legend; }   // not on every drag frame
   const dpr = window.devicePixelRatio || 1;
   const w = mEl("mapWrap").clientWidth;
@@ -10202,20 +10202,20 @@ function drawHwyStatus() {
   const el = hEl("hwyStatus"), p = H.data && H.data.plotting, rp = R.data && R.data.plotting;
   let text = "", cls = "";
   // a plot behind another one (Spansh's plots go one at a time): said, not a clock that seems stuck (S1-S2)
-  const behind = x => x && x.waiting ? " (waiting for the other plot to finish)" : "";
+  const behind = x => x && x.waiting ? uiText("hwy.wait", " (waiting for the other plot to finish)") : "";
   const fp = data && data.carrier_trip && data.carrier_trip.plotting;
   if (fp && fp.state === "running") {
     const secs = fp.started ? Math.max(0, Math.round((Date.now() - new Date(fp.started)) / 1000)) : null;
-    text = `Asking Spansh's carrier router: ${fp.from} → ${fp.to}…${secs != null ? ` ${secs} s` : ""}${behind(fp)}`; cls = "busy";
+    text = `${uiText("hwy.carrierWorking", "Asking Spansh's carrier router: {from} → {to}…", {from: fp.from, to: fp.to})}${secs != null ? ` ${secs} s` : ""}${behind(fp)}`; cls = "busy";
   } else if (fp && fp.state === "failed" && hwyPlotter() === "carrier") { text = `Could not plot the carrier's trip: ${fp.error}.`; cls = "err"; }
   else if (rp && rp.state === "running") {
     const secs = rp.started ? Math.max(0, Math.round((Date.now() - new Date(rp.started)) / 1000)) : null;
-    text = `Asking Spansh for ${surveyOf(rp.kind).a} from ${rp.from}…${secs != null ? ` ${secs} s` : ""}${behind(rp)}`; cls = "busy";
+    text = `${uiText("hwy.surveyWorking", "Asking Spansh for {route} from {from}…", {route: surveyOf(rp.kind).a, from: rp.from})}${secs != null ? ` ${secs} s` : ""}${behind(rp)}`; cls = "busy";
   } else if (p && p.state === "running") {
     const secs = p.started ? Math.max(0, Math.round((Date.now() - new Date(p.started)) / 1000)) : null;
-    text = `Plotting ${p.from} → ${p.to} with Spansh (${p.plotter} plotter)…${secs != null ? ` ${secs} s` : ""}${behind(p)}`; cls = "busy";
+    text = `${uiText("hwy.working", "Plotting {from} → {to} with Spansh ({mode} plotter)…", {from: p.from, to: p.to, mode: p.plotter})}${secs != null ? ` ${secs} s` : ""}${behind(p)}`; cls = "busy";
   } else if (H.status) ({text, cls} = H.status);
-  else if (p && p.state === "failed") { text = p.error === "cancelled" ? "The plot was cancelled." : `Could not plot the route: ${p.error}.`; cls = "err"; }
+  else if (p && p.state === "failed") { text = p.error === "cancelled" ? uiText("hwy.cancelled", "The plot was cancelled.") : uiText("hwy.error", "Could not plot the route: {error}.", {error: p.error}); cls = "err"; }
   else if (H.error) { text = `Could not load the highway: ${hwyErr(H.error)}.`; cls = "err"; }
   el.textContent = text.replace(/\.\.$/, "."); el.className = cls;
 }
@@ -11370,7 +11370,7 @@ function renderSearch(bms) {
   const st = document.getElementById("sStatus"), table = document.getElementById("sTable");
   if (!search) { st.textContent = ""; table.hidden = true; return; }
   st.innerHTML = esc(search.status) + (search.sparse && !search.running
-    ? ` <button type="button" id="sOnline" class="go" style="margin-left:8px">Search Spansh (online) instead</button>` : "");
+    ? ` <button type="button" id="sOnline" class="go" style="margin-left:8px">${uiText("search.retryOnline", "Search Spansh (online) instead")}</button>` : "");
   st.classList.toggle("busy", !!search.running);
   const ob = document.getElementById("sOnline");
   if (ob) ob.onclick = () => { sForm.querySelector('input[name=sSource][value=spansh]').checked = true; saveForm(); sForm.requestSubmit(); };
@@ -11385,7 +11385,7 @@ function renderSearch(bms) {
         ? `<span class="badge s-visited">visited</span>` : ""}</td>
       <td class="num dist"${r.from_you != null ? ` title="${r.from_you.toFixed(2)} ly from you"` : ""}>${r.distance.toFixed(2)}</td>
       <td class="matches">${Object.entries(r.matches).map(([k, hits]) =>
-        `<div><span class="mlbl">${sLabels[k] || k}</span>${hits.map(h => hitHtml(h, r.id)).join("; ")}</div>`).join("")}</td></tr>`).join("");
+        `<div><span class="mlbl">${esc(uiText("search.match." + k, sLabels[k] || k))}</span>${hits.map(h => hitHtml(h, r.id)).join("; ")}</div>`).join("")}</td></tr>`).join("");
   drawSweep();   // S9-S10: Search's results tick into a sweep too
 }
 async function pollSearch() {
