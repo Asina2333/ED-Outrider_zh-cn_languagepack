@@ -50,7 +50,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
   <div id="updateLine" class="updline" role="status" hidden>Outrider has been updated: restart it to finish (this page then reloads by itself). <button type="button" class="try" id="updRestart" data-restart hidden><span data-i18n-text="common.restart">Restart now</span></button></div>
 </header>
 <section id="nowView" hidden>
-  <div id="nowBar"><button type="button" id="nowSpeech" title="spoken alerts on or off (this browser, as 🗣 in the header)">🗣</button><button type="button" id="nowHush" title="hush the voice for 30 minutes (danger lines still speak), wherever it is speaking">hush 30 min</button><button type="button" id="nowStatus" title="the co-pilot's status report, said by the window that is speaking">status report</button><button type="button" id="nowBack" title="back to the page (or double-tap)">✕ back</button></div>
+  <div id="nowBar"><button type="button" id="nowSpeech" title="spoken alerts on or off (this browser, as 🗣 in the header)">🗣</button><button type="button" id="nowHush" title="hush the voice for 30 minutes (danger lines still speak), wherever it is speaking"><span data-i18n-text="now.hush">hush 30 min</span></button><button type="button" id="nowStatus" title="the co-pilot's status report, said by the window that is speaking"><span data-i18n-text="now.status">status report</span></button><button type="button" id="nowBack" title="back to the page (or double-tap)"><span data-i18n-text="now.back">✕ back</span></button></div>
   <div id="nowBody"></div>
   <div id="nowMap" hidden><div class="smap"><canvas id="nowMapCanvas" aria-label="surface map: heading up, you at the centre"></canvas></div><div id="nowMapLegend" class="smap-legend"></div></div>
   <div id="nowSys" class="sysmap" hidden></div>
@@ -314,12 +314,12 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
   </div>
 </section>
 <section id="bmView" hidden>
-<div id="bmTools" hidden class="srow"><span class="swbar"><button type="button" class="mini swbtn" hidden></button><button type="button" class="mini swclear" hidden title="untick every system ticked for a sweep">✕ untick all</button><span class="swmsg" role="status"></span></span><span class="grow"></span><span class="exports">Export: <a href="api/export?what=bookmarks&format=csv" download>CSV</a> · <a href="api/export?what=bookmarks&format=json" download>JSON</a> · pins <a href="api/export?what=pins&format=csv" download title="your surface pins, to carry to another Outrider (Import takes this file too)">CSV</a> · <a href="api/export?what=pins&format=json" download>JSON</a></span>
-  <button type="button" class="mini" id="bmImport" data-picker title="add the bookmarks in a file (Outrider's CSV or JSON export) to yours; a system already bookmarked here keeps its own note">Import…</button><input type="file" id="bmFile" accept=".csv,.json,text/csv,application/json" hidden><span class="nopicker" hidden>Import from a browser on the PC</span><span id="bmImportMsg" role="status"></span></div>
+<div id="bmTools" hidden class="srow"><span class="swbar"><button type="button" class="mini swbtn" hidden></button><button type="button" class="mini swclear" hidden title="untick every system ticked for a sweep"><span data-i18n-text="file.unselect">✕ untick all</span></button><span class="swmsg" role="status"></span></span><span class="grow"></span><span class="exports"><span data-i18n-text="file.export">Export:</span> <a href="api/export?what=bookmarks&format=csv" download>CSV</a> · <a href="api/export?what=bookmarks&format=json" download>JSON</a> <span data-i18n-text="bookmarks.pins">· pins</span> <a href="api/export?what=pins&format=csv" download title="your surface pins, to carry to another Outrider (Import takes this file too)">CSV</a> · <a href="api/export?what=pins&format=json" download>JSON</a></span>
+  <button type="button" class="mini" id="bmImport" data-picker title="add the bookmarks in a file (Outrider's CSV or JSON export) to yours; a system already bookmarked here keeps its own note"><span data-i18n-text="file.import">Import…</span></button><input type="file" id="bmFile" accept=".csv,.json,text/csv,application/json" hidden><span class="nopicker" hidden><span data-i18n-text="file.importDesktop">Import from a browser on the PC</span></span><span id="bmImportMsg" role="status"></span></div>
 <div class="pane" id="bmPane">
 <table id="bmTable" hidden>
   <thead><tr>
-    <th></th><th data-sort="name">Bookmarked system</th><th class="num" data-sort="distance">Dist</th><th>Note</th><th class="hide-sm c2hide">Saved</th>
+    <th></th><th data-sort="name">Bookmarked system</th><th class="num" data-sort="distance">Dist</th><th><span data-i18n-text="col.notes">Note</span></th><th class="hide-sm c2hide">Saved</th>
   </tr></thead>
   <tbody id="bmRows"></tbody>
 </table>
@@ -328,43 +328,43 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
 </section>
 <section id="mapView" hidden>
   <div class="mapbar">
-    <label>Radius <select id="mRadius"><option>50</option><option>100</option><option>150</option>
+    <label><span data-i18n-text="map.radius">Radius</span> <select id="mRadius"><option>50</option><option>100</option><option>150</option>
       <option>200</option><option>250</option></select> ly</label>
-    <label>Path <select id="mPath"><option value="0">off</option><option value="25">last 25 jumps</option>
-      <option value="100">last 100 jumps</option><option value="500">last 500 jumps</option>
-      <option value="5000">everything</option></select></label>
-    <label>Colour <select id="mColor"><option value="status">by visit</option>
-      <option value="star">by star class</option><option value="work" title="Left behind (at its own radius), lost firsts to rescan, unsold firsts">by work left</option></select></label>
-    <label><input type="checkbox" id="mLabels"> labels</label>
-    <label><input type="checkbox" id="mStalks"> stalks</label>
-    <label><input type="checkbox" id="mBoost"> boost stars</label>
-    <button id="mTop" type="button">top-down</button>
-    <button id="mReset" type="button">reset view</button>
+    <label><span data-i18n-text="map.path">Path</span> <select id="mPath"><option value="0" data-i18n-text="common.off">off</option><option value="25" data-i18n-text="map.last25">last 25 jumps</option>
+      <option value="100" data-i18n-text="map.last100">last 100 jumps</option><option value="500" data-i18n-text="map.last500">last 500 jumps</option>
+      <option value="5000" data-i18n-text="common.everything">everything</option></select></label>
+    <label><span data-i18n-text="map.colour">Colour</span> <select id="mColor"><option value="status" data-i18n-text="map.byVisit">by visit</option>
+      <option value="star" data-i18n-text="map.byClass">by star class</option><option value="work" title="Left behind (at its own radius), lost firsts to rescan, unsold firsts" data-i18n-text="map.byWork">by work left</option></select></label>
+    <label><input type="checkbox" id="mLabels"> <span data-i18n-text="map.labels">labels</span></label>
+    <label><input type="checkbox" id="mStalks"> <span data-i18n-text="map.stalks">stalks</span></label>
+    <label><input type="checkbox" id="mBoost"> <span data-i18n-text="map.boost">boost stars</span></label>
+    <button id="mTop" type="button"><span data-i18n-text="map.top">top-down</span></button>
+    <button id="mReset" type="button"><span data-i18n-text="map.reset">reset view</span></button>
     <span id="mStatus"></span>
   </div>
   <div id="mapWrap"><canvas id="mapCanvas"></canvas></div>
   <div id="mLegend"></div>
-  <div class="hint">Left-drag to rotate · right-drag to move · scroll to zoom · hover for details · click a system to <span id="mClickWhat">copy its name</span>.
-    The grid is the galactic plane through your position; stalks drop each system onto it.</div>
+  <div class="hint"><span data-i18n-text="map.interact">Left-drag to rotate · right-drag to move · scroll to zoom · hover for details · click a system to</span> <span id="mClickWhat"><span data-i18n-text="map.copy">copy its name</span></span><span data-i18n-text="map.plane">.
+    The grid is the galactic plane through your position; stalks drop each system onto it.</span></div>
 </section>
 <section id="hwyView" hidden>
   <div id="hwyPanes">
     <div id="hwyHead"></div>
     <div class="pane" id="hwyPane">
     <table id="hwyTable">
-      <thead><tr><th class="num" title="the route's system number (0: its start)">#</th><th>System</th>
-        <th class="num" title="the jump to this system (ly)">Jump ly</th><th class="hwyc" title="neutron star: supercharge your FSD there">⚡</th>
-        <th class="num hwy-n" title="jumps to this waypoint (the neutron plotter lists waypoints, not every jump)">Jumps</th>
-        <th class="num hwy-x c2hide" title="fuel the jump burns (t)">Fuel used</th><th class="num hwy-x" title="fuel in the tank after the jump (t)">Fuel left</th>
-        <th class="hwyc hwy-x" title="refuel here before continuing">⛽</th><th class="num" title="light years left to the destination from this system">Remaining ly</th></tr></thead>
+      <thead><tr><th class="num" title="the route's system number (0: its start)">#</th><th><span data-i18n-text="col.system">System</span></th>
+        <th class="num" title="the jump to this system (ly)"><span data-i18n-text="hwy.jump">Jump ly</span></th><th class="hwyc" title="neutron star: supercharge your FSD there">⚡</th>
+        <th class="num hwy-n" title="jumps to this waypoint (the neutron plotter lists waypoints, not every jump)"><span data-i18n-text="col.jumps">Jumps</span></th>
+        <th class="num hwy-x c2hide" title="fuel the jump burns (t)"><span data-i18n-text="hwy.used">Fuel used</span></th><th class="num hwy-x" title="fuel in the tank after the jump (t)"><span data-i18n-text="hwy.remainingFuel">Fuel left</span></th>
+        <th class="hwyc hwy-x" title="refuel here before continuing">⛽</th><th class="num" title="light years left to the destination from this system"><span data-i18n-text="hwy.remaining">Remaining ly</span></th></tr></thead>
       <tbody id="hwyDone"></tbody>
       <tbody id="hwyRows"></tbody>
     </table>
     </div>
     <div class="pane" id="richPane" hidden>
     <table id="richTable">
-      <thead><tr><th class="num" title="the route's system number (0: its start)">#</th><th>System</th>
-        <th class="num" title="jumps from the system before">Jumps</th><th class="num" title="bodies still to scan (and map, when the route counts mapping), from your journal">Left</th>
+      <thead><tr><th class="num" title="the route's system number (0: its start)">#</th><th><span data-i18n-text="col.system">System</span></th>
+        <th class="num" title="jumps from the system before"><span data-i18n-text="col.jumps">Jumps</span></th><th class="num" title="bodies still to scan (and map, when the route counts mapping), from your journal">Left</th>
         <th class="num" title="what the bodies still to do are worth (Spansh's estimate)">Value left</th><th class="num" title="what all its bodies are worth (Spansh's estimate)">Value</th></tr></thead>
       <tbody id="richRows"></tbody>
     </table>
@@ -373,9 +373,9 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <summary>Plot a route</summary>
       <form id="hwyForm" autocomplete="off" novalidate>
         <div class="srow">
-          <span class="seg" role="radiogroup" aria-label="plotter"><label title="every jump with its fuel, from your ship's own figures (Spansh's galaxy plotter)"><input type="radio" name="hwyPlotter" value="exact" checked>Exact</label><label title="neutron stars as boosts, waypoints only (Spansh's neutron plotter): any ship, from its range"><input type="radio" name="hwyPlotter" value="neutron">Neutron</label><label title="a chain of systems whose planets are worth scanning (and mapping), from where you are (Spansh's Road to Riches): stop, scan, move on"><input type="radio" name="hwyPlotter" value="riches">Road to Riches</label><label title="a chain of systems with valuable life already reported on their bodies (Spansh's Expressway to Exomastery): land, sample, move on. Known life: first footfall is unlikely"><input type="radio" name="hwyPlotter" value="exo">Exomastery</label><label title="a chain of systems with Earth-like worlds nobody has mapped yet, from where you are (Spansh's Road to Riches, Earth-like worlds only): scan and map each one"><input type="radio" name="hwyPlotter" value="elw">Earth-like</label><label title="a chain of systems with ammonia worlds nobody has mapped yet, from where you are (Spansh's Road to Riches, ammonia worlds only): scan and map each one"><input type="radio" name="hwyPlotter" value="aw">Ammonia</label><label title="a chain of systems with terraformable rocky and high metal content worlds, from where you are (Spansh's Road to Riches, those body types only, terraformable ones by their value): scan and map each one"><input type="radio" name="hwyPlotter" value="tf">Terraformable</label><label title="station to station: what to buy at each and where to sell it (Spansh's trade planner), from the station you start at"><input type="radio" name="hwyPlotter" value="trade">Trade</label><label title="your fleet carrier's trip, leg by leg, with the tritium each takes (Spansh's carrier router): planning only, as the game books one jump at a time; followed on the Carrier tile, beside any route of your ship's"><input type="radio" name="hwyPlotter" value="carrier">Carrier</label></span>
-          <label>From <input type="text" id="hwyFrom" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100" placeholder="where you are" list="hwyFromNames"><button type="button" class="mini pastebtn" title="paste the system name on the game PC's clipboard" aria-label="paste">📋</button></label>
-          <label class="hwyto">To <input type="text" id="hwyTo" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100" placeholder="destination system" list="hwyNames"><button type="button" class="mini pastebtn" title="paste the system name on the game PC's clipboard" aria-label="paste">📋</button><button type="button" id="hwyNearest" class="mini nearbtn" title="the nearest station or fleet carrier you can dock at and use: pick one to plot there">📍 Nearest…</button><button type="button" id="fcToMe" class="mini fc-only" hidden title="bring the carrier to the system you are in">To me</button><button type="button" id="hwyDest" class="mini" hidden>← destination</button></label>
+          <span class="seg" role="radiogroup" aria-label="plotter" data-i18n-aria-label="hwy.plotter"><label title="every jump with its fuel, from your ship's own figures (Spansh's galaxy plotter)"><input type="radio" name="hwyPlotter" value="exact" checked><span data-i18n-text="hwy.exact">Exact</span></label><label title="neutron stars as boosts, waypoints only (Spansh's neutron plotter): any ship, from its range"><input type="radio" name="hwyPlotter" value="neutron"><span data-i18n-text="hwy.neutron">Neutron</span></label><label title="a chain of systems whose planets are worth scanning (and mapping), from where you are (Spansh's Road to Riches): stop, scan, move on" data-i18n-title="hwy.riches.help"><input type="radio" name="hwyPlotter" value="riches">Road to Riches</label><label title="a chain of systems with valuable life already reported on their bodies (Spansh's Expressway to Exomastery): land, sample, move on. Known life: first footfall is unlikely" data-i18n-title="hwy.exo.help"><input type="radio" name="hwyPlotter" value="exo">Exomastery</label><label title="a chain of systems with Earth-like worlds nobody has mapped yet, from where you are (Spansh's Road to Riches, Earth-like worlds only): scan and map each one"><input type="radio" name="hwyPlotter" value="elw"><span data-i18n-text="hwy.earthLike">Earth-like</span></label><label title="a chain of systems with ammonia worlds nobody has mapped yet, from where you are (Spansh's Road to Riches, ammonia worlds only): scan and map each one"><input type="radio" name="hwyPlotter" value="aw"><span data-i18n-text="hwy.ammonia">Ammonia</span></label><label title="a chain of systems with terraformable rocky and high metal content worlds, from where you are (Spansh's Road to Riches, those body types only, terraformable ones by their value): scan and map each one"><input type="radio" name="hwyPlotter" value="tf"><span data-i18n-text="hwy.terraformable">Terraformable</span></label><label title="station to station: what to buy at each and where to sell it (Spansh's trade planner), from the station you start at"><input type="radio" name="hwyPlotter" value="trade"><span data-i18n-text="hwy.trade">Trade</span></label><label title="your fleet carrier's trip, leg by leg, with the tritium each takes (Spansh's carrier router): planning only, as the game books one jump at a time; followed on the Carrier tile, beside any route of your ship's"><input type="radio" name="hwyPlotter" value="carrier"><span data-i18n-text="hwy.carrier">Carrier</span></label></span>
+          <label><span data-i18n-text="hwy.from">From</span> <input type="text" id="hwyFrom" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100" placeholder="where you are" list="hwyFromNames"><button type="button" class="mini pastebtn" title="paste the system name on the game PC's clipboard" aria-label="paste">📋</button></label>
+          <label class="hwyto"><span data-i18n-text="hwy.to">To</span> <input type="text" id="hwyTo" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100" placeholder="destination system" list="hwyNames"><button type="button" class="mini pastebtn" title="paste the system name on the game PC's clipboard" aria-label="paste">📋</button><button type="button" id="hwyNearest" class="mini nearbtn" title="the nearest station or fleet carrier you can dock at and use: pick one to plot there">📍 Nearest…</button><button type="button" id="fcToMe" class="mini fc-only" hidden title="bring the carrier to the system you are in">To me</button><button type="button" id="hwyDest" class="mini" hidden>← destination</button></label>
           <datalist id="hwyNames"></datalist><datalist id="hwyFromNames"></datalist>
         </div>
         <div class="srow trade-opt" hidden>
@@ -407,7 +407,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
           <span id="hwyConsNote" class="unk"></span>
         </div>
         <div class="srow hwy-nopt">
-          <label title="the jump range to plot with: the chosen ship's laden range (cargo included) unless you type another">Range <input type="number" id="hwyRange" min="1" max="1000" step="any" inputmode="decimal"> ly</label>
+          <label title="the jump range to plot with: the chosen ship's laden range (cargo included) unless you type another"><span data-i18n-text="hwy.range">Range</span> <input type="number" id="hwyRange" min="1" max="1000" step="any" inputmode="decimal"> ly</label>
           <button type="button" id="hwyRangeReset" class="mini" title="back to the ship's laden range" hidden>↺ ship</button>
           <label class="hwy-nonly" title="the neutron supercharge: ×4, or ×6 with the SCO Mk II drive">Supercharge <select id="hwyMult"><option value="4">×4</option><option value="6">×6</option></select></label>
           <label class="hwy-nonly" title="lower takes longer detours to use neutron stars; 100 flies straighter">Efficiency <input type="number" id="hwyEff" min="1" max="100" step="1" inputmode="numeric"> %</label>
@@ -438,7 +438,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
           <label data-field="loop" title="end the route where it began"><input type="checkbox" id="richLoop"> loop back to the start</label>
         </div>
         <div class="srow">
-          <button type="submit" id="hwyGo" class="go">Plot</button>
+          <button type="submit" id="hwyGo" class="go"><span data-i18n-text="hwy.plot">Plot</span></button>
           <button type="button" id="hwyClear">Clear route</button>
           <span class="unk trade-opt" id="tradeSlow" hidden title="Spansh's trade planner weighs every market along the way: four hops from Sol took over two minutes">⏳ Trade routes can take a few minutes to plot</span>
           <span id="hwyStatus" role="status"></span>
@@ -480,43 +480,43 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
 <section id="searchView" hidden>
   <div class="pane" id="searchPane">
   <form id="findForm" class="srow">
-    <label>Find a system by name <input type="search" id="findName" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100" placeholder="e.g. Synuefe XR-H d11-102"
+    <label><span data-i18n-text="search.findName">Find a system by name</span> <input type="search" id="findName" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="100" placeholder="e.g. Synuefe XR-H d11-102"
       autocomplete="off"><button type="button" class="mini pastebtn" title="paste the system name on the game PC's clipboard" aria-label="paste">📋</button></label>
-    <button type="submit">Find</button>
-    <span class="hint" id="findStatus">opens it in Here: whether you have been there, its bodies and your firsts; ☆ there bookmarks it or makes it the next stop. Unknown here? EDSM is asked, then Spansh.</span>
+    <button type="submit"><span data-i18n-text="search.find">Find</span></button>
+    <span class="hint" id="findStatus"><span data-i18n-text="search.help">opens it in Here: whether you have been there, its bodies and your firsts; ☆ there bookmarks it or makes it the next stop. Unknown here? EDSM is asked, then Spansh.</span></span>
   </form>
   <form id="searchForm">
     <div class="srow">
-      <label>Within <input type="number" id="sRadius" value="100" min="1" max="5000" step="any"> ly of</label>
-      <select id="sAround" aria-label="Search around" title="the system the search looks around: the distances are from there (a result's hover says how far it is from you)"></select>
-      <input type="text" id="sAroundName" placeholder="system name" size="18" aria-label="The system to search around" hidden><button type="button" class="mini pastebtn" title="paste the system name on the game PC's clipboard" aria-label="paste">📋</button>
-      <span class="seg" role="radiogroup" aria-label="Search source">
-        <label><input type="radio" name="sSource" value="local" checked> Local database</label>
-        <label><input type="radio" name="sSource" value="spansh"> Spansh (online)</label>
+      <label><span data-i18n-text="search.within">Within</span> <input type="number" id="sRadius" value="100" min="1" max="5000" step="any"> <span data-i18n-text="search.ly">ly of</span></label>
+      <select id="sAround" aria-label="Search around" data-i18n-aria-label="search.around" title="the system the search looks around: the distances are from there (a result's hover says how far it is from you)"></select>
+      <input type="text" id="sAroundName" placeholder="system name" data-i18n-placeholder="near.systemName" size="18" aria-label="The system to search around" hidden><button type="button" class="mini pastebtn" title="paste the system name on the game PC's clipboard" aria-label="paste">📋</button>
+      <span class="seg" role="radiogroup" aria-label="Search source" data-i18n-aria-label="search.source">
+        <label><input type="radio" name="sSource" value="local" checked> <span data-i18n-text="search.local">Local database</span></label>
+        <label><input type="radio" name="sSource" value="spansh"> <span data-i18n-text="search.online">Spansh (online)</span></label>
       </span>
-      <button type="submit" class="go">Search</button>
-      <button type="button" id="sClear">Clear ticks</button>
+      <button type="submit" class="go"><span data-i18n-text="nav.search">Search</span></button>
+      <button type="button" id="sClear"><span data-i18n-text="search.clear">Clear ticks</span></button>
     </div>
     <div class="sgrid">
-      <fieldset><legend>Stars</legend>
-        <label class="master"><input type="checkbox" id="sScoop"> Scoopable (KGBFOAM)</label>
+      <fieldset><legend><span data-i18n-text="search.stars">Stars</span></legend>
+        <label class="master"><input type="checkbox" id="sScoop"> <span data-i18n-text="search.scoopable">Scoopable (KGBFOAM)</span></label>
         <div class="opts inline" id="sScoopOpts"></div>
         <div class="opts" id="sOtherStars"></div>
-        <label class="mod"><input type="checkbox" id="sMainOnly" checked> arrival star only</label>
-        <label class="mod" title="a system with at least this many stars of the kinds ticked (empty: one is enough)">at least <input type="number" id="sStarsMin" min="1" max="20" step="1" placeholder="1" style="width:3.5em"> of them</label>
+        <label class="mod"><input type="checkbox" id="sMainOnly" checked> <span data-i18n-text="search.mainOnly">arrival star only</span></label>
+        <label class="mod" title="a system with at least this many stars of the kinds ticked (empty: one is enough)"><span data-i18n-text="search.atLeast">at least</span> <input type="number" id="sStarsMin" min="1" max="20" step="1" placeholder="1" style="width:3.5em"> <span data-i18n-text="search.matchCount">of them</span></label>
       </fieldset>
-      <fieldset><legend>Planets</legend><div class="opts" id="sPlanets"></div>
-        <label class="mod" title="a system with at least this many planets of the kinds ticked: 2 with Earth-like ticked is two Earth-likes (empty: one is enough)">at least <input type="number" id="sPlanetsMin" min="1" max="20" step="1" placeholder="1" style="width:3.5em"> of them</label></fieldset>
+      <fieldset><legend><span data-i18n-text="search.planets">Planets</span></legend><div class="opts" id="sPlanets"></div>
+        <label class="mod" title="a system with at least this many planets of the kinds ticked: 2 with Earth-like ticked is two Earth-likes (empty: one is enough)"><span data-i18n-text="search.atLeast">at least</span> <input type="number" id="sPlanetsMin" min="1" max="20" step="1" placeholder="1" style="width:3.5em"> <span data-i18n-text="search.matchCount">of them</span></label></fieldset>
       <div class="sstack">
-        <fieldset><legend>Rings</legend><div class="opts" id="sRings"></div></fieldset>
-        <fieldset><legend>Exobiology</legend><div class="opts" id="sBio"></div>
+        <fieldset><legend><span data-i18n-text="col.rings">Rings</span></legend><div class="opts" id="sRings"></div></fieldset>
+        <fieldset><legend><span data-i18n-text="search.exo">Exobiology</span></legend><div class="opts" id="sBio"></div>
           <div class="hint">bodies with bio signals you have not finished sampling; values are what the rest could pay at plain Vista Genomics prices (no first-footfall ×5)</div></fieldset>
       </div>
       <div class="sstack">
-        <fieldset><legend>Ring hotspots</legend><div class="opts" id="sHotspots"></div>
-          <label class="mod" title="a ring with two or more hotspots of one ticked mineral: more places to drop in, and where hotspots overlap"><input type="checkbox" id="sHotMin"> 2+ in a ring</label></fieldset>
-        <fieldset><legend>Planetary mining locations</legend>
-          <label><input type="checkbox" id="sMining"> ⛏ bodies with mining locations</label>
+        <fieldset><legend><span data-i18n-text="search.hotspots">Ring hotspots</span></legend><div class="opts" id="sHotspots"></div>
+          <label class="mod" title="a ring with two or more hotspots of one ticked mineral: more places to drop in, and where hotspots overlap"><input type="checkbox" id="sHotMin"> <span data-i18n-text="search.twoHotspots">2+ in a ring</span></label></fieldset>
+        <fieldset><legend><span data-i18n-text="search.mining">Planetary mining locations</span></legend>
+          <label><input type="checkbox" id="sMining"> <span data-i18n-text="search.miningOnly">⛏ bodies with mining locations</span></label>
           <label class="mod">likely to hold <select id="sMineral"></select></label>
           <div class="hint"><b>Local</b> only (Spansh's search can't filter on them). With a mineral, a body is kept when the EDFM survey found it at 10% or more of its ground's
             mining locations: survey odds for the ground, not the body's contents. A click opens the system in Here.</div></fieldset>
@@ -524,7 +524,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     </div>
     <div class="hint">Within a section any ticked item counts (OR); a system must match every section you tick something in (AND across sections).
       <b>Local</b> only covers systems you've visited or passed within your Nearby radius of — out in the black that is thin, especially for ring hotspots,
-      which only exist for rings someone has probed. <b>Spansh (online)</b> covers everything anyone has reported.</div>
+      which only exist for rings someone has probed. <b><span data-i18n-text="search.online">Spansh (online)</span></b> covers everything anyone has reported.</div>
   </form>
   <div id="sStatus"></div>
   <div class="srow"><span class="swbar"><button type="button" class="mini swbtn" hidden></button><button type="button" class="mini swclear" hidden title="untick every system ticked for a sweep">✕ untick all</button><span class="swmsg" role="status"></span></span></div>

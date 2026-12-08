@@ -24231,14 +24231,14 @@ def load_page(tablet=False):
 API_VERSION = 1
 MIN_APP_VERSION = "1.0.0"
 # open from the network without a session: what the app needs before signing in, the sign-in itself, the tab icon
-AUTH_OPEN = ("/api/version", "/api/auth/signin", "/api/auth/signout", "/signin", "/static/favicon.svg")
+AUTH_OPEN = ("/api/version", "/api/auth/signin", "/api/auth/signout", "/signin", "/static/favicon.svg",
+             "/static/zh-cn.js", "/static/i18n.js")
 SESSION_COOKIE_AGE = 10 * 365 * 86400   # s: a session lasts until the password changes or you sign out
 REVOKED_KEEP = 500   # signed-out session ids remembered (the oldest forgotten first)
 
-# The sign-in page a browser on the network is sent to without a session: self-contained (no script or style from
-# /static/, which needs the session), the page's dark colours, back to where it was going once signed in.
+# The sign-in page uses only the two interface language assets before a session exists.
 SIGNIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>ED Outrider · sign in</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title data-i18n-text="signin.title">ED Outrider · sign in</title>
 <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
 <style>
 body { background: #0b0d12; color: #d8dbe2; font: 15px system-ui, sans-serif; display: grid; place-items: center; min-height: 90vh; margin: 0; }
@@ -24249,10 +24249,13 @@ input { width: 100%; box-sizing: border-box; padding: 9px 10px; font: inherit; c
 button { margin-top: 14px; width: 100%; padding: 9px; font: inherit; font-weight: 600; color: #0b0d12; background: #ff7100;
   border: 0; border-radius: 6px; cursor: pointer; } #msg { color: #e05555; font-size: 13px; min-height: 1.2em; margin-top: 10px; }
 </style></head><body>
-<form id="f"><h1>ED Outrider</h1><p>This Outrider asks devices on the network for its password ([server] password in
-ed_outrider.toml).</p><input type="password" id="pw" autocomplete="current-password" placeholder="password" autofocus>
-<button type="submit">Sign in</button><div id="msg" role="status"></div></form>
+<form id="f"><h1>ED Outrider</h1><p data-i18n-text="signin.prompt">This Outrider asks devices on the network for its password ([server] password in
+ed_outrider.toml).</p><input type="password" id="pw" autocomplete="current-password" placeholder="password" data-i18n-placeholder="signin.password" aria-label="password" data-i18n-aria-label="signin.password" autofocus>
+<button type="submit" data-i18n-text="signin.button">Sign in</button><div id="msg" role="status"></div></form>
+<script src="/static/zh-cn.js"></script>
+<script src="/static/i18n.js"></script>
 <script>
+if (UI_LANGUAGE !== "en") localiseUi();
 // where to go once signed in: only a page of this Outrider ("/\\evil.com" is "//evil.com" to a browser)
 function safeNext(nxt, origin) {
   try {
@@ -24268,8 +24271,9 @@ document.getElementById("f").onsubmit = async e => {
     const r = await fetch("api/auth/signin", {method: "POST", headers: {"Content-Type": "application/json"},
                                                body: JSON.stringify({password: document.getElementById("pw").value})});
     const j = await r.json();
-    if (r.ok) location.href = safe; else msg.textContent = j.error || "could not sign in";
-  } catch { msg.textContent = "could not reach Outrider"; }
+    if (r.ok) location.href = safe;
+    else msg.textContent = uiText("signin.error." + j.code, j.error || uiText("signin.failed", "could not sign in"));
+  } catch { msg.textContent = uiText("signin.unreachable", "could not reach Outrider"); }
 };
 </script></body></html>"""
 
@@ -26279,7 +26283,10 @@ class Starting:
         """GET /api/starting. details False (a device not signed in): only that it is starting."""
         if not details:
             return {"phase": "starting", "text": "ED Outrider is starting", "pct": None, "why": None, "since": None}
-        return {"phase": self.phase, "text": self.text(), "pct": self.pct(), "why": self.why, "since": self.since}
+        info = {"phase": self.phase, "text": self.text(), "pct": self.pct(), "why": self.why, "since": self.since}
+        if info["pct"] is not None:
+            info["journal_month"] = journal_year_month(self.path)
+        return info
 
     def session_ok(self, token):
         """State.session_ok without a State: the database's secret and revoked list, read only (never makes a secret)."""
@@ -26342,8 +26349,14 @@ def make_starting_app(starting, hosts=None):
         return web.Response(status=503, text=f"ED Outrider is starting: {words['text']}. Try again in a moment.\n",
                             headers={"Retry-After": "2", **no_store})
 
+    async def language_asset(request):
+        name = request.path.rsplit("/", 1)[-1]
+        return web.FileResponse(os.path.join(STATIC_DIR, name), headers=no_store)
+
     app.router.add_get("/", page)
     app.router.add_get("/tablet", page)
+    app.router.add_get("/static/zh-cn.js", language_asset)
+    app.router.add_get("/static/i18n.js", language_asset)
     app.router.add_get("/api/starting", starting_view)
     app.router.add_get("/api/version", version_view)
     app.router.add_get("/api/serverlog", serverlog_view)

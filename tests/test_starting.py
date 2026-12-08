@@ -220,6 +220,7 @@ class StartingApp(unittest.TestCase):
         self.assertIn('fetch("api/starting"', page[1])
         self.assertEqual(tablet, page)
         self.assertEqual(starting[1]["text"], "Reading your journals: March 2024, 41%")
+        self.assertEqual(starting[1]["journal_month"], [2024, 3])
         self.assertEqual((starting[1]["phase"], starting[1]["pct"]), ("journals", 41))
         real_version = self.ask([("GET", "/api/version", None)], real=True)[0][1]
         self.assertEqual(sorted(version[1]), sorted(real_version))   # the Android app's contract: the same keys

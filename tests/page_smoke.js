@@ -9159,7 +9159,8 @@ const releasePayloads = async () => {
     w.fetch = realFetch; w.confirm = realConfirm; w.copyText = realCopy;
     // the starting page, as served while Outrider reads the journals
     const answers = [{status: 200, body: starting}, {status: 200, body: {phase: "ready"}}];
-    const sw = new JSDOM(await (await fetch(base + "static/starting.html")).text(), {url: base, runScripts: "dangerously",
+    const {inlineUiAssets} = require("./page_load");
+    const sw = new JSDOM(inlineUiAssets(await (await fetch(base + "static/starting.html")).text()), {url: base, runScripts: "dangerously",
       beforeParse(x) {
         x.fetch = () => { if (x.__down) return Promise.reject(new Error("down"));
           const a = answers.length > 1 && !x.__ready ? answers[0] : answers[1];

@@ -5,14 +5,16 @@
 const fs = require("fs"), path = require("path");
 const repo = path.resolve(__dirname, "..");
 
+function inlineUiAssets(html) {
+  return html.replace(/<script src="\/?static\/(zh-cn|i18n)\.js[^"]*"><\/script>/g, (_, name) =>
+    `<script>${fs.readFileSync(path.join(repo, "static", name + ".js"), "utf8")}</script>`);
+}
+
 function loadPage(searchOptions, mods, language) {
   const {JSDOM} = require(path.resolve(mods || path.join(repo, "node_modules"), "jsdom"));
   const pageJs = fs.readFileSync(path.join(repo, "static", "page.js"), "utf8");
-  const html = fs.readFileSync(path.join(repo, "static", "page.html"), "utf8")
-    .replace(/<script src="static\/(zh-cn|i18n|page)\.js[^"]*"><\/script>/g, (_, name) => {
-      const source = name === "page" ? pageJs : fs.readFileSync(path.join(repo, "static", name + ".js"), "utf8");
-      return `<script>${source}</script>`;
-    })
+  const html = inlineUiAssets(fs.readFileSync(path.join(repo, "static", "page.html"), "utf8"))
+    .replace(/<script src="static\/page\.js[^"]*"><\/script>/, () => `<script>${pageJs}</script>`)
     .replace("/*SEARCH_OPTIONS*/null", () => searchOptions.trim());
   const errors = [];
   const dom = new JSDOM(html, {url: "http://127.0.0.1:9/", runScripts: "dangerously", pretendToBeVisual: true,
@@ -26,4 +28,4 @@ function loadPage(searchOptions, mods, language) {
   return {dom, w: dom.window, errors, pageJs};
 }
 
-module.exports = {loadPage, repo};
+module.exports = {inlineUiAssets, loadPage, repo};

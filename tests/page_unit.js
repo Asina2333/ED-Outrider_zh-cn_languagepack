@@ -24,6 +24,26 @@ const eq = (src, want) => assert.deepStrictEqual(JSON.parse(JSON.stringify(ev(sr
 const ROUTE_ROW = {"body_count": null, "bodies_known": 0, "stars": 0, "scoopable_stars": 0, "main_star": "K", "main_scoopable": true, "planets": 0, "star_types": {}, "planet_types": {}, "terraformable": 0, "notable": {}, "est_value": null, "bio_potential": null, "bio_bodies_guessed": 0, "ringed": 0, "detail": {"rings": {}, "ring_bodies": {}, "ringed_types": {}, "ringed_stars": 0, "belts": {}, "landable": 0, "bio": 0, "bio_bodies": 0, "geo": 0, "geo_bodies": 0, "mining": 0, "mining_bodies": 0, "hotspots": [], "rings_mapped": 0, "ring_count": 0}, "stale_bio": null, "spansh_date": null, "spansh_old": null, "bio_unknown": null, "id64": 3, "id": "3", "name": "S3", "source": "route", "in_spansh": false, "visited": false, "distance": 0.0, "xyz": [-3970.0, 0, 3000.0], "own_scans": 0, "firsts": null, "mapped": 0, "value_now": 0, "value_max": 0, "value_parts": {"carto_now": 0, "bio_now": 0, "carto_left": 0, "bio_left": 0}, "no_dump": false, "phenomena": [], "rare_stars": [], "ggg": [], "ggg_green": 0, "sights": [], "codex_types": [], "region": "Inner Orion Spur", "sites": [], "pois": [], "curiosity_list": [], "curiosities": 0, "status": "unreported", "main_class": "K", "n": 2, "along": 20.0, "from_you": 17.5};
 
 t("page.js loads with no server and no payload", () => assert.deepStrictEqual(errors, []));
+t("the startup page uses the saved language and structured journal progress", () => {
+  const path = require("node:path"), {JSDOM} = require(path.resolve(mods, "jsdom"));
+  const {inlineUiAssets, repo} = require("./page_load");
+  const source = fs.readFileSync(path.join(repo, "static", "starting.html"), "utf8");
+  const dom = new JSDOM(inlineUiAssets(source), {url: "http://127.0.0.1:9/", runScripts: "dangerously",
+    beforeParse(win) {
+      win.localStorage.setItem("outrider.uiLanguage", "zh-CN");
+      win.fetch = () => new Promise(() => {});
+    }});
+  try {
+    const win = dom.window;
+    assert.equal(win.document.documentElement.lang, "zh-CN");
+    win.draw({phase: "journals", text: "Reading your journals: March 2024, 41%",
+      journal_month: [2024, 3], pct: 41, why: "original reason", since: 1});
+    assert.equal(win.document.getElementById("text").textContent, "正在读取游戏日志 · 2024 年 3 月 · 41%");
+    assert.equal(win.document.getElementById("why").textContent, "original reason");
+  } finally {
+    dom.window.close();
+  }
+});
 t("interface language defaults to English and is independent of shared settings", () => {
   assert.equal(w.document.documentElement.lang, "en");
   assert.equal(w.document.getElementById("uiLanguage").value, "en");
