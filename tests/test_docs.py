@@ -245,9 +245,12 @@ class Wording(unittest.TestCase):
                 self.assertIn(said, self.read(*path.split("/")).replace("\r\n", "\n"))
         readme = self.read("README.md")
         self.assertIn("](docs/guide/install.md#if-the-first-start-fails)", readme)
-        self.assertIn("releases/latest", readme)
+        fork = "https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack"
+        self.assertIn(f"{fork}/releases/latest", readme)
         self.assertIn("Source code (zip)", readme)
-        self.assertIn("git clone https://github.com/weslocke/ED-Outrider.git", readme)
+        self.assertIn(f"git clone {fork}.git", readme)
+        for extension in (".zip", ".tar.gz"):
+            self.assertRegex(readme, rf"\]\({re.escape(fork)}/archive/refs/tags/[^/)]+{re.escape(extension)}\)")
 
 
 

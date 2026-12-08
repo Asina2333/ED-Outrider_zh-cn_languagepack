@@ -10,6 +10,8 @@ ED Outrider 是《Elite Dangerous》的第三方开源探索工具。它在本�
 
 本仓库维护桌面与平板网页的简体中文界面。首次打开默认显示英文，可在桌面 **设置 → 显示 → 界面语言** 或平板 **设置 → 界面语言** 选择 **简体中文**。选择会保存在当前浏览器，切换时自动刷新，缺译的界面文字会显示英文。
 
+<a id="-getting-started"></a>
+
 ## 下载与安装
 
 | 平台 | 获取方式 |
@@ -18,7 +20,7 @@ ED Outrider 是《Elite Dangerous》的第三方开源探索工具。它在本�
 | Linux | 下载 [简体中文首版 tar.gz](https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack/archive/refs/tags/v2026.11.15.1.tar.gz)，或克隆本仓库，运行 `./launch_outrider.sh`。 |
 | Docker | 从本仓库源码使用 `docker compose up -d --build` 构建并启动。 [Docker 安装说明](docs/guide/install.md#-running-as-a-server-docker) |
 
-以上为带启动脚本的源码包。安装需要 Python 3.11 或更高版本。Windows 使用 Piper 自然语音时，请用 64 位 Python 3.11 至 3.14。首次启动会准备 Python 环境，启动后打开 <http://127.0.0.1:8025/>。游玩期间保持启动窗口运行，可以最小化。 [下载 Python](https://www.python.org/downloads/) · [首次启动排错](docs/guide/install.md#if-the-first-start-fails)
+以上为带启动脚本的源码包，也可在 GitHub 发布页的 Assets 下选择 **Source code (zip)** 或 **Source code (tar.gz)**。安装需要 Python 3.11 或更高版本。Windows 使用 Piper 自然语音时，请用 64 位 Python 3.11 至 3.14。首次启动会准备 Python 环境，启动后打开 <http://127.0.0.1:8025/>。游玩期间保持启动窗口运行，可以最小化。 [下载 Python](https://www.python.org/downloads/) · [首次启动排错](docs/guide/install.md#if-the-first-start-fails)
 
 ```bash
 git clone https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack.git
@@ -56,6 +58,8 @@ cd ED-Outrider_zh-cn_languagepack
 </p>
 </details>
 
+<a id="-at-a-glance"></a>
+
 ## 主要功能
 
 | 功能 | 用途 |
@@ -73,6 +77,8 @@ cd ED-Outrider_zh-cn_languagepack
 | 语音、实时页与平板 | 可用 Piper 或浏览器语音播报，支持多种风格及分工。触控布局提供主题、舰船状态和控制栏。语音查询可选接入 AI。 |
 | 截图 | 将 F10 和 Alt+F10 的 BMP 转为 PNG、JPG 或 WebP。支持按地点命名、缩放与裁剪、复制到剪贴板，以及将识别到的植物或地质截图保存至图鉴目录。 |
 | 游戏电脑自动化 | 可在跃迁抵达时自动初始扫描，在 FSD 超充后锁定下一站。Linux 支持 HOTAS 副驾驶按钮。Windows 的按键自动化为实验功能。 |
+
+<a id="-the-guide"></a>
 
 ## 使用指南
 
@@ -95,6 +101,8 @@ cd ED-Outrider_zh-cn_languagepack
 | <a id="-settings"></a><a id="-good-to-know"></a>[设置](docs/guide/settings.md) | 设置搜索、服务器、备份、配置项和命令行。 |
 | <a id="-for-the-curious"></a>[贡献与开发](docs/guide/for-developers.md) | 代码结构与状态 API。 [贡献者指南](docs/AGENT_GUIDE.md) |
 
+<a id="credits-and-licence"></a>
+
 ## 来源、致谢与许可
 
 原项目由 weslocke 维护，基础功能和历史详见上游。ED Outrider 按 [GNU GPL v3 或更高版本](LICENSE) 发布。各项数据和素材适用其各自的许可。 [上游项目](https://github.com/weslocke/ED-Outrider) · [更新日志](docs/CHANGELOG.md)
@@ -110,7 +118,7 @@ cd ED-Outrider_zh-cn_languagepack
 | 上传规则 | 参考 [EDMarketConnector](https://github.com/EDCD/EDMarketConnector)，GPL v2 或更高版本，附 EDCD 声明。 |
 | 舰船插图和星图标记 | Frontier 的设计，由 [Elite Dangerous Almanac](https://github.com/Elite-Dangerous-Almanac/Almanac-Core) 绘制，适用 Frontier 非商业媒体使用条款，Almanac 自有部分采用 MIT。 [舰船素材声明](static/ships/CREDITS.txt) · [星图图标声明](static/icons/elite/CREDITS.txt) |
 | 社区语音与线条图标 | Hugging Face 上的 warmf、Mira、LibriVox Australian 和 ManyVoice 语音由用户选择后下载，来源与许可证列在 [语音清单](resources/community_voices.json)。线条图标来自 [Lucide](https://lucide.dev)（ISC）。 |
-| 估算模型与覆盖层 | 探索收益和合成配方参考 [EDDiscovery](https://github.com/EDDiscovery/EliteDangerousCore)（Apache 2.0）。覆盖层部分代码改编自 [EDMC Modern Overlay](https://github.com/SweetJonnySauce/EDMCModernOverlay)（GPL v3）。 |
+| 估算模型与覆盖层 | 探索收益和合成配方参考 [EDDiscovery](https://github.com/EDDiscovery/EliteDangerousCore)（[Apache 2.0](outrider/LICENSE-apache-2.0.txt)）。覆盖层部分代码改编自 [EDMC Modern Overlay](https://github.com/SweetJonnySauce/EDMCModernOverlay)（GPL v3）。 |
 
 感谢 [Pioneer](https://github.com/Silarn/EDMC-Pioneer)、[SrvSurvey](https://github.com/njthomson/SrvSurvey) 和 [EDEngineer](https://github.com/msarilar/EDEngineer) 提供的思路和交叉参考。平板主题徽记的来源和许可见 [素材声明](static/emblems/CREDITS.txt)。
 
