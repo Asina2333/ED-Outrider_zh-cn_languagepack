@@ -89,7 +89,15 @@ class UnsoldEstimate(unittest.TestCase):
         self.assertEqual(ex["npc_crew"], 0)
         self.assertEqual(ex["payout_ratio"], 1.0)
         ev = [stats("2026-01-01T00:00:00Z", 1, 0), cut]
-        self.assertAlmostEqual(outrider.unsold.analyse(ev, ARGS)["exploration"]["payout_ratio"], 0.91)
+        matched = outrider.unsold.analyse(ev, ARGS)["exploration"]
+        self.assertAlmostEqual(matched["payout_ratio"], 0.91)
+        self.assertEqual((matched["payout_basis"], matched["payout_sales"]), ("matching_crew", 1))
+        self.assertIn("91.0% of base+bonus", matched["payout_note"])
+        self.assertEqual(ex["payout_basis"], "no_crew")
+        changed = outrider.unsold.analyse(ev + [stats("2026-02-01T00:00:00Z", 2, 0)], ARGS)["exploration"]
+        self.assertEqual((changed["payout_basis"], changed["payout_sales"]), ("lifetime_average", 1))
+        unknown = outrider.unsold.analyse([], ARGS)["exploration"]
+        self.assertEqual((unknown["payout_basis"], unknown["payout_sales"]), ("no_history", 0))
 
     def test_mapping_before_the_system_is_named_is_sold_with_it(self):   # F36
         saa = lambda ts: (T(ts), None, {"event": "SAAScanComplete", "timestamp": ts, "SystemAddress": 1, "BodyID": 7,

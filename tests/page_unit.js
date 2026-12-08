@@ -98,6 +98,55 @@ t("Chinese interface language translates both device settings and falls back for
     cn.dom.window.close();
   }
 });
+t("Unsold details use the same amounts and names in both languages", () => {
+  const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN").dom;
+  const popup = {
+    total: 340000000, computed: "10:57:21",
+    carto: {bodies: 104, systems: 30, first_discoveries: 25, mapped: 4, last_sold: "2026-12-07",
+      payout_note: "16 past sales with 1 NPC crew paid 98.0% of base+bonus", payout_basis: "matching_crew",
+      payout_ratio: 0.98, payout_sales: 16, npc_crew: 1, estimated_value: 1106410,
+      estimated_payout: 1107808, full_scan_bonus: 24000, full_scan_systems: 1},
+    bio: {samples: 11, x5_runs: 10, unknown_runs: 1, bonus_rate: 0.5, estimated_value: 337477500,
+      base_value: 67495500, max_value: 337477500, unknown_species: ["未知种 A"], cutoff: "2026-12-08"},
+    top_bodies: [{body: "Talvik Reach <b>1</b>", type: "High metal content body", value: 43412}],
+    species: [{species: "Tubus Compagibus", count: 4, value: 31098800}, {species: "烈焰丛生草", count: 1, value: 1849900}],
+  };
+  const station = {name: 'Jaques " & <Station>', system: "Colonia", distance: 1279};
+  const payload = {sellers: {uc: {nearest: {name: "K7N-T1Z", system: "Nyeajaae OO-Z b45-1",
+    distance: 1066, carrier: true, age_days: 6, uc_share: 0.75}, station}, vista: {nearest: null}}};
+  const inspect = win => {
+    win.unsoldExample = {popup, payload};
+    const out = win.eval(`(() => {
+      const before = data; data = unsoldExample.payload;
+      try { return [unsoldHtml(unsoldExample.popup), sellersLine()]; } finally { data = before; }
+    })()`);
+    return out.map(markup => new win.DOMParser().parseFromString(markup, "text/html"));
+  };
+  try {
+    const [en] = inspect(w), [zh, hints] = inspect(cn.window);
+    assert.equal(zh.querySelector("h3").textContent, "未出售数据（估算）");
+    assert.match(zh.body.textContent, /过去 16 次出售.*98\.0%/);
+    assert.match(zh.body.textContent, /11 次采样中有 10 次按 ×5/);
+    assert.match(zh.body.textContent, /自上次阵亡以来/);
+    assert.match(zh.body.textContent, /高金属含量天体/);
+    assert.match(zh.body.textContent, /暂无已知地点/);
+    assert.match(zh.body.textContent, /支付 75%/);
+    assert.match(zh.querySelector(".adv").textContent, /建议立即出售/);
+    assert.equal(zh.querySelector(".bn b"), null);
+    for (const term of ["Tubus Compagibus", "烈焰丛生草", "Talvik Reach <b>1</b>", station.name,
+      station.system, "1,107,808 cr", "337,477,500 cr", "1,066 ly"]) {
+      assert.ok(en.body.textContent.includes(term), term);
+      assert.ok(zh.body.textContent.includes(term), term);
+    }
+    assert.match(hints.querySelector(".ln").title, /Jaques|Nyeajaae/);
+    assert.match(hints.querySelector(".ln").title, /最近的 Vista Genomics/);
+    assert.equal(cn.window.payoutNote({payout_note: "Legacy payout note"}), "Legacy payout note");
+    assert.equal(cn.window.payoutNote({payout_basis: "no_history"}), "暂无历史成交可供校准");
+    assert.equal(cn.window.unsoldHtml(null), "");
+  } finally {
+    cn.window.close();
+  }
+});
 t("esc: what HTML needs, double-quoted attributes", () =>
   eq(`esc(${JSON.stringify(`<a href="x">&'</a>`)})`, "&lt;a href=&quot;x&quot;&gt;&amp;'&lt;/a&gt;"));
 t("icon: the title is escaped (complete review 2026-10-30: a station name with a quote in the ring icon)", () => {

@@ -228,8 +228,25 @@ const releasePayloads = async () => {
         await page.waitForFunction(value => document.documentElement.lang === value, language);
         assert.equal(await page.evaluate(() => localStorage.getItem("outrider.uiLanguage")), language);
       };
+      const showUnsold = async (page, tablet, language) => {
+        await page.waitForFunction(() => !!data.unsold && !data.unsold.error);
+        const tile = page.locator(tablet ? "#tabUnsold" : "#tUnsold");
+        if (tablet) await tile.tap();
+        else await tile.hover();
+        const popup = page.locator("#pop");
+        const title = popup.locator("h3");
+        await title.waitFor({state: "visible"});
+        assert.equal(await title.innerText(), language === "zh-CN" ? "未出售数据（估算）" : "Unsold data (estimate)");
+        if (shots) await popup.screenshot({path: path.join(shots, `unsold-${tablet ? "tablet" : "desktop"}-${language}.png`)});
+        const amounts = await popup.locator("li > b").allTextContents();
+        const original = await page.evaluate(() => data.unsold.species[0]?.species);
+        if (original) assert.ok((await popup.innerText()).includes(original));
+        assert.ok(amounts.length);
+
+        return amounts;
+      };
       for (const tablet of [false, true]) {
-        const page = await browser.newPage({viewport: tablet ? {width: 1024, height: 768} : {width: 1466, height: 950}});
+        const page = await browser.newPage({hasTouch: tablet, viewport: tablet ? {width: 1024, height: 768} : {width: 1466, height: 950}});
         const errors = [];
         page.on("pageerror", error => errors.push(error.message));
         await page.addInitScript(() => {
@@ -247,6 +264,7 @@ const releasePayloads = async () => {
         }
         const visible = await page.locator("#rows tr[data-id] td.name").evaluateAll(cells => cells.map(cell => cell.dataset.name));
         if (!tablet) assert.ok(englishNames.length);
+        const englishAmounts = await showUnsold(page, tablet, "en");
         await setLang(page, tablet, "zh-CN");
         const chineseNames = await detail(page, tablet);
         if (!tablet) assert.deepEqual(chineseNames, visible);
@@ -259,6 +277,7 @@ const releasePayloads = async () => {
           await page.locator("#nearDistTh").click();
         }
         await screenshot(page, tablet ? "tablet-zh-CN" : "desktop-zh-CN");
+        assert.deepEqual(await showUnsold(page, tablet, "zh-CN"), englishAmounts);
         await page.reload();
         assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
         await setLang(page, tablet, "en");

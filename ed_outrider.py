@@ -23469,7 +23469,8 @@ def compute_unsold(skip=frozenset()):
     for r in ex["rows"]:
         system_values[r["system"]] = system_values.get(r["system"], 0) + r["value"]
     return {
-        "carto": {k: ex[k] for k in ("estimated_value", "estimated_payout", "payout_ratio", "payout_note", "npc_crew",
+        "carto": {k: ex[k] for k in ("estimated_value", "estimated_payout", "payout_ratio", "payout_note", "payout_basis",
+                                     "payout_sales", "npc_crew",
                                      "bodies", "systems", "first_discoveries", "mapped", "last_sold", "cutoff",
                                      "full_scan_bonus", "full_scan_systems")},
         "system_values": system_values,

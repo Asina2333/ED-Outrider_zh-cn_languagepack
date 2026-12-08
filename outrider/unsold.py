@@ -599,16 +599,20 @@ def analyse(events, args):
             sale_crew.append((ev["TotalEarnings"], ev.get("BaseValue", 0) + ev.get("Bonus", 0), crew))
     same = [(p, b) for p, b, c in sale_crew if c == crew]
     if same:
+        payout_basis = "matching_crew"
         payout_ratio = sum(p for p, _ in same) / sum(b for _, b in same)
         payout_note = (f"{len(same)} past sale{'s' if len(same) != 1 else ''} with "
                        f"{'no NPC crew' if crew == 0 else f'{crew} NPC crew'} paid {payout_ratio:.1%} of base+bonus")
     elif crew == 0:
+        payout_basis = "no_crew"
         payout_ratio, payout_note = 1.0, "no NPC crew hired: full payout expected"
     elif sale_crew:
+        payout_basis = "lifetime_average"
         payout_ratio = sum(p for p, _, _ in sale_crew) / sum(b for _, b, _ in sale_crew)
         payout_note = (f"{crew} NPC crew hired but no sale on record with that crew; using the "
                        f"lifetime average of {payout_ratio:.1%}")
     else:
+        payout_basis = "no_history"
         payout_ratio, payout_note = 1.0, "no past sale to calibrate against"
 
     last_ship_loss = max((ts for ts, opt in deaths if is_ship_loss(opt)), default=None)
@@ -898,6 +902,8 @@ def analyse(events, args):
             "estimated_value": sum(r["value"] for r in explo_rows),
             "payout_ratio": payout_ratio,
             "payout_note": payout_note,
+            "payout_basis": payout_basis,
+            "payout_sales": len(same) if same else len(sale_crew),
             "npc_crew": crew,
             "full_scan_bonus": full_scan,
             "full_scan_systems": full_scan_systems,

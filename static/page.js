@@ -4984,20 +4984,20 @@ function unsoldLevel(u) {
 // docked, where they can be handed in: the station's own faction's, else Interstellar Factors' (a cut). Pure
 function vouchersLine(v, dk) {
   if (!v || !(v.total > 0)) return "";
-  const kinds = [v.bounties ? `bounties ${credits(v.bounties)}` : "", v.bonds ? `bonds ${credits(v.bonds)}` : ""].filter(Boolean);
-  const title = "Bounty vouchers and combat bonds you hold: from your journals since your last death or redemption (a death loses them)" +
-    (v.factions || []).map(f => `\n${f.name || "(not named)"}: ${f.total.toLocaleString("en-US")} cr`).join("");
+  const kinds = [v.bounties ? uiText("unsold.bounties", "bounties {value}", {value: credits(v.bounties)}) : "", v.bonds ? uiText("unsold.bonds", "bonds {value}", {value: credits(v.bonds)}) : ""].filter(Boolean);
+  const title = uiText("unsold.voucherHelp", "Bounty vouchers and combat bonds you hold: from your journals since your last death or redemption (a death loses them)") +
+    (v.factions || []).map(f => `\n${f.name || uiText("unsold.unnamed", "(not named)")}: ${f.total.toLocaleString("en-US")} cr`).join("");
   const own = dk && dk.faction ? (v.factions || []).find(f => f.name === dk.faction) : null;
-  const here = own ? ` · <span class="ok" title="the faction that controls this station takes its own vouchers at Contacts">${esc(own.name)} controls this station: its ${credits(own.total)} here</span>`
-    : dk && dk.has_factors ? ` · <span class="unk" title="Interstellar Factors pays vouchers the station's Contacts will not take, less its cut">Interstellar Factors here (25 % cut)</span>` : "";
-  return `<div class="ln" id="vouchersLine" title="${esc(title)}">⚖ vouchers <b>${credits(v.total)}</b> <span class="unk">(${kinds.join(" · ")})</span>${here}</div>`;
+  const here = own ? ` · <span class="ok" title="${esc(uiText("unsold.ownVoucherHelp", "the faction that controls this station takes its own vouchers at Contacts"))}">${esc(uiText("unsold.ownVoucher", "{faction} controls this station: its {value} here", {faction: own.name, value: credits(own.total)}))}</span>`
+    : dk && dk.has_factors ? ` · <span class="unk" title="${esc(uiText("unsold.factorsHelp", "Interstellar Factors pays vouchers the station's Contacts will not take, less its cut"))}">${esc(uiText("unsold.factors", "Interstellar Factors here (25 % cut)"))}</span>` : "";
+  return `<div class="ln" id="vouchersLine" title="${esc(title)}">${esc(uiText("unsold.vouchers", "⚖ vouchers"))} <b>${credits(v.total)}</b> <span class="unk">(${kinds.join(" · ")})</span>${here}</div>`;
 }
 // ...and in the tile's hover card, per faction (round 10's S9). Pure
 function vouchersPopHtml(v) {
   if (!v || !(v.total > 0)) return "";
   const cr = n => Math.round(n).toLocaleString("en-US") + " cr";
-  return `<div class="sec"><div class="lbl">⚖ Vouchers · from your journals since your last death or redemption</div><ul>` +
-    (v.factions || []).map(f => `<li><span class="bn">${esc(f.name || "(not named)")}${f.bounties && f.bonds ? ` (bounties ${credits(f.bounties)} · bonds ${credits(f.bonds)})` : f.bonds ? " (bonds)" : ""}</span><b>${cr(f.total)}</b></li>`).join("") +
+  return `<div class="sec"><div class="lbl">${esc(uiText("unsold.vouchersHeading", "⚖ Vouchers · from your journals since your last death or redemption"))}</div><ul>` +
+    (v.factions || []).map(f => `<li><span class="bn">${esc(f.name || uiText("unsold.unnamed", "(not named)"))}${f.bounties && f.bonds ? uiText("unsold.voucherSplit", " (bounties {bounties} · bonds {bonds})", {bounties: credits(f.bounties), bonds: credits(f.bonds)}) : f.bonds ? uiText("unsold.voucherBonds", " (bonds)") : ""}</span><b>${cr(f.total)}</b></li>`).join("") +
     `</ul></div>`;
 }
 function renderUnsold() {
@@ -5005,12 +5005,13 @@ function renderUnsold() {
   tile.className = "tile " + (unsoldLevel(u) || "");
   const vl = vouchersLine(data.vouchers, data.docked);
   if (!u) { el.innerHTML = `<div class="val"><span class="unk">${esc(uiText("tile.estimate", "estimating…"))}</span></div>` + vl; fl.innerHTML = ""; return; }
-  if (u.error) { el.innerHTML = `<div class="val"><span class="unk">${esc(uiText("tile.unavailable", "unavailable"))}</span></div>` + vl; fl.innerHTML = esc(u.error).slice(0, 80); return; }
+  if (u.error) { el.innerHTML = `<div class="val"><span class="unk">${esc(uiText("tile.unavailable", "unavailable"))}</span></div>` + vl; fl.textContent = uiText("unsold.failed", String(u.error).slice(0, 80)); fl.title = u.error; return; }
+  fl.removeAttribute("title");
   const f = u.firsts;
   const rebuy = riskRebuy(), ss = data.since_sale;
-  el.innerHTML = `<div class="val">${credits(u.total)} cr${rebuy ? ` <span class="unk" title="what the data on board is worth, in rebuys of your ship (${credits(rebuy)} cr)">= ${(u.total / rebuy).toFixed(u.total / rebuy < 10 ? 1 : 0)}${esc(uiText("tile.rebuy", "× rebuy"))}</span>` : ""}</div>` +
+  el.innerHTML = `<div class="val">${credits(u.total)} cr${rebuy ? ` <span class="unk" title="${esc(uiText("unsold.rebuyHelp", "what the data on board is worth, in rebuys of your ship ({rebuy} cr)", {rebuy: credits(rebuy)}))}">= ${(u.total / rebuy).toFixed(u.total / rebuy < 10 ? 1 : 0)}${esc(uiText("tile.rebuy", "× rebuy"))}</span>` : ""}</div>` +
     `<div class="ln">🗺 <b>${credits(u.carto.estimated_payout ?? u.carto.estimated_value)}</b> · 🧬 <b>${credits(u.bio.estimated_value)}</b></div>` +
-    (ss ? `<div class="ln" title="since your last sale to Universal Cartographics (${esc(ss.ts.slice(0, 10))})"><b>${ss.days}</b> d · <b>${Math.round(ss.ly).toLocaleString()}</b> ${esc(uiText("tile.sinceSale", "ly since you last sold"))}</div>` : "") +
+    (ss ? `<div class="ln" title="${esc(uiText("unsold.sinceUCHelp", "since your last sale to Universal Cartographics ({date})", {date: ss.ts.slice(0, 10)}))}"><b>${ss.days}</b> d · <b>${Math.round(ss.ly).toLocaleString()}</b> ${esc(uiText("tile.sinceSale", "ly since you last sold"))}</div>` : "") +
     sellersLine() + vl;
   fl.innerHTML = (!f || !(f.systems || f.planets || f.mapped) ? uiText("tile.noFirsts", "no unsold firsts") :
     `🏁 <b>${f.systems}</b> ${uiText("tile.systems", f.systems === 1 ? "system" : "systems")} · <b>${f.planets}</b> ${uiText("tile.planets", f.planets === 1 ? "planet" : "planets")} · <b>${f.mapped}</b> ${uiText("tile.mapped", "mapped unsold")}`) +
@@ -5019,29 +5020,59 @@ function renderUnsold() {
 // the firsts watch ({on, seen, checked, of}): systems with unsold firsts that someone else has scanned since you
 function firstsSeenLine(w) {
   if (!w || !w.seen) return "";
-  return ` · <span class="seen" title="Someone else has scanned ${w.seen === 1 ? "one system" : w.seen + " systems"} holding your unsold first discoveries since you were there (their scans reached Spansh). Sell to keep your name on what you found first. See My firsts.${w.on ? ` Checked ${w.checked} of ${w.of}; each is looked at once a day.` : " (the firsts watch is off: this is from before)"}">👁 <b>${w.seen}</b> scanned by someone else</span>`;
+  const title = uiText("unsold.firstsSeenHelp",
+    "Someone else has scanned {systems} holding your unsold first discoveries since you were there (their scans reached Spansh). Sell to keep your name on what you found first. See My firsts.",
+    {systems: w.seen === 1 ? "one system" : w.seen + " systems", count: w.seen})
+    + (w.on ? uiText("unsold.firstsChecked", " Checked {checked} of {total}; each is looked at once a day.", {checked: w.checked, total: w.of})
+      : uiText("unsold.firstsWatchOff", " (the firsts watch is off: this is from before)"));
+  return ` · <span class="seen" title="${esc(title)}">👁 <b>${w.seen}</b> ${uiText("unsold.firstsSeen", "scanned by someone else")}</span>`;
 }
-// The nearest places to sell (Spansh station search): the nearest trustworthy one of each kind.
-// Your own carrier is the journal's (where it is now, S55): with how many carrier jumps would bring it to you. svc
-// "uc": what Universal Cartographics pays at another player's carrier (uc_share, issue #28)
-const sellerTxt = (x, svc) => !x ? "" : `${x.squadron && !(x.carrier_name || x.name) ? "your squadron's carrier" : `${esc(x.carrier_name || x.name)}${x.yours ? " (your carrier)" : x.squadron ? " (your squadron's carrier)" : x.dssa ? " (DSSA carrier)" : x.carrier ? " (carrier)" : ""}`} · ${esc(x.system)} · ${x.distance.toLocaleString("en-US", {maximumFractionDigits: 0})} ly` +
-  (effRange() && x.distance ? ` ≈ ${jumpsFor(x.distance)} jump${jumpsFor(x.distance) > 1 ? "s" : ""}` : "") +
-  (x.yours && x.carrier_jumps ? ` · ≈ ${x.carrier_jumps} carrier jump${x.carrier_jumps === 1 ? "" : "s"} to you` : "") +
-  (x.carrier && !x.yours && !x.squadron && x.age_days != null ? ` <span class="unk">(seen ${x.age_days < 1 ? "today" : Math.round(x.age_days) + " d ago"})</span>` : "") +
-  (svc === "uc" && x.uc_share ? ` · pays ${Math.round(x.uc_share * 100)}%` : "");
+// The nearest places to sell. Keep the displayed and tooltip forms based on the same unescaped fields.
+function sellerTxt(x, svc, plain = false) {
+  if (!x) return "";
+  const show = plain ? String : esc;
+  const kinds = {own: " (your carrier)", squadron: " (your squadron's carrier)", dssa: " (DSSA carrier)", carrier: " (carrier)"};
+  const kind = x.yours ? "own" : x.squadron ? "squadron" : x.dssa ? "dssa" : x.carrier ? "carrier" : "";
+  const name = x.carrier_name || x.name;
+  const carrier = x.squadron && !name ? uiText("unsold.squadron", "your squadron's carrier") :
+    (name || "") + (kind ? uiText("unsold.seller." + kind, kinds[kind]) : "");
+  const hops = effRange() && x.distance ? jumpsFor(x.distance) : 0;
+  const arrival = hops ? uiText("unsold.jumps", " ≈ {count} {jumps}", {count: hops, jumps: hops > 1 ? "jumps" : "jump"}) : "";
+  const carrierJumps = x.yours && x.carrier_jumps ? uiText("unsold.carrierJumps", " · ≈ {count} carrier {jumps} to you",
+    {count: x.carrier_jumps, jumps: x.carrier_jumps === 1 ? "jump" : "jumps"}) : "";
+  const age = x.carrier && !x.yours && !x.squadron && x.age_days != null
+    ? (x.age_days < 1 ? uiText("unsold.seenToday", "(seen today)")
+      : uiText("unsold.seenAgo", "(seen {days} d ago)", {days: Math.round(x.age_days)})) : "";
+  const payout = svc === "uc" && x.uc_share ? uiText("unsold.sellerShare", " · pays {share}%", {share: Math.round(x.uc_share * 100)}) : "";
+  return show(`${carrier} · ${x.system ?? ""} · ${x.distance.toLocaleString("en-US", {maximumFractionDigits: 0})} ly${arrival}${carrierJumps}`)
+    + (age ? (plain ? " " + age : ` <span class="unk">${esc(age)}</span>`) : "") + show(payout);
+}
 function sellersLine() {
   const s = data.sellers; if (!s || !s.uc) return "";
-  const uc = s.uc.fresh || s.uc.nearest, vi = s.vista.fresh || s.vista.nearest;
+  const uc = s.uc.fresh || s.uc.nearest, vi = s.vista && (s.vista.fresh || s.vista.nearest);
   const d = x => x ? `${x.distance.toLocaleString("en-US", {maximumFractionDigits: 0})} ly` : "?";
-  return `<div class="ln" title="nearest Universal Cartographics: ${uc ? sellerTxt(uc, "uc").replace(/<[^>]+>/g, "") : "none known"}\nnearest Vista Genomics: ${vi ? sellerTxt(vi).replace(/<[^>]+>/g, "") : "none known"}">${uiText("tile.sell", "sell:")} UC <b>${d(uc)}</b> · Vista <b>${d(vi)}</b>${uc && uc.yours ? " <span class=\"unk\">(your carrier)</span>" : uc && uc.squadron ? " <span class=\"unk\">(your squadron's carrier)</span>" : ""}</div>`;
+  const neither = uiText("unsold.noSeller", "none known");
+  const title = uiText("unsold.sellerHint", "nearest Universal Cartographics: {uc}\nnearest Vista Genomics: {vista}",
+    {uc: sellerTxt(uc, "uc", true) || neither, vista: sellerTxt(vi, "vista", true) || neither});
+  const kind = uc && (uc.yours ? "own" : uc.squadron ? "squadron" : "");
+  const suffix = kind ? ` <span class="unk">${esc(uiText("unsold.seller." + kind, kind === "own" ? " (your carrier)" : " (your squadron's carrier)").trim())}</span>` : "";
+  return `<div class="ln" title="${esc(title)}">${uiText("tile.sell", "sell:")} UC <b>${d(uc)}</b> · Vista <b>${d(vi)}</b>${suffix}</div>`;
 }
 // how the exobiology aboard is priced: x5 per run where nobody had set foot on the body when you scanned it, and
 // the runs whose body's scan is not in your journals at the share of your past sales that earned the x5
 function bioRunsText(b) {
   const n = b.samples || 0, x5 = b.x5_runs ?? null, unk = b.unknown_runs || 0;
   if (x5 == null) return "";
-  return `x5 on ${x5} of ${n} run${n === 1 ? "" : "s"} (no footfall when you scanned)` +
-    (unk ? ` · ${unk} unknown, priced at your ${Math.round((b.bonus_rate || 0) * 100)}% sale history` : "");
+  return uiText("unsold.x5", "x5 on {five} of {count} {runs} (no footfall when you scanned)", {five: x5, count: n, runs: n === 1 ? "run" : "runs"}) +
+    (unk ? uiText("unsold.unknownBonus", " · {count} unknown, priced at your {rate}% sale history", {count: unk, rate: Math.round((b.bonus_rate || 0) * 100)}) : "");
+}
+function payoutNote(c) {
+  const fallback = c.payout_note || "";
+  const crew = c.npc_crew == null ? uiText("unsold.crewUnknown", "unknown crew") :
+    c.npc_crew === 0 ? uiText("unsold.crewEmpty", "no NPC crew") : uiText("unsold.crewCount", "{count} NPC crew", {count: c.npc_crew});
+  return uiText("unsold.payout." + c.payout_basis, fallback, {
+    sales: c.payout_sales, crew, rate: Number.isFinite(c.payout_ratio) ? (c.payout_ratio * 100).toFixed(1) : "",
+  });
 }
 function unsoldHtml(u) {
   if (!u || u.error) return "";
@@ -5049,39 +5080,38 @@ function unsoldHtml(u) {
   // the cutoff first (a loss with no sale before it still starts the count); bio counts from any death, on foot too
   // (review F45)
   const from = (x, bio) => x.cutoff && (!x.last_sold || x.cutoff > x.last_sold)
-    ? `${bio ? "since you died" : "since your ship was lost"} ${day(x.cutoff)}` : x.last_sold ? `since you last sold ${day(x.last_sold)}` : "all on record";
-  const cx = data.carrier, where = cx && cx.has_uc ? (cx.here ? ` Your carrier (with UC) is right here.` :
-    cx.distance != null ? ` Your carrier has UC and is ${cx.distance.toLocaleString("en-US", {maximumFractionDigits: 0})} ly away at ${esc(cx.system)}.` : "") : "";
+    ? (bio ? uiText("unsold.sinceDeath", "since you died {date}", {date: day(x.cutoff)}) : uiText("unsold.sinceLoss", "since your ship was lost {date}", {date: day(x.cutoff)})) : x.last_sold ? uiText("unsold.sinceSale", "since you last sold {date}", {date: day(x.last_sold)}) : uiText("unsold.all", "all on record");
+  const cx = data.carrier, where = cx && cx.has_uc ? (cx.here ? uiText("unsold.ownSellerHere", " Your carrier (with UC) is right here.") :
+    cx.distance != null ? esc(uiText("unsold.ownSellerAway", " Your carrier has UC and is {distance} ly away at {system}.", {system: cx.system, distance: cx.distance.toLocaleString("en-US", {maximumFractionDigits: 0})})) : "") : "";
   const [tw, tu] = unsoldThresholds(u), lvl = unsoldLevel(u);
-  const advice = ({urgent: `Go sell: over ${credits(tu)} cr would be lost with the ship.`,
-                  warn: `Worth selling soon: over ${credits(tw)} cr at risk.`,
-                  ok: `Nothing urgent: under your ${credits(tw)} cr threshold.`}[lvl]) + where;
-  return `<h3>Unsold data (estimate)</h3>` +
-    `<div class="sec"><div class="lbl">🗺 Cartographics · ${from(c)}</div><ul>` +
-    `<li><span>${c.bodies.toLocaleString()} bodies in ${c.systems.toLocaleString()} systems</span><b>${cr(c.estimated_payout ?? c.estimated_value)}</b></li>` +
-    (c.payout_note ? `<li><span class="bn">${esc(c.payout_note)}${c.payout_ratio && c.payout_ratio < 0.999 ? ` (${cr(c.estimated_value + (c.full_scan_bonus || 0))} before the cut)` : ""}</span></li>` : "") +
-    `<li><span>${c.first_discoveries.toLocaleString()} first discoveries · ${c.mapped.toLocaleString()} mapped</span></li>` +
-    (c.full_scan_bonus ? `<li><span class="bn" title="1,000 cr per body of a system you found complete (every body) while all of it was undiscovered: the sale's bonus">` +
-                         `incl. full-scan bonus · ${c.full_scan_systems} system${c.full_scan_systems === 1 ? "" : "s"}${c.payout_ratio && c.payout_ratio < 0.999 ? " (before the cut)" : ""}</span><b>${cr(c.full_scan_bonus)}</b></li>` : "") +
-    (u.firsts ? `<li><span class="bn">🏁 ${u.firsts.systems} systems (arrival star) · ${u.firsts.stars} stars · ` +
-                `${u.firsts.planets} planets first discovered · ${u.firsts.mapped} first mapped</span></li>` : "") +
+  const advice = ({urgent: uiText("unsold.urgent", "Go sell: over {limit} cr would be lost with the ship.", {limit: credits(tu)}),
+                  warn: uiText("unsold.warning", "Worth selling soon: over {limit} cr at risk.", {limit: credits(tw)}),
+                  ok: uiText("unsold.safe", "Nothing urgent: under your {limit} cr threshold.", {limit: credits(tw)})}[lvl]) + where;
+  return `<h3>${esc(uiText("unsold.heading", "Unsold data (estimate)"))}</h3>` +
+    `<div class="sec"><div class="lbl">${esc(uiText("unsold.cartography", "🗺 Cartographics"))} · ${from(c)}</div><ul>` +
+    `<li><span>${esc(uiText("unsold.bodyCount", "{bodies} bodies in {systems} systems", {bodies: c.bodies.toLocaleString(), systems: c.systems.toLocaleString()}))}</span><b>${cr(c.estimated_payout ?? c.estimated_value)}</b></li>` +
+    ((c.payout_note || c.payout_basis) ? `<li><span class="bn">${esc(payoutNote(c))}${c.payout_ratio && c.payout_ratio < 0.999 ? uiText("unsold.gross", " ({amount} before the cut)", {amount: cr(c.estimated_value + (c.full_scan_bonus || 0))}) : ""}</span></li>` : "") +
+    `<li><span>${esc(uiText("unsold.discoveries", "{first} first discoveries · {mapped} mapped", {first: c.first_discoveries.toLocaleString(), mapped: c.mapped.toLocaleString()}))}</span></li>` +
+    (c.full_scan_bonus ? `<li><span class="bn" title="${esc(uiText("unsold.fullHelp", "1,000 cr per body of a system you found complete (every body) while all of it was undiscovered: the sale's bonus"))}">` +
+                         `${esc(uiText("unsold.full", "incl. full-scan bonus · {count} {systems}", {count: c.full_scan_systems, systems: c.full_scan_systems === 1 ? "system" : "systems"}))}${c.payout_ratio && c.payout_ratio < 0.999 ? uiText("unsold.beforeCut", " (before the cut)") : ""}</span><b>${cr(c.full_scan_bonus)}</b></li>` : "") +
+    (u.firsts ? `<li><span class="bn">${esc(uiText("unsold.firsts", "🏁 {systems} systems (arrival star) · {stars} stars · {planets} planets first discovered · {mapped} first mapped", {systems: u.firsts.systems, stars: u.firsts.stars, planets: u.firsts.planets, mapped: u.firsts.mapped}))}</span></li>` : "") +
     `</ul></div>` +
-    `<div class="sec"><div class="lbl">🧬 Exobiology · ${from(b, true)}</div><ul>` +
-    `<li><span>${b.samples} sample${b.samples === 1 ? "" : "s"}</span><b>${cr(b.estimated_value)}</b></li>` +
-    (b.samples ? `<li><span class="bn">${[bioRunsText(b), `range ${cr(b.base_value)} – ${cr(b.max_value)}`].filter(Boolean).join(" · ")}</span></li>` : "") +
+    `<div class="sec"><div class="lbl">${esc(uiText("unsold.exobiology", "🧬 Exobiology"))} · ${from(b, true)}</div><ul>` +
+    `<li><span>${esc(uiText("unsold.samples", "{count} {samples}", {count: b.samples, samples: b.samples === 1 ? "sample" : "samples"}))}</span><b>${cr(b.estimated_value)}</b></li>` +
+    (b.samples ? `<li><span class="bn">${esc([bioRunsText(b), uiText("unsold.range", "range {low} – {high}", {low: cr(b.base_value), high: cr(b.max_value)})].filter(Boolean).join(" · "))}</span></li>` : "") +
     u.species.map(r => `<li><span class="bn">${esc(r.species)} ×${r.count}</span><b>${cr(r.value)}</b></li>`).join("") +
-    (b.unknown_species.length ? `<li><span class="bn">not priced: ${b.unknown_species.map(esc).join(", ")}</span></li>` : "") +
+    (b.unknown_species.length ? `<li><span class="bn">${esc(uiText("unsold.unpriced", "not priced: {species}", {species: b.unknown_species.join(", ")}))}</span></li>` : "") +
     `</ul></div>` +
-    ((u.top_bodies || []).length ? `<div class="sec"><div class="lbl">Most valuable aboard</div><ul>` +
-      u.top_bodies.map(t => `<li><span class="bn">${esc(t.body)} · ${esc(t.type)}${t.first_discovered ? " 🏁" : ""}${t.mapped ? " 🗺" : ""}</span><b>${cr(t.value)}</b></li>`).join("") + `</ul></div>` : "") +
-    (data.sellers && data.sellers.uc ? `<div class="sec"><div class="lbl">Nearest places to sell</div><ul>` +
-      [["Universal Cartographics", data.sellers.uc, "uc"], ["Vista Genomics", data.sellers.vista, "vista"]].map(([k, g, svc]) =>
-        `<li><span class="bn">${k}: ${sellerTxt(g.fresh || g.nearest, svc) || "none known"}</span></li>` +
-        (g.station && g.station !== (g.fresh || g.nearest) ? `<li><span class="bn">&nbsp;&nbsp;nearest station: ${sellerTxt(g.station, svc)}</span></li>` : "")).join("") +
+    ((u.top_bodies || []).length ? `<div class="sec"><div class="lbl">${esc(uiText("unsold.top", "Most valuable aboard"))}</div><ul>` +
+      u.top_bodies.map(t => `<li><span class="bn">${esc(t.body)} · ${esc(gameClass(t.type || ""))}${t.first_discovered ? " 🏁" : ""}${t.mapped ? " 🗺" : ""}</span><b>${cr(t.value)}</b></li>`).join("") + `</ul></div>` : "") +
+    (data.sellers && data.sellers.uc ? `<div class="sec"><div class="lbl">${esc(uiText("unsold.nearest", "Nearest places to sell"))}</div><ul>` +
+      [["Universal Cartographics", data.sellers.uc, "uc"], ["Vista Genomics", data.sellers.vista || {}, "vista"]].map(([k, g, svc]) =>
+        `<li><span class="bn">${esc(uiText("unsold.service." + svc, k))}: ${sellerTxt(g.fresh || g.nearest, svc) || esc(uiText("unsold.noSeller", "none known"))}</span></li>` +
+        (g.station && g.station !== (g.fresh || g.nearest) ? `<li><span class="bn">&nbsp;&nbsp;${esc(uiText("unsold.station", "nearest station:"))} ${sellerTxt(g.station, svc)}</span></li>` : "")).join("") +
       `</ul></div>` : "") +
     vouchersPopHtml(data.vouchers) +
     `<div class="adv ${lvl}">${advice}</div>` +
-    `<div class="sec unk">first-discovery and mapping bonuses included · belts and rings not counted · updated ${u.computed}</div>`;
+    `<div class="sec unk">${esc(uiText("unsold.updated", "first-discovery and mapping bonuses included · belts and rings not counted · updated {time}", {time: u.computed}))}</div>`;
 }
 
 // one Nearby row (Nearby's list, and the Plotted Route pane's: #22). c: {jr (jump range), elsewhere (Nearby is around
