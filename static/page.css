@@ -1767,3 +1767,6 @@ table.ovlay input[type=number]::-webkit-inner-spin-button, table.ovlay input[typ
 .shotlist figure.shot { margin: 0; width: 160px; }
 .shotlist figure.shot img { width: 160px; height: 90px; object-fit: cover; border-radius: 4px; display: block; border: 1px solid var(--line); }
 .shotlist figcaption { font-size: calc(11px * var(--text-scale)); color: var(--muted); margin-top: 2px; }
+
+/* Keep the language names readable when a cockpit theme uses a Latin-only face. */
+#uiLanguage, #tabUiLanguage { font-family: system-ui, "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }

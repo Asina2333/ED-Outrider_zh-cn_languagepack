@@ -195,6 +195,79 @@ const releasePayloads = async () => {
   const views = [["overview", "#ovPanes"], ["near", "#rows"], ["here", "#hereRows"], ["bio", "#bioRows"], ["bm", "#bmTable"],
                  ["search", "#searchForm"], ["hist", "#histRows"], ["log", "#logRows"], ["mat", "#matGrid"], ["firsts", "#firstsRows"], ["hwy", "#hwyHead"], ["now", "#nowView"]];
   let allOk = ok;
+  i18n_browser: { if (skip("i18n_browser")) break i18n_browser;
+    const fs = require("fs"), path = require("path"), assert = require("node:assert/strict");
+    const shots = process.env.OUTRIDER_I18N_SCREENSHOTS;
+    let browser;
+    try {
+      const {chromium} = require(path.resolve(mods, "playwright"));
+      browser = await chromium.launch();
+    } catch (error) {
+      console.log(process.env.CI || shots ? "FAIL" : "SKIP", "| i18n browser | Chromium unavailable:", error.message);
+      break i18n_browser;
+    }
+    if (shots) fs.mkdirSync(shots, {recursive: true});
+    const screenshot = (page, name) => shots && page.screenshot({path: path.join(shots, name + ".png")});
+    try {
+      const detail = async (page, tablet) => {
+        const nav = tablet ? '#tabNav [data-view="here"]' : '.views [data-view="overview"]';
+        await page.locator(nav).click();
+        const row = page.locator('#hereRows tr[data-body="1"]');
+        await row.waitFor({state: "visible"});
+        const names = await page.locator("#rows tr[data-id] td.name").evaluateAll(cells => cells.map(cell => cell.dataset.name));
+        await row.click();
+        await page.locator("#bodyPanel h3").getByRole("button", {name: /copy name|复制名称/}).waitFor({state: "visible"});
+        return names;
+      };
+      const setLang = async (page, tablet, language) => {
+        const selector = tablet ? "#tabUiLanguage" : "#uiLanguage";
+        await page.locator(tablet ? "#tabSetBtn" : "#alertsBtn").click();
+        const select = page.locator(selector);
+        await select.evaluate(el => { const section = el.closest("details"); if (section) section.open = true; });
+        await Promise.all([page.waitForEvent("load"), select.selectOption(language)]);
+        await page.waitForFunction(value => document.documentElement.lang === value, language);
+        assert.equal(await page.evaluate(() => localStorage.getItem("outrider.uiLanguage")), language);
+      };
+      for (const tablet of [false, true]) {
+        const page = await browser.newPage({viewport: tablet ? {width: 1024, height: 768} : {width: 1466, height: 950}});
+        const errors = [];
+        page.on("pageerror", error => errors.push(error.message));
+        await page.addInitScript(() => {
+          Object.defineProperty(navigator, "clipboard", {value: {writeText: async text => { window.copiedName = text; }}});
+        });
+        const url = base + (tablet ? "tablet" : "");
+        await page.goto(url);
+        assert.equal(await page.locator("html").getAttribute("lang"), "en");
+        const englishNames = await detail(page, tablet);
+        assert.match(await page.locator("#bodyPanel h3").innerText(), /copy name/);
+        await screenshot(page, tablet ? "tablet-en" : "desktop-en");
+        if (!tablet) {
+          await page.locator('#nearTable [data-sort="name"]').click();
+          await page.locator("#nearNoScan").check();
+        }
+        const visible = await page.locator("#rows tr[data-id] td.name").evaluateAll(cells => cells.map(cell => cell.dataset.name));
+        if (!tablet) assert.ok(englishNames.length);
+        await setLang(page, tablet, "zh-CN");
+        const chineseNames = await detail(page, tablet);
+        if (!tablet) assert.deepEqual(chineseNames, visible);
+        const heading = page.locator("#bodyPanel h3");
+        assert.match(await heading.innerText(), /Talvik Reach 1.*高金属含量天体/s);
+        await heading.getByRole("button", {name: "复制名称"}).click();
+        assert.equal(await page.evaluate(() => copiedName), "Talvik Reach 1");
+        await screenshot(page, tablet ? "tablet-zh-CN" : "desktop-zh-CN");
+        await page.reload();
+        assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
+        await setLang(page, tablet, "en");
+        assert.equal(await page.locator("html").getAttribute("lang"), "en");
+        assert.deepEqual(errors, []);
+        await page.close();
+      }
+      console.log("OK | i18n browser | desktop and tablet switch, persist, display Chinese, filter and copy unchanged names");
+    } finally {
+      await browser.close();
+    }
+  }
+
   views: { if (skip("views")) break views;
   for (const [v, sel] of views) {
     const btn = d.querySelector(`[data-view="${v}"]`);

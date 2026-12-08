@@ -42,6 +42,24 @@ t("Chinese interface language translates both device settings and falls back for
     assert.equal(cn.w.document.getElementById("tabUiLanguage").value, "zh-CN");
     assert.equal(cn.w.document.querySelector('[data-i18n-text="settings.language"]').textContent, "界面语言");
     assert.equal(cn.w.uiText("missing", "System {name}", {name: "<Sol>"}), "System <Sol>");
+    assert.equal(cn.w.document.querySelector('.views [data-view="overview"]').firstChild.textContent, "总览");
+    assert.match(cn.w.document.querySelector('label:has([value="boxel"])').textContent, /星系分组（Boxel）/);
+    assert.equal(cn.w.document.getElementById("nearAroundName").placeholder, "星系名称");
+    assert.match(cn.w.statusPill({status: "no bodies"}), /无扫描数据/);
+    assert.match(cn.w.statusPill({status: "partial", bodies_known: 2, body_count: 3}), /已扫描 66%/);
+    assert.equal(cn.w.eval('gameClass("Rocky body")'), "岩石天体");
+    assert.equal(cn.w.eval('gameClass("Other class")'), "Other class");
+    assert.equal(cn.w.rankLabel("Explore", "Trailblazer"), "开拓者（Trailblazer）");
+    const panel = cn.w.document.getElementById("bodyPanel");
+    cn.w.renderBodyInto(panel, {full_name: 'Sol <b>1</b>', row: {subtype: "Rocky body", curiosities: [
+      {tag: "locked, with air", why: "tidally locked, landable and with an atmosphere"},
+    ]}}, "Sol <b>1</b>", "closeBody()");
+    assert.equal(panel.querySelector("h3 b").textContent, "Sol <b>1</b>");
+    assert.equal(panel.querySelector("h3 b b"), null);
+    assert.match(panel.textContent, /岩石天体/);
+    assert.match(panel.textContent, /潮汐锁定、可着陆且有大气/);
+    assert.match(panel.querySelector("h3 button").getAttribute("onclick"), /Sol <b>1<\/b>/);
+
   } finally {
     cn.dom.window.close();
   }
