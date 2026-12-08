@@ -1271,15 +1271,15 @@ function leavingText(l) {
   l = worthLeavingFor(l);
   if (!l || l.clean) return "";
   const bits = l.rescan ? [rescanHtml(l.rescan)] : [];
-  if (l.maps.length) bits.push("unmapped " + l.maps.map(u => `<b>${esc(u.body)}</b> (${esc(u.subtype)}${u.terraformable ? " T" : ""}` +
+  if (l.maps.length) bits.push(uiText("todo.unmapped", "unmapped ") + l.maps.map(u => `<b>${esc(u.body)}</b> (${esc(gameClass(u.subtype || ""))}${u.terraformable ? " T" : ""}` +
     (mapTotals(u) ? `, ${mapTotals(u)}` : u.increment ? `, +${credits(u.increment)}` : "") + ")").join(", "));
   for (const b of l.bio_pending) {
     const parts = Object.entries(b.partial).map(([g, n]) => `${esc(g)} ${n}/3`).concat(unstarted(b).map(esc));
-    bits.push(`bio on <b>${esc(b.body)}</b>${b.genera === null ? ` (${noDssText(b, parts)})` : parts.length ? ` (${parts.join(", ")})` : ""}` +
-              (b.potential ? ` up to ${credits(pendingWorth(b))}${ffMark(b)}` : b.potential == null && !Object.keys(b.partial || {}).length ? " (value unknown)" : "") +
-              (codexNewCounts() && b.codex_galaxy ? " ✪ new to your codex anywhere" : codexNewCounts() && b.codex_new ? " ✦ new to your codex here" : ""));
+    bits.push(`${uiText("todo.bioOn", "bio on")} <b>${esc(b.body)}</b>${b.genera === null ? ` (${noDssText(b, parts)})` : parts.length ? ` (${parts.join(", ")})` : ""}` +
+              (b.potential ? `${uiText("todo.maximum", " up to {value}", {value: credits(pendingWorth(b))})}${ffMark(b)}` : b.potential == null && !Object.keys(b.partial || {}).length ? " (value unknown)" : "") +
+              (codexNewCounts() && b.codex_galaxy ? uiText("todo.codexAnywhere", " ✪ new to your codex anywhere") : codexNewCounts() && b.codex_new ? uiText("todo.codexHere", " ✦ new to your codex here") : ""));
   }
-  return `Leaving with unfinished work: ${bits.join(" · ")}`;
+  return uiText("todo.leaving", "Leaving with unfinished work: {work}", {work: bits.join(" · ")});
 }
 // ---- the suggested order in a system (Here's to-do list, Now's Next) ----
 // Supercruise time for a distance on a fixed community curve: about 7.5·ln(d) − 20 s up to 2,000 ls, then roughly
@@ -1448,15 +1448,15 @@ const nextValue = (it, spoken, upTo) => it.kind === "map" && mapTotals(it.u) ? m
   : it.value ? `${upTo && it.kind === "bio" ? "up to " : ""}${credits(it.value)}` : "";
 function planText(it, totals = false) {
   if (it.kind === "map") { const u = it.u, t = totals && mapTotals(u);
-    return `map <b>${esc(u.body)}</b> (${esc(u.subtype)}${u.terraformable ? " T" : ""}${t ? ` · ${t}` : u.increment ? `, +${credits(u.increment)}` : ""})`; }
+    return `${uiText("todo.map", "map")} <b>${esc(u.body)}</b> (${esc(gameClass(u.subtype || ""))}${u.terraformable ? " T" : ""}${t ? ` · ${t}` : u.increment ? `, +${credits(u.increment)}` : ""})`; }
   const b = it.b, parts = Object.entries(b.partial || {}).map(([g, n]) => `${esc(g)} ${n}/3`).concat(unstarted(b).map(esc));
   const g = planGravity(b), atm = b.atmosphere && b.atmosphere !== "None" ? ` · ${esc(b.atmosphere)}` : "";
-  return `bio on <b>${esc(b.body)}</b>` + (b.genera === null ? ` (${noDssText(b, parts)})` : parts.length ? `: ${parts.join(", ")}` : "") +
-    (b.potential ? ` up to ${credits(pendingWorth(b))}` + (b.factor === 5 ? ` <span class="ok" title="nobody had set foot here when you scanned it: exobiology pays ×5 (included)">👣×5</span>` : "") : "") +
+  return `${uiText("todo.bioOn", "bio on")} <b>${esc(b.body)}</b>` + (b.genera === null ? ` (${noDssText(b, parts)})` : parts.length ? `: ${parts.join(", ")}` : "") +
+    (b.potential ? uiText("todo.maximum", " up to {value}", {value: credits(pendingWorth(b))}) + (b.factor === 5 ? ` <span class="ok" title="${uiText("todo.footfall", "nobody had set foot here when you scanned it: exobiology pays ×5 (included)")}">👣×5</span>` : "") : "") +
     planCodex(b) + (g ? ` · ${g}` : "") + atm;
 }
 // gravity and atmosphere: whether the landing is worth it is decided before the supercruise, not at the approach
-const planGravity = b => b.gravity == null ? "" : `<span class="${b.gravity >= highGravity() ? "warnc" : ""}" title="surface gravity${b.gravity >= highGravity() ? ": at or over your high-gravity level" : ""}">${b.gravity.toFixed(1)} g</span>`;
+const planGravity = b => b.gravity == null ? "" : `<span class="${b.gravity >= highGravity() ? "warnc" : ""}" title="${b.gravity >= highGravity() ? uiText("todo.gravityWarning", "surface gravity: at or over your high-gravity level") : uiText("todo.gravity", "surface gravity")}">${b.gravity.toFixed(1)} g</span>`;
 // ✪ / ✦: a species new to your codex anywhere / in this region (if it is there)
 const planCodex = b => b.codex_galaxy || b.codex_new ? ` <span class="cxnew${b.codex_galaxy ? " cxgal" : ""}" title="${b.codex_galaxy ? "new to your codex anywhere" : "new to your codex in this region"}` +
   `${(b.codex_names || []).length ? `: ${esc(andList(b.codex_names))} (if ${b.codex_names.length > 1 ? "they are" : "it is"} there)` : ""}">${b.codex_galaxy ? "✪" : "✦"}</span>` : "";
@@ -1482,22 +1482,22 @@ function checklistHtml(l) {
   const w = worthLeavingFor(l);
   const item = (done, text) => `<li class="${done ? "done" : "todo"}">${done ? "✓" : "○"} ${text}</li>`;
   const items = [item(l.honked, l.honked ? uiText("here.fssDone", "honked") : uiText("here.fssTodo", "honk (FSS discovery scan)")),
-    item(!l.unscanned && l.honked, (l.unscanned ? `${l.unscanned} bod${l.unscanned === 1 ? "y" : "ies"} left to find in the FSS` : l.all_found ? uiText("here.foundAll", "all bodies found") : uiText("here.found", "bodies found")) + spanshNoteHtml(l))];
+    item(!l.unscanned && l.honked, (l.unscanned ? uiText("todo.unscanned", "{count} {bodies} left to find in the FSS", {count: l.unscanned, bodies: l.unscanned === 1 ? "body" : "bodies"}) : l.all_found ? uiText("here.foundAll", "all bodies found") : uiText("here.found", "bodies found")) + spanshNoteHtml(l))];
   const plan = planItems(l);
-  if (plan.length > 1) items.push(`<li class="unk" title="the shortest supercruise from where you are, body to body by where they are now (≈: about); worked out again as you go">${plan[0].first ? uiText("here.firstThen", "your first stop, then the suggested order:") : uiText("here.suggested", "suggested order:")}${plan[0].first ? planResetHtml(l) : ""}</li>`);
+  if (plan.length > 1) items.push(`<li class="unk" title="${uiText("todo.orderHelp", "the shortest supercruise from where you are, body to body by where they are now (≈: about); worked out again as you go")}">${plan[0].first ? uiText("here.firstThen", "your first stop, then the suggested order:") : uiText("here.suggested", "suggested order:")}${plan[0].first ? planResetHtml(l) : ""}</li>`);
   // numbered as on the schematic (S30), when there is an order to number
   plan.forEach((it, i) => items.push(item(false, (plan.length > 1 ? `<span class="stopn">${stopGlyph(i + 1)}</span> ` : "") + planText(it) + planCost(it))));
   // what you skipped on the system map is still there to do: said, with the way back (↺ order puts them back)
   const skippedHere = planSkipFor(l);
-  if (skippedHere.length) items.push(`<li class="unk">skipped: ${skippedHere.map(esc).join(", ")}${planResetHtml(l)}</li>`);
+  if (skippedHere.length) items.push(`<li class="unk">${uiText("todo.skipped", "skipped:")} ${skippedHere.map(esc).join(", ")}${planResetHtml(l)}</li>`);
   // the two reasons apart: another commander mapped it, or it is small (review 2026-10-23 S5-B4: an Earth-like someone
   // else mapped was called "small, under your level")
   const byOthers = (l.unmapped || []).filter(u => u.mapped_before && !w.maps.includes(u)).length;
   const smallMaps = (l.unmapped || []).length - w.maps.length - byOthers;
   const why = [byOthers ? `${byOthers} mapped by others` : "", smallMaps ? `${smallMaps} small, under your ${credits(hlLevel("body"))} level` : ""].filter(Boolean).join(" · ");
-  if (!w.maps.length) items.push(item(true, "no mapping worth doing" + (why ? ` <span class="unk">(${why})</span>` : "")));
+  if (!w.maps.length) items.push(item(true, uiText("todo.noMap", "no mapping worth doing") + (why ? ` <span class="unk">(${why})</span>` : "")));
   const smallBio = l.bio_pending.length - w.bio_pending.length;
-  if (!w.bio_pending.length) items.push(item(true, "no bio worth sampling" + (smallBio ? ` <span class="unk">(${smallBio} under your ${credits(bioMinNow())} threshold)</span>` : "")));
+  if (!w.bio_pending.length) items.push(item(true, uiText("todo.noBio", "no bio worth sampling") + (smallBio ? ` <span class="unk">(${smallBio} under your ${credits(bioMinNow())} threshold)</span>` : "")));
   return `<ul class="checklist">${items.join("")}</ul>`;
 }
 // ---- on-body strip: what is left to sample on the body you are standing on (landed, SRV, on foot) ----
@@ -5474,16 +5474,16 @@ function renderNearAround() {
   if (bx.textContent !== bxText) bx.textContent = bxText;
   const parts = [];
   if (na.around !== "here") {
-    const back = `<button type="button" class="mini" data-nearback title="Nearby around you again: it follows your ship">✕ back to you</button>`;
+    const back = `<button type="button" class="mini" data-nearback title="${uiText("near.followHelp", "Nearby around you again: it follows your ship")}">${uiText("near.follow", "✕ back to you")}</button>`;
     if (!nearElsewhere()) {
       parts.push(`<div class="nsline">⌖ ${esc((NEAR_AROUND.find(([v]) => v === na.around) || [])[1] || na.around)}: ` +
                  `${esc(na.why || "not placed yet")}; Nearby is around you meanwhile · ${back}</div>`);
     } else {
-      const what = NEAR_AROUND_WHAT[na.around];
-      parts.push(`<div class="nsline">⌖ Around <span class="copy nscentre" data-name="${esc(na.name)}" title="click to copy">${esc(na.name)}</span>` +
+      const what = uiText("near.context." + na.around, NEAR_AROUND_WHAT[na.around] || "");
+      parts.push(`<div class="nsline">⌖ ${uiText("near.aroundLabel", "Around")} <span class="copy nscentre" data-name="${esc(na.name)}" title="click to copy">${esc(na.name)}</span>` +
         `${what ? ` (${what})` : ""}${na.from_you != null ? ` · ${na.from_you.toLocaleString("en-US", {maximumFractionDigits: 1})} ly from you` : ""}` +
         ` · ${data.radius} ly sphere · <button type="button" class="mini" data-nearrefresh${na.refreshing ? " disabled" : ""} ` +
-        `title="ask Spansh again for this sphere (at most every ${Math.round((na.refresh_gap_s || 120) / 60)} minutes; it is asked by itself only when the centre changes)">↻ refresh</button> · ${back}</div>`);
+        `title="ask Spansh again for this sphere (at most every ${Math.round((na.refresh_gap_s || 120) / 60)} minutes; it is asked by itself only when the centre changes)">${uiText("near.refresh", "↻ refresh")}</button> · ${back}</div>`);
     }
   }
   if (data.sphere_cut != null) parts.push(`<div class="nsline warn">${esc(SPHERE_CUT_WORDS(data.sphere_cut))}</div>`);
@@ -15945,7 +15945,7 @@ setSecs.forEach(d => d.addEventListener("toggle", () => {
 document.getElementById("setOpenAll").onclick = () => setSecs.forEach(d => { d.open = true; });
 document.getElementById("setCloseAll").onclick = () => setSecs.forEach(d => { d.open = false; });
 const alertSections = [...alertDialog.querySelectorAll("[data-chip]")];
-alertChips.innerHTML = alertSections.map((s, i) => `<button type="button" data-sec="${i}"${s.classList.contains("pcOnly") ? ` class="pcOnly"` : ""}>${esc(s.dataset.chip)}</button>`).join("");
+alertChips.innerHTML = alertSections.map((s, i) => `<button type="button" data-sec="${i}"${s.classList.contains("pcOnly") ? ` class="pcOnly"` : ""}>${esc(uiText("settings.section." + s.dataset.secKey, s.dataset.chip))}</button>`).join("");
 function showAlertSection(i, remember = true) {
   const s = alertSections[i]; if (!s) return;
   if (s.tagName === "DETAILS") s.open = true;
@@ -16054,7 +16054,7 @@ function sfApply() {
   }
   alertChips.querySelectorAll("[data-sec]").forEach(b => b.classList.toggle("sfhide", alertSections[Number(b.dataset.sec)].classList.contains("sfhide")));
   const msg = document.getElementById("setFindMsg");
-  msg.textContent = shown ? `${shown} section${shown === 1 ? "" : "s"} match` : "Nothing matches";
+  msg.textContent = shown ? uiText("settings.matches", "{count} {sections} match", {count: shown, sections: shown === 1 ? "section" : "sections"}) : uiText("settings.noMatches", "Nothing matches");
   msg.className = shown ? "hint" : "hint warnc";
   return shown;
 }

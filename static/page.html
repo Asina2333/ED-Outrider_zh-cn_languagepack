@@ -670,7 +670,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <button type="button" data-close class="primary"><span data-i18n-text="settings.done">Done</span></button>
       <nav id="alertChips" class="chips" aria-label="sections" data-i18n-aria-label="settings.sections"></nav></div>
     <div class="setbody">
-    <details class="setsec" data-sec-key="alerts" data-chip="Alerts" id="alertsSettings"><summary>Alerts <span class="sum-note">what happens for each alert</span></summary>
+    <details class="setsec" data-sec-key="alerts" data-chip="Alerts" id="alertsSettings"><summary><span data-i18n-text="settings.section.alerts">Alerts</span> <span class="sum-note" data-i18n-text="settings.note.alerts">what happens for each alert</span></summary>
       <label class="master"><input type="checkbox" data-alert="enabled"> Desktop notifications (the browser will ask permission once)</label>
       <table id="alertTable" class="alerttable"><thead><tr><th>Alert</th><th title="desktop notification">notify</th>
         <th title="its sound (when 🔊 is on)">sound</th><th title="spoken (when 🗣 is on)">speak</th>
@@ -689,7 +689,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <button type="button" class="try" id="trySpeak" title="spoken alerts">▶ voice</button>
       </div>
     </details>
-    <details class="setsec" data-sec-key="voice" data-chip="Voice" id="voiceSettings"><summary>Voice <span id="ttsEngine" class="unk"></span> <span class="sum-note">what it says; the voice, its personality, pace and volume, which screen speaks</span></summary>
+    <details class="setsec" data-sec-key="voice" data-chip="Voice" id="voiceSettings"><summary><span data-i18n-text="settings.section.voice">Voice</span> <span id="ttsEngine" class="unk"></span> <span class="sum-note" data-i18n-text="settings.note.voice">what it says; the voice, its personality, pace and volume, which screen speaks</span></summary>
       <div class="mod inlineopts" id="speakWithRow">Speak with
         <label><input type="radio" name="speechEngine" value="piper"> Piper</label>
         <label><input type="radio" name="speechEngine" value="browser"> this browser's voice</label>
@@ -802,7 +802,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <div class="hint" id="speechHint"></div>
       <div class="hint" id="speechTried"></div>
     </details>
-    <details class="setsec" data-sec-key="values" data-chip="Worth stopping for"><summary>What is worth stopping for <span class="sum-note">these also drive the header colours and the leaving warning</span></summary>
+    <details class="setsec" data-sec-key="values" data-chip="Worth stopping for"><summary><span data-i18n-text="settings.section.values">What is worth stopping for</span> <span class="sum-note" data-i18n-text="settings.note.values">these also drive the header colours and the leaving warning</span></summary>
       <label data-find="defaults.bio_min" class="mod">Exobiology: only count a body as unfinished if it could pay over
         <input type="number" id="bioMin" min="0" step="1000000" style="width:9em"> cr<span class="reset" data-reset="bioMin">reset</span>
         <span class="hint">straight Vista Genomics payout, no first-log bonus; sampling you have already started always counts; a body the rules cannot price always counts</span></label>
@@ -821,7 +821,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <input type="number" id="skipFloor" min="0" step="10000" style="width:8em"> cr per minute of supercruise<span class="reset" data-reset="skipFloor">reset</span>
         <span class="hint">the minutes a stop adds to the whole order (its detour), body to body, on a rough community curve (about 40 s for 2,000 ls, 6 min for 100,000 ls); started samples and first-discovery Earth-likes, water worlds, ammonia worlds and terraformables are never marked</span></label>
     </details>
-    <details class="setsec" data-sec-key="risk" data-chip="Risk & warnings"><summary>Risk and warnings <span class="sum-note">unsold data, rebuy, gravity, modules, fuel, streaks</span></summary>
+    <details class="setsec" data-sec-key="risk" data-chip="Risk & warnings"><summary><span data-i18n-text="settings.section.risk">Risk and warnings</span> <span class="sum-note" data-i18n-text="settings.note.risk">unsold data, rebuy, gravity, modules, fuel, streaks</span></summary>
       <label data-find="defaults.high_gravity" class="mod">Approach warning: a landable body of
         <input type="number" id="highG" min="0" step="0.1" style="width:5em"> g or more<span class="reset" data-reset="highG">reset</span>
         <span class="hint">said when you drop into orbital cruise there with unsold data over the amber level or the rebuy multiple below ("2.6 g, 480 million aboard, 3.2 rebuys"); the approach alert above switches it off</span></label>
@@ -845,7 +845,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <input type="number" id="streakNew" min="0" max="99" step="1" style="width:4.5em"> undiscovered ones in a row<span class="reset" data-reset="streak">reset</span>
         <span class="hint">once per streak, as part of the arrival alert ("10 known systems in a row, maybe change heading"; the new-streak line replaces "undiscovered"); a system with unreported bodies or one you visited before ends a known run; 0 = off, and the smallest streak is 2</span></label>
     </details>
-    <details class="setsec" data-sec-key="surface" data-chip="Surface map"><summary>Surface map</summary>
+    <details class="setsec" data-sec-key="surface" data-chip="Surface map"><summary><span data-i18n-text="settings.section.surface">Surface map</span></summary>
       <label data-find="defaults.surface_alt defaults.rig_spacing defaults.surface_map_min defaults.rig_warn" class="mod">Surface map (Now): show it below
         <input type="number" id="surfAlt" min="10" step="100" style="width:6em"> m, never narrower than
         <input type="number" id="surfMin" min="50" step="100" style="width:6em"> m across, rig spacing ring
@@ -862,7 +862,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
           (<code>pickup_pins</code>) for every window.</span>
         <span id="surfPickupMsg" class="hint" role="status"></span></label>
     </details>
-    <details class="setsec" data-sec-key="mining" data-chip="Mining"><summary>Mining <span class="sum-note">rings to watch for</span></summary>
+    <details class="setsec" data-sec-key="mining" data-chip="Mining"><summary><span data-i18n-text="settings.section.mining">Mining</span> <span class="sum-note" data-i18n-text="settings.note.mining">rings to watch for</span></summary>
       <div class="mod inlineopts" id="miningRings">Say when a scanned body has a ring of these types:
         <label data-ringtip="Icy"><input type="checkbox" data-ring="Icy"> Icy</label>
         <label data-ringtip="Rocky"><input type="checkbox" data-ring="Rocky"> Rocky</label>
@@ -890,7 +890,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <th class="acrew" hidden title="the crew member who says it (Settings → Voice → Crew)">crew <span class="reset" data-reset="crewRows" title="every alert back to the crew member it starts with (marked · default); names, voices and personalities stay">(Revert to Crew Defaults)</span></th></tr></thead><tbody id="miningAlertOpts"></tbody></table>
       <div class="hint">These are mining's own alerts, here rather than under Alerts for now.</div>
     </details>
-    <details class="setsec pcOnly" data-sec-key="honk" data-chip="Auto honk" id="honkSettings"><summary>Auto honk and the co-pilot button</summary>
+    <details class="setsec pcOnly" data-sec-key="honk" data-chip="Auto honk" id="honkSettings"><summary><span data-i18n-text="settings.section.honk">Auto honk and the co-pilot button</span></summary>
       <div id="autoHonkReady" class="honkready" role="status"><span class="hint">checking whether auto honk can work here…</span></div>
       <label data-find="autohonk.enabled" class="mod"><input type="checkbox" id="autoHonk"> Honk automatically on arriving in a system by hyperspace
         <span id="autoHonkStatus" class="hint"></span></label>
@@ -922,7 +922,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <div class="hint" id="copilotLine" hidden></div>
       <div class="btns" data-find-keep><button type="button" id="hcSave" class="primary">Save</button><span id="hcMsg" class="hint" role="status"></span></div>
     </details>
-    <details class="setsec pcOnly" data-sec-key="autotarget" data-chip="Auto-target" id="atSettings"><summary>Auto-target <span class="sum-note">the galaxy map keys every target button presses</span></summary>
+    <details class="setsec pcOnly" data-sec-key="autotarget" data-chip="Auto-target" id="atSettings"><summary><span data-i18n-text="settings.section.autotarget">Auto-target</span> <span class="sum-note" data-i18n-text="settings.note.autotarget">the galaxy map keys every target button presses</span></summary>
       <div class="hint">Every target button <span class="mk mk-destination mkg" aria-hidden="true"></span> uses these steps (a bookmark's, Nearby's, Search's, the Map's, a checklist find's, the header's
         next stop and the boxel's Next), and so do the co-pilot button's tap and the Highway's auto-target after a
         supercharge (its switch and delay are in Plot Route). Opening the galaxy map, entering the name, closing the map
@@ -971,7 +971,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
           title="a system to test the steps on, by its full name (a short one such as Sol lists several systems: a good test of the submit steps); empty: the nearest known system a plain jump away. A far one plots a route there: clear it in game afterwards"></label>
         <span id="atTestMsg" role="status"></span></div>
     </details>
-    <details class="setsec pcOnly" data-sec-key="overlay" data-chip="In-game overlay"><summary>In-game overlay <span class="sum-note">panels drawn over the game: what they show, where they go</span></summary>
+    <details class="setsec pcOnly" data-sec-key="overlay" data-chip="In-game overlay"><summary><span data-i18n-text="settings.section.overlay">In-game overlay</span> <span class="sum-note" data-i18n-text="settings.note.overlay">panels drawn over the game: what they show, where they go</span></summary>
       <div id="overlayBox"></div>
       <ul class="hint ovhelp">
         <li><b>Game PC only.</b> Outrider runs the overlay window itself while the overlay is on (an Outrider on a server
@@ -985,7 +985,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
           (a browser or the tablet), the panel stays empty.</li>
       </ul>
     </details>
-    <details class="setsec pcOnly" data-sec-key="screenshots" data-chip="Screenshots" id="shotSettings"><summary>Screenshots <span class="sum-note">the game's F10 and Alt+F10 shots converted as you take them</span></summary>
+    <details class="setsec pcOnly" data-sec-key="screenshots" data-chip="Screenshots" id="shotSettings"><summary><span data-i18n-text="settings.section.screenshots">Screenshots</span> <span class="sum-note" data-i18n-text="settings.note.screenshots">the game's F10 and Alt+F10 shots converted as you take them</span></summary>
       <div id="shotStatus" class="hint" role="status"></div>
       <label data-find="screenshots.enabled" class="mod"><input type="checkbox" class="scfg" data-sec="screenshots" data-key="enabled"> Convert each screenshot as you take it
         <span class="hint">the game saves F10 (and Alt+F10, HighRes) shots as huge BMP files; each is exported as a PNG, JPG or WebP named after where it was taken</span></label>
@@ -1050,35 +1050,35 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <div class="mod" data-find-keep><button type="button" id="shotSave">Save</button> <span id="shotMsg" class="hint"></span></div>
       <div class="mod"><button type="button" id="shotBacklog" title="the BMPs still in the game's pictures folder, each matched to its journal line (where and when it was taken); those exported already are left alone">Convert the screenshots already there</button> <span id="shotBacklogMsg" class="hint"></span></div>
     </details>
-    <details class="setsec" data-sec-key="uploads" data-chip="Uploads"><summary>Uploads <span class="sum-note">EDDN, EDSM and Inara: send what you find, keep your profiles current (off by default)</span></summary>
+    <details class="setsec" data-sec-key="uploads" data-chip="Uploads"><summary><span data-i18n-text="settings.section.uploads">Uploads</span> <span class="sum-note" data-i18n-text="settings.note.uploads">EDDN, EDSM and Inara: send what you find, keep your profiles current (off by default)</span></summary>
       <div id="uploadsBox"></div>
       <div class="hint">Only one Outrider (or EDMC) should send each: two would send everything twice. Outrider leaves a note
         in your journal folder (<code>.outrider/</code>) so another Outrider can see it; EDMC on this PC is checked too.
         See the guide's Uploads page.</div>
     </details>
-    <details class="setsec" data-sec-key="display" data-chip="Display"><summary>Display <span class="sum-note">this device: theme, text size, header tiles</span></summary>
-      <label class="mod">Theme on this browser <select id="deskTheme"><option value="">Default - Outrider</option></select>
+    <details class="setsec" data-sec-key="display" data-chip="Display"><summary><span data-i18n-text="settings.section.display">Display</span> <span class="sum-note" data-i18n-text="settings.note.display">this device: theme, text size, header tiles</span></summary>
+      <label class="mod"><span data-i18n-text="settings.display.theme">Theme on this browser</span> <select id="deskTheme"><option value="">Default - Outrider</option></select>
         <span class="hint">the tablet's themes, for this page too (dark; only the Default follows your system's light mode). The tablet chooses its own</span></label>
       <label class="mod"><span data-i18n-text="settings.language">Interface language</span> <select id="uiLanguage"><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select><span class="hint" data-ui-language-error role="status" hidden></span></label>
       <label class="mod"><span data-i18n-text="settings.deviceTextSize">Text size on this device</span> <select id="textScale"><option value="0.8">80 %</option><option value="0.9">90 %</option><option value="1">100 %</option><option value="1.1">110 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option></select>
         <span class="hint">the font size only, the layout keeps its widths (the maps' labels too); Ctrl + and Ctrl − in the browser zoom everything instead</span></label>
-      <label class="mod">Clock beside the title <select id="clockMode"><option value="utc">UTC (the game's time)</option><option value="local">local time</option><option value="off">off</option></select>
-        <span class="hint">this device only; its hover gives the other one</span></label>
-      <label class="mod">Header tiles on this device <select id="tilesMode">
-          <option value="">as ▴/▾ sets them (shared)</option><option value="auto">one line on a small window</option>
-          <option value="six">always the six tiles</option><option value="line">always one line</option></select>
+      <label class="mod"><span data-i18n-text="settings.display.clock">Clock beside the title</span> <select id="clockMode"><option value="utc" data-i18n-text="settings.display.option.utc">UTC (the game's time)</option><option value="local" data-i18n-text="settings.display.option.local">local time</option><option value="off" data-i18n-text="settings.display.option.off">off</option></select>
+        <span class="hint"><span data-i18n-text="settings.display.clockHelp">this device only; its hover gives the other one</span></span></label>
+      <label class="mod"><span data-i18n-text="settings.display.tilesMode">Header tiles on this device</span> <select id="tilesMode">
+          <option value="">as ▴/▾ sets them (shared)</option><option value="auto" data-i18n-text="settings.display.option.auto">one line on a small window</option>
+          <option value="six" data-i18n-text="settings.display.option.six">always the six tiles</option><option value="line" data-i18n-text="settings.display.option.line">always one line</option></select>
         <span class="hint">"small" is under 800 px high or 1200 px wide; ▴/▾ beside the tiles still folds or unfolds them, and makes that this device's choice</span></label>
-      <div class="mod inlineopts" id="tilesShown">Header tiles shown on this device:&nbsp;
+      <div class="mod inlineopts" id="tilesShown"><span data-i18n-text="settings.display.tilesShown">Header tiles shown on this device:</span>&nbsp;
         <label><input type="checkbox" data-tile="where" checked> Where I am</label><label><input type="checkbox" data-tile="cmdr" checked> Commander</label><label><input type="checkbox" data-tile="fuel" checked> Fuel</label><label><input type="checkbox" data-tile="carrier" checked> Carrier</label><label><input type="checkbox" data-tile="unsold" checked> Unsold</label><label><input type="checkbox" data-tile="data" checked> Data</label>
         <span class="hint">an unticked tile is left out on this device, from the one line too; at least one stays. Where I am holds Nearby's radius</span></div>
-      <label class="mod"><input type="checkbox" id="hereHideDone"> Here: leave out species you have finished
-        <span class="hint">the bio column lists only what is still to do (a sample lost with the ship stays)</span></label>
-      <label class="mod"><input type="checkbox" id="hereColours"> Here: species in their colour
+      <label class="mod"><input type="checkbox" id="hereHideDone"> <span data-i18n-text="settings.display.hideBio">Here: leave out species you have finished</span>
+        <span class="hint"><span data-i18n-text="settings.display.hideBioHelp">the bio column lists only what is still to do (a sample lost with the ship stays)</span></span></label>
+      <label class="mod"><input type="checkbox" id="hereColours"> <span data-i18n-text="settings.display.bioColours">Here: species in their colour</span>
         <span class="hint">in a codex line the colour's word in that colour ("Bacterium Alcyoneum - Red": "Red" in red)</span></label>
       <label class="mod">Here: leave out the bio of bodies with fewer than <input type="number" id="hereMinSig" min="0" max="20" step="1" style="width: 4em"> signals
         <span class="hint">0 shows them all; such a body says only its count, muted</span></label>
     </details>
-    <details class="setsec" data-sec-key="sharing" data-chip="Sharing"><summary>Sharing these settings <span class="sum-note">export, import, defaults for new browsers</span></summary>
+    <details class="setsec" data-sec-key="sharing" data-chip="Sharing"><summary><span data-i18n-text="settings.section.sharing">Sharing these settings</span> <span class="sum-note" data-i18n-text="settings.note.sharing">export, import, defaults for new browsers</span></summary>
       <div class="opts inline">
         <button type="button" class="try" id="settingsExport" data-blobsave title="download this browser's settings as a file">Export settings</button>
         <span class="nosave" hidden>Export settings from a browser on the PC</span>
@@ -1092,7 +1092,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         Export them to a file (Import on another browser or after clearing the cache), or save them on the server so a new browser (a tablet running Now) starts with them.
         The view, layouts, the search form and which screen speaks stay per device. The voice (and each personality's) is kept by the server already.</div>
     </details>
-    <details class="setsec" data-sec-key="server" data-chip="Server" id="serverSettings"><summary>Server settings <span class="sum-note">the config file: network and password, files and backups, online checks, Nearby, Plot Route, the voice's AI</span></summary>
+    <details class="setsec" data-sec-key="server" data-chip="Server" id="serverSettings"><summary><span data-i18n-text="settings.section.server">Server settings</span> <span class="sum-note" data-i18n-text="settings.note.server">the config file: network and password, files and backups, online checks, Nearby, Plot Route, the voice's AI</span></summary>
       <div class="srvtop"><b>Outrider <span id="srvVersion"></span></b> · <button type="button" id="srvLogBtn" title="what Outrider has printed in its terminal since it started (and saved beside its database)">Show log</button>
         · <button type="button" id="srvRestartBtn" data-restart>Restart</button> <span id="srvRestartMsg" class="hint" role="status"></span></div>
       <details class="srvbk" id="srvBackups" data-find-block="backups"><summary>Backups <span class="sum-note">the zips Outrider made, and the command that puts one back</span></summary>
@@ -1103,7 +1103,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       </details>
       <div id="serverSettingsBody" class="srvset"><div class="hint">loading…</div></div>
     </details>
-    <details id="speechLogBox" class="speechlog setsec" data-sec-key="log" data-chip="Spoken lines"><summary>Spoken lines <span class="sum-note">the last 100 alerts in this window and what became of each</span></summary>
+    <details id="speechLogBox" class="speechlog setsec" data-sec-key="log" data-chip="Spoken lines"><summary><span data-i18n-text="settings.section.log">Spoken lines</span> <span class="sum-note" data-i18n-text="settings.note.log">the last 100 alerts in this window and what became of each</span></summary>
       <div class="hint">Newest first: said, cut short, dropped (waited too long, you left the system, replaced by newer news, a cooldown, hushed) or
         silent (speech off, not ticked, another window speaks, hushed). Only this window's, and a reload starts afresh.
         👎 on a line from the lines file means never say that one again (for every browser; the last line of a list stays).
@@ -1111,7 +1111,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <div id="speechTally" class="hint"></div>
       <div id="speechBans" class="hint"></div>
       <div id="speechLog"></div></details>
-    <details id="askLogBox" class="speechlog setsec" data-sec-key="asked" data-chip="Questions asked"><summary>Questions asked <span class="sum-note">what the voice heard, what it matched and what it answered</span></summary>
+    <details id="askLogBox" class="speechlog setsec" data-sec-key="asked" data-chip="Questions asked"><summary><span data-i18n-text="settings.section.asked">Questions asked</span> <span class="sum-note" data-i18n-text="settings.note.asked">what the voice heard, what it matched and what it answered</span></summary>
       <div class="hint">Newest first, from every device that asks (the tablet app's voice): the words heard, the phrase they matched
         (or that none did, and what the AI made of it), and the answer. Outrider keeps the last 50 in its memory only: a restart starts afresh.
         <button type="button" class="try" id="askLogCopy">copy</button></div>

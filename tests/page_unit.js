@@ -89,6 +89,15 @@ t("Chinese interface language translates both device settings and falls back for
     assert.match(cn.w.systemSummaryMd({name: "Talvik Reach", bodies: []}), /Talvik Reach.*已知 0 个天体/);
     assert.match(cn.w.tripSummaryMd({since: "2026-09-20", systems: 2}, {}, []), /访问了 2 个星系/);
     assert.match(cn.w.eval('nowNextCard({what: "Talvik Reach"})'), /下一步.*Talvik Reach/s);
+    const display = cn.w.document.querySelector('[data-sec-key="display"]');
+    assert.equal(display.dataset.chip, "Display");
+    assert.match(display.querySelector("summary").textContent, /^显示/);
+    assert.ok(cn.w.document.getElementById("alertChips").textContent.includes("风险与告警"));
+    assert.ok(cn.w.sfSet("浏览器主题") >= 1);
+    assert.equal(display.classList.contains("sfhide"), false);
+    assert.match(cn.w.planText({kind: "map", u: {body: "Talvik Reach 1", subtype: "Rocky body"}}),
+      /绘图 <b>Talvik Reach 1<\/b> \(岩石天体\)/);
+
     const plots = [...cn.w.document.querySelectorAll('input[name="hwyPlotter"]')];
     assert.equal(plots.find(el => el.value === "riches").parentElement.textContent, "Road to Riches");
     assert.match(plots.find(el => el.value === "riches").parentElement.title, /高价值天体/);
