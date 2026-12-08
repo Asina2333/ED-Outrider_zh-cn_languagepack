@@ -12035,8 +12035,8 @@ function onData() {
   if (sv && sv !== speechLib.version && sv !== speechLibWanted) { speechLibWanted = sv; loadSpeechLib(); }
   const br = data.bio_rules, brEl = document.getElementById("bioRules");
   if (brEl) brEl.textContent = br
-    ? `Species guesses use the BioScan spawn rules (${br.species} species, updated ${(br.generated || "").slice(0, 10)}); each start fetches newer rules from GitHub when there are any.`
-    : "Spawn rules missing (bio_rules.json) and could not be downloaded: bodies get no species guesses. Run python3 -m outrider.bio --update-rules once online.";
+    ? uiText("settings.bioRules", "Species guesses use the BioScan spawn rules ({count} species, updated {date}); each start fetches newer rules from GitHub when there are any.", {count: br.species, date: (br.generated || "").slice(0, 10)})
+    : uiText("settings.bioRulesMissing", "Spawn rules missing (bio_rules.json) and could not be downloaded: bodies get no species guesses. Run python3 -m outrider.bio --update-rules once online.");
   { const cn = bioColoursNote(); if (cn !== bioColoursDrawn) { bioColoursDrawn = cn; drawHereLegend(); } }   // S7's note in Here's legend
   // first payload, the server was restarted, or this window slept (see poll): no sounds for old state
   const firstNews = data.run_id !== runId || woke;
@@ -12786,8 +12786,9 @@ function drawSpeaker() {
   const sel = document.getElementById("speakMode"), locks = !!(navigator.locks && navigator.locks.request);
   if (document.activeElement !== sel) sel.value = speakMode();
   document.getElementById("speakerStatus").textContent = speakMode() !== "auto" ? ""
-    : !locks ? "(this browser cannot tell its windows apart, so every window speaks)"
-    : isSpeaker ? "this window is the one speaking" : "another window is speaking";
+    : !locks ? uiText("settings.voice.noLocks", "(this browser cannot tell its windows apart, so every window speaks)")
+    : isSpeaker ? uiText("settings.voice.activeWindow", "this window is the one speaking")
+      : uiText("settings.voice.otherWindow", "another window is speaking");
   document.getElementById("speakerClaim").hidden = !(locks && speakMode() === "auto" && !isSpeaker);
   if (!speakerHere()) hushSpeech();   // another window took over, or this one was set to never speak
   drawSpeechBtn(); drawSoundBtn();
@@ -13113,7 +13114,8 @@ function drawServerPlay() {
 let mvVoices = null;   // More voices: Piper's catalogue once fetched (see loadMoreVoices)
 function drawTts() {
   const t = data && data.tts, sel = document.getElementById("ttsVoice");
-  document.getElementById("ttsEngine").textContent = speechEngine() === "browser" ? "· this browser's voice" : t && t.engine === "piper" ? "· Piper" : "· browser speech";
+  document.getElementById("ttsEngine").textContent = speechEngine() === "browser" ? uiText("settings.voice.browserEngine", "· this browser's voice")
+    : t && t.engine === "piper" ? "· Piper" : uiText("settings.voice.browserSpeech", "· browser speech");
   drawBrowserVoice();
   // only when it says something: loading, downloading, a failure (the author, 2026-10-16: "ready" told nothing)
   document.getElementById("ttsStatus").textContent = t && t.available && t.status !== "ready" ? t.status : "";
@@ -17656,8 +17658,9 @@ function tabAppScreen(fn) {
 function tabVoiceLabel() {
   const el = document.querySelector("#tabFoot .tb-voice"); if (!el) return;
   const here = tabletSpeaks();
-  el.textContent = here ? "Voice here" : "Voice on PC";
-  el.title = here ? "spoken alerts and sounds play on this tablet" : "spoken alerts and sounds play on the PC, never on this tablet";
+  el.textContent = here ? uiText("settings.voice.tabletHere", "Voice here") : uiText("settings.voice.tabletPc", "Voice on PC");
+  el.title = here ? uiText("settings.voice.tabletHereHelp", "spoken alerts and sounds play on this tablet")
+    : uiText("settings.voice.tabletPcHelp", "spoken alerts and sounds play on the PC, never on this tablet");
 }
 function tabSetAudio(on) {
   store.set("tabletAudio", !!on);

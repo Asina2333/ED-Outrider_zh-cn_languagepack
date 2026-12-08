@@ -70,6 +70,8 @@ t("settings translate every alert in both layouts and keep the same controls", (
     assert.match(doc.querySelector('[data-find="defaults.bio_min"]').textContent, /异星生物估算收益/);
     assert.match(doc.querySelector('[data-find="screenshots.codex screenshots.codex_format screenshots.codex_quality"]').textContent, /已识别的截图/);
     assert.equal(doc.querySelector('#speakMode [value="auto"]').textContent, "自动：同一时间只允许一个窗口");
+    cn.w.drawSpeaker();
+    assert.match(doc.getElementById("speakerStatus").textContent, /每个窗口都会播报/);
     cn.w.tabDrawAlerts();
     assert.equal(doc.querySelector('#tabAlertList .tb-alertname b').textContent, "锁定星系");
     assert.match(doc.querySelector('#tabAlertList [data-tsound="discovery"]').parentElement.textContent, /音效/);

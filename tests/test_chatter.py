@@ -73,7 +73,7 @@ class Keys(unittest.TestCase):
         with open(os.path.join(ed_outrider.STATIC_DIR, "page.html"), encoding="utf-8") as f:
             html = f.read()
         sel = re.search(r'<select id="chatLevel".*?</select>', html, re.S).group(0)
-        opts = re.findall(r'<option value="(\w+)">([^<]+)</option>', sel)
+        opts = re.findall(r'<option\b[^>]*\bvalue="(\w+)"[^>]*>([^<]+)</option>', sel)
         self.assertEqual(opts, list(C.LEVEL_WORDS.items()))
         for lv, m in C.LEVELS.items():
             self.assertIn(f"every {m} to {2 * m} min", C.LEVEL_WORDS[lv])
