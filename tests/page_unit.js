@@ -54,6 +54,26 @@ t("interface language defaults to English and is independent of shared settings"
   assert.equal(w.uiLanguage(w.localStorage), "zh-CN");
   w.localStorage.removeItem("outrider.uiLanguage");
 });
+t("Chinese overlay settings translate the controls and submit the native language", () => {
+  const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN");
+  try {
+    const box = cn.w.document.getElementById("overlayBox");
+    box.innerHTML = cn.w.overlayHtml({language: "en", runner: {state: "running"}, panels: {system: true},
+      pill: {state: "wait", code: "loading", why: "Elite is loading"}, layout: {system: {corner: "nw"}}});
+    assert.match(box.textContent, /显示覆盖层.*游戏正在加载/s);
+    assert.match(box.textContent, /游戏内面板语言/);
+    assert.match(box.querySelector(".ovlay").textContent, /在以下模式隐藏/);
+    assert.equal(box.querySelector('[data-ovlay="system"][data-k="corner"]').selectedOptions[0].textContent, "左上");
+    const select = box.querySelector('[data-ov="language"]');
+    assert.equal(select.value, "en");
+    cn.w.eval("window.overlayLanguagePosts = []; overlayPost = (path, body) => overlayLanguagePosts.push([path, body])");
+    select.value = "zh-CN";
+    select.dispatchEvent(new cn.w.Event("change", {bubbles: true}));
+    assert.equal(JSON.stringify(cn.w.overlayLanguagePosts), JSON.stringify([["api/overlay", {language: "zh-CN"}]]));
+  } finally {
+    cn.dom.window.close();
+  }
+});
 t("settings translate every alert in both layouts and keep the same controls", () => {
   const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN");
   try {

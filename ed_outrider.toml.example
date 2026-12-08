@@ -260,6 +260,7 @@
 # background_opacity = 0.6  # 0.05 to 1
 
 [overlay]
+language = "en"   # native overlay language: en or zh-CN
 # The in-game overlay: panels drawn over Elite's window (borderless or windowed) by a small window Outrider runs on the
 # game PC (a game-PC feature: not on a server). The page's Settings -> In-game overlay switches it and arranges the panels.
 # enabled = false

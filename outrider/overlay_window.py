@@ -492,9 +492,9 @@ def paint(painter, data, win_w, win_h, arrange=False, override=None, all_pct=Non
         painter.restore()
         geoms.append((panel.get("id"), (x, y, w, h)))
         if arrange:
-            paint_arrange_frame(painter, panel, (x, y, w, h))
+            paint_arrange_frame(painter, panel, (x, y, w, h), data.get("language", "en"))
     if arrange:
-        paint_done(painter, win_w)
+        paint_done(painter, win_w, data.get("language", "en"))
     return geoms
 
 
@@ -533,7 +533,7 @@ def paint_frame(painter, panel, opacity):
         painter.drawRoundedRect(QRectF(0, 0, w, h), RADIUS, RADIUS)
 
 
-def paint_done(painter, win_w):
+def paint_done(painter, win_w, language="en"):
     """Arrange mode's Done button and what the mouse does, at the top middle."""
     from PyQt6.QtCore import QRectF, Qt
     from PyQt6.QtGui import QBrush, QColor, QFont, QPen
@@ -546,16 +546,20 @@ def paint_done(painter, win_w):
     f.setBold(True)
     painter.setFont(f)
     painter.setPen(QColor(20, 20, 20))
-    painter.drawText(QRectF(x, y, w, h), int(Qt.AlignmentFlag.AlignCenter), "✓ Done arranging")
+    from .overlay_i18n import tr, using_language
+    with using_language(language):
+        done = tr("✓ Done arranging")
+        help_text = tr("drag: move · drag the corner: size · wheel: background · Shift+wheel: panel · Ctrl+wheel: all panels' size")
+    painter.drawText(QRectF(x, y, w, h), int(Qt.AlignmentFlag.AlignCenter), done)
     f.setPixelSize(13)
     f.setBold(False)
     painter.setFont(f)
     painter.setPen(QColor(255, 200, 60))
     painter.drawText(QRectF(win_w / 2 - 400, y + h + 8, 800, 20), int(Qt.AlignmentFlag.AlignHCenter),
-                     "drag: move · drag the corner: size · wheel: background · Shift+wheel: panel · Ctrl+wheel: all panels' size")
+                     help_text)
 
 
-def paint_arrange_frame(painter, panel, rect):
+def paint_arrange_frame(painter, panel, rect, language="en"):
     """Arrange mode's frame around a panel: a dashed outline, its name, the corner handle that sizes it."""
     from PyQt6.QtCore import QPointF, QRectF, Qt
     from PyQt6.QtGui import QBrush, QColor, QFont, QPen
@@ -574,7 +578,10 @@ def paint_arrange_frame(painter, panel, rect):
     f.setBold(True)
     painter.setFont(f)
     painter.setPen(QColor(255, 200, 60))
-    painter.drawText(QPointF(x + 4, y - 6 if y > 20 else y + h + 16), O.PANEL_NAMES.get(panel.get("id"), panel.get("id", "")))
+    from .overlay_i18n import tr, using_language
+    with using_language(language):
+        name = tr(O.PANEL_NAMES.get(panel.get("id"), panel.get("id", "")))
+    painter.drawText(QPointF(x + 4, y - 6 if y > 20 else y + h + 16), name)
 
 
 _APP = None      # render_png's application when none runs (kept: Qt must not lose it mid-paint)

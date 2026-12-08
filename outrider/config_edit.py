@@ -72,7 +72,7 @@ SECRETS = {("server", "password"), ("assistant", "api_key"), ("mcp", "password")
 CHOICES = {("server", "game_pc"): ("auto", "true", "false"), ("highway", "autotarget_entry"): ("type", "paste"),
            ("overlay", "theme"): ("default", "lcars", "elite", "babylon5", "narn", "minbari", "centauri", "vorlon", "shadow", "sith",
                                   "alliance", "dark"),
-           ("overlay", "text_size"): ("small", "normal", "large")}
+           ("overlay", "text_size"): ("small", "normal", "large"), ("overlay", "language"): ("en", "zh-CN")}
 HEADER = re.compile(r"^\s*\[\s*([A-Za-z0-9_.-]+)\s*\]")
 KEYLINE = re.compile(r"^(\s*)(#\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$")
 
@@ -228,8 +228,11 @@ def coerce(kind, value, choices=()):
     """A value from the page as the key's kind wants it, or ValueError with words for a person. choices: the
     "choices" kind's values."""
     if kind == "choices":
-        if isinstance(value, str) and value.strip().lower() in choices:
-            return value.strip().lower()
+        if isinstance(value, str):
+            wanted = value.strip().lower()
+            for choice in choices:
+                if choice.lower() == wanted:
+                    return choice
         raise ValueError("must be one of " + ", ".join(choices))
     if kind == "bool":
         if isinstance(value, bool):

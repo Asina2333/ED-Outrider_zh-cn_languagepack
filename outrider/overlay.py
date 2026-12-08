@@ -26,9 +26,11 @@ import os
 import re
 import sys
 import time
+import unicodedata
 
 from . import ROOT
 from . import pads as outrider_pads
+from .overlay_i18n import LANGUAGES, is_chinese, tr
 from .riches import left_words, survey_kind
 
 CANVAS_W, CANVAS_H = 1280, 960
@@ -52,7 +54,7 @@ HIDE_DOCKED_DEFAULT = ("system", "body", "now", "bio")
 # [overlay] hide_on_foot (the author, 2026-10-15): the panels hidden on foot (anywhere: a station, a planet's surface), none
 # by default; hide_mouse_lock: the whole overlay off on foot and in the DSS, where Elite locks the mouse (#1: an overlay
 # window over the game broke that lock on the author's Linux PC; the windows only as big as their panels fixed it there)
-DEFAULTS = {"enabled": False, "theme": "default", "text_size": "normal", "system_panel": True, "body_panel": True,
+DEFAULTS = {"enabled": False, "language": "en", "theme": "default", "text_size": "normal", "system_panel": True, "body_panel": True,
             "radar": True, "strip_panel": False, "now_panel": False, "bio_panel": False, "alerts_panel": False, "system_seconds": 0,
             "radar_range": 800, "analysis_only": [], "hide_docked": list(HIDE_DOCKED_DEFAULT), "show_inactive": False,
             "panel_scale": 100, "pad_diagram": True, "hide_on_foot": [], "hide_mouse_lock": False, "strip_reference": ""}
@@ -207,6 +209,11 @@ def overlay_settings(cfg):
     if "overlay" in cfg and not isinstance(cfg.get("overlay"), dict):
         _warn("must be a section (a table of settings); ignored")
     out = dict(DEFAULTS)
+    language = o.get("language", DEFAULTS["language"])
+    if language in LANGUAGES:
+        out["language"] = language
+    else:
+        _warn(f"language = {language!r} must be one of {', '.join(LANGUAGES)}; using 'en'")
     for key in ("enabled", "system_panel", "body_panel", "radar", "strip_panel", "now_panel", "bio_panel", "alerts_panel",
                 "show_inactive", "pad_diagram", "hide_mouse_lock"):
         v = o.get(key)
@@ -447,14 +454,30 @@ def runs(x, y, parts, align="left"):
     return out
 
 
+def character_units(char):
+    return 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+
+
 def text_width(s, size="normal"):
-    return len(str(s)) * CHAR_W.get(size, CHAR_W["normal"])
+    s = str(s)
+    units = sum(map(character_units, s)) if is_chinese() else len(s)
+    return units * CHAR_W.get(size, CHAR_W["normal"])
 
 
 def fit(s, width, size="normal"):
     """`s` cut with … to fit `width` canvas units at `size`."""
     s = str(s)
     room = int(width / CHAR_W.get(size, CHAR_W["normal"]))
+    if is_chinese():
+        if sum(map(character_units, s)) <= room:
+            return s
+        if room <= 1:
+            return ""
+        used = 1  # reserve the ellipsis
+        for i, char in enumerate(s):
+            used += character_units(char)
+            if used > room:
+                return s[:i].rstrip() + "…"
     return s if len(s) <= room else (s[:max(0, room - 1)].rstrip() + "…" if room > 1 else "")
 
 
@@ -525,7 +548,7 @@ def credits(v):
 def body_what(b):
     """A body in a few words: its notable tag (ELW, WW, AW) or its subtype without "body", T for terraformable."""
     what = b.get("notable") or (b.get("subtype") or "").replace(" body", "").replace("Sudarsky class", "Class")
-    return what + (" T" if b.get("terraformable") and b.get("notable") != "T" else "")
+    return tr(what) + (" T" if b.get("terraformable") and b.get("notable") != "T" else "")
 
 
 def codex_mark(guesses):
@@ -535,7 +558,7 @@ def codex_mark(guesses):
             if g.get(key):
                 have = set(g.get("codex_have") or [])
                 fresh = [v.split(" - ")[-1] for v in g.get("variants") or [] if v.split(" - ")[-1] not in have]
-                return f"{mark} {' or '.join(fresh)}" if fresh else mark
+                return f"{mark} {tr(' or ').join(fresh)}" if fresh else mark
     return ""
 
 
@@ -587,11 +610,11 @@ def system_rows(detail, highlight, bio_min, codex=True, first=None, skip=()):
             rows.append(dict(base, status=f"{o.get('genus', 'bio')} {o.get('samples', 0)}/3", value=bio_left + (map_left if to_map else 0),
                              key="accent", todo=True))
         elif to_land or to_map:
-            status = "MAP + LAND" if to_land and to_map else "TO LAND" if to_land else "TO MAP"
+            status = tr("MAP + LAND") if to_land and to_map else tr("TO LAND") if to_land else tr("TO MAP")
             rows.append(dict(base, status=status, value=(bio_left if to_land else 0) + (map_left if to_map else 0), key="warn", todo=True))
         elif (mapped and (b.get("value_max") or 0) >= highlight) or (organics and all(o.get("done") for o in organics)
                                                                       and (b.get("value_max") or 0) >= bio_min):
-            rows.append(dict(base, status="MAPPED" if mapped else "SAMPLED", value=None, key="good", todo=False))
+            rows.append(dict(base, status=tr("MAPPED") if mapped else tr("SAMPLED"), value=None, key="good", todo=False))
         if not to_land and not to_map and (bio_left or (map_left and not mapped and b.get("name") not in others)):
             under += 1
     rows.sort(key=lambda r: (not r["todo"], not r["stops"], r["stops"][0] if r["stops"] else 0, r["dist"]))
@@ -613,19 +636,19 @@ def system_panel(detail, pal, size="normal", highlight=500_000, bio_min=10_000_0
             left.append(("  " + r["mark"], "good" if r["mark"].startswith("✪") else "accent"))
         right = f"{r['status']} {credits(r['value'])}" if r["value"] else r["status"]
         lines.append({"left": left, "right": (right, r["key"])})
-    curious = [f"{b.get('name')} {c.get('tag')}" for b in (detail or {}).get("bodies") or [] for c in (b.get("curiosities") or [])[:1]]
+    curious = [f"{b.get('name')} {tr(c.get('tag') or '')}" for b in (detail or {}).get("bodies") or [] for c in (b.get("curiosities") or [])[:1]]
     if curious:
-        lines.append([("Also here: ", "muted"), (", ".join(curious), "text")])
+        lines.append([(tr("Also here: "), "muted"), (", ".join(curious), "text")])
     lines.append("rule")
-    foot = [("Left here: ", "muted"), (credits(left_all), "accent")]
+    foot = [(tr("Left here: "), "muted"), (credits(left_all), "accent")]
     if len(rows) > len(shown):
-        foot.append((f" · {len(rows) - len(shown)} more", "muted"))
+        foot.append((tr(" · {0} more", len(rows) - len(shown)), "muted"))
     if under:
-        foot.append((f" · {under} under your levels", "muted"))
+        foot.append((tr(" · {0} under your levels", under), "muted"))
     lines.append(foot)
     n = len([b for b in (detail or {}).get("bodies") or []])
-    return text_panel("system", (detail or {}).get("name") or "System", lines, pal, width=440, size=size,
-                      subtitle=f"{n} bod{'y' if n == 1 else 'ies'}")
+    return text_panel("system", (detail or {}).get("name") or tr("System"), lines, pal, width=440, size=size,
+                      subtitle=tr("{0} bod{1}", n, 'y' if n == 1 else 'ies'))
 
 
 def run_pays(value, factor=1):
@@ -646,7 +669,7 @@ def body_panel(b, pal, size="normal", high_gravity=2.0, colony=None):
     factor = vp.get("bio_factor") or 1
     facts = []
     if b.get("type") == "Planet":
-        facts.append(("landable" if b.get("landable") else "not landable", "text" if b.get("landable") else "muted"))
+        facts.append((tr("landable") if b.get("landable") else tr("not landable"), "text" if b.get("landable") else "muted"))
         g = b.get("gravity")
         if isinstance(g, (int, float)):
             facts += [(" · ", "muted"), (f"{g:.2f} g", "warn" if g >= high_gravity else "good")]
@@ -659,20 +682,20 @@ def body_panel(b, pal, size="normal", high_gravity=2.0, colony=None):
     lines = [facts] if facts else []
     worth = []
     if b.get("mapped") or b.get("first_mapped"):
-        worth.append(("mapped", "good"))
+        worth.append((tr("mapped"), "good"))
     elif vp.get("carto_left"):
-        worth += [("Map: ", "muted"), (credits(vp["carto_left"]), "accent")]
+        worth += [(tr("Map: "), "muted"), (credits(vp["carto_left"]), "accent")]
     if b.get("first_discovered"):
-        worth += [(" · " if worth else "", "muted"), ("first discovered", "good")]
+        worth += [(" · " if worth else "", "muted"), (tr("first discovered"), "good")]
     if b.get("geo"):
-        worth += [(" · " if worth else "", "muted"), (f"{b['geo']} geo", "text")]
+        worth += [(" · " if worth else "", "muted"), (tr("{0} geo", b['geo']), "text")]
     if worth:
         lines.append(worth)
     bio_rows = []
     running = {o.get("genus"): o for o in b.get("organics") or []}
     for o in b.get("organics") or []:
         if o.get("lost"):
-            bio_rows.append({"left": [(o.get("species") or o.get("genus") or "?", "text"), ("  lost: sample again", "bad")]})
+            bio_rows.append({"left": [(o.get("species") or o.get("genus") or "?", "text"), (tr("  lost: sample again"), "bad")]})
         elif o.get("done"):   # finished: as Here's ✓, with what it pays
             bio_rows.append({"left": [(o.get("species") or o.get("genus") or "?", "muted"), ("  ✓", "good")],
                              "right": (credits((o.get("value") or 0) * factor), "muted")})
@@ -693,16 +716,16 @@ def body_panel(b, pal, size="normal", high_gravity=2.0, colony=None):
     opts = b.get("bio_options")
     if opts and not b.get("genera"):
         n = b.get("bio") or 0
-        bio_rows.append([(f"{n} signal{'s' if n != 1 else ''}, not DSS'd: ", "muted"),
-                         (" or ".join(x.get("genus", "?") for x in opts.get("genera") or []) or "?", "text")])
-        bio_rows.append({"left": [("could pay", "muted")],
-                         "right": (f"{credits((opts.get('low') or 0) * factor)} to {credits((opts.get('high') or 0) * factor)}", "text")})
+        bio_rows.append([(tr("{0} signal{1}, not DSS'd: ", n, 's' if n != 1 else ''), "muted"),
+                         (tr(" or ").join(x.get("genus", "?") for x in opts.get("genera") or []) or "?", "text")])
+        bio_rows.append({"left": [(tr("could pay"), "muted")],
+                         "right": (tr("{0} to {1}", credits((opts.get('low') or 0) * factor), credits((opts.get('high') or 0) * factor)), "text")})
     if bio_rows:
         lines.append("rule")
         lines += bio_rows
         if vp.get("bio_left"):
-            lines.append([("Worth landing: up to ", "good"), (credits(vp["bio_left"]), "good"),
-                          (" (×5 first footfall)" if factor == 5 else "", "muted")])
+            lines.append([(tr("Worth landing: up to "), "good"), (credits(vp["bio_left"]), "good"),
+                          (tr(" (×5 first footfall)") if factor == 5 else "", "muted")])
     if not lines:
         return None
     return text_panel("body", b.get("name") or "Body", lines, pal, width=420, size=size, subtitle=body_what(b))
@@ -762,11 +785,11 @@ def radar_panel(surf, pal, size="normal", radar_range=800):
     rng = max(radar_range, (cur.get("need") or 0) * 1.4 if cur else 0)
     w, r = 300, 118
     lh_small = LINE_H["small"]
-    title = cur["species"] if cur else surf.get("body") or "Surface"
+    title = cur["species"] if cur else surf.get("body") or tr("Surface")
     items = [runs(PAD, PAD, [(fit(title, w - 2 * PAD, "large"), pal["title"], "large", True)])]
     head = PAD + LINE_H["large"]
     if cur and (cur.get("samples") or 0) < 3:   # the run's next sample, on a line of its own (a long name fills the title)
-        items.append(runs(PAD, head, [(f"sample {(cur.get('samples') or 0) + 1} of 3", pal["accent"], size, False)]))
+        items.append(runs(PAD, head, [(tr("sample {0} of 3", (cur.get('samples') or 0) + 1), pal["accent"], size, False)]))
         head += LINE_H.get(size, 20)
     cx, cy = w / 2, head + 14 + r
     items += [circle(cx, cy, r, pal["frame"]), circle(cx, cy, r / 2, pal["frame"])]
@@ -805,7 +828,7 @@ def radar_panel(surf, pal, size="normal", radar_range=800):
         x, y, beyond = radar_xy(here, ship["lat"], ship["lon"], cx, cy, r, rng)
         items.append(marker(x, y, "cross", pal["text"], r=6))
         dist = ship.get("dist") or 0
-        items.append(text(x + 8, y + 2, f"ship {dist / 1000:.1f} km" if dist >= 1000 else f"ship {round(dist)} m", pal["muted"], "small"))
+        items.append(text(x + 8, y + 2, tr("ship {0:.1f} km", dist / 1000) if dist >= 1000 else tr("ship {0} m", round(dist)), pal["muted"], "small"))
     for rig in surf.get("rigs") or []:
         x, y, _ = radar_xy(here, rig["lat"], rig["lon"], cx, cy, r, rng)
         items.append(rect(x - 4, y - 4, 8, 8, pal["warn"], None))
@@ -824,18 +847,18 @@ def radar_panel(surf, pal, size="normal", radar_range=800):
     act = next((p for p in pins if p.get("active")), None)
     if act:   # #16: the active pin, one line: "📍 Wreck 12.4 km, 30° left"
         d, t = act.get("dist") or 0, act.get("turn")
-        way = act.get("way") or "" if t is None else "ahead" if abs(t) < 10 else f"{abs(t)}° {'right' if t > 0 else 'left'}"
+        way = tr(act.get("way") or "") if t is None else tr("ahead") if abs(t) < 10 else f"{abs(t)}° {tr('right' if t > 0 else 'left')}"
         items.append(text(PAD, y, fit(f"📍 {act.get('name') or ''} {d / 1000:.1f} km, {way}" if d >= 1000 else
                                       f"📍 {act.get('name') or ''} {round(d)} m, {way}", w - 2 * PAD, "small"), pal["accent"], "small"))
         y += lh_small + 2
-    scale = f"edge {rng / 1000:.1f} km" if rng >= 1000 else f"edge {round(rng)} m"
+    scale = tr("edge {0:.1f} km", rng / 1000) if rng >= 1000 else tr("edge {0} m", round(rng))
     items.append(text(w - PAD, y, scale, pal["muted"], "small", align="right"))
     if cur and cur.get("need"):
         near = min((p.get("dist") or 0 for p in cur.get("points") or []), default=None)
         if cur.get("clear"):
-            items.append(text(PAD, y, f"Clear: sample here ({cur['need']} m from all)", pal["good"], "small"))
+            items.append(text(PAD, y, tr("Clear: sample here ({0} m from all)", cur['need']), pal["good"], "small"))
         elif near is not None:
-            items.append(text(PAD, y, f"Next: {cur['need']} m from all · nearest {round(near)} m", pal["warn"], "small"))
+            items.append(text(PAD, y, tr("Next: {0} m from all · nearest {1} m", cur['need'], round(near)), pal["warn"], "small"))
     return {"id": "radar", "w": w, "h": round(y + lh_small + PAD), "bg": pal["panel"], "frame": pal["frame"],
             "style": pal.get("style", "rounded"), "accent": pal["title"], "items": items}
 
@@ -853,11 +876,11 @@ def star_words(code):
         return ""
     c = str(code)
     if c.startswith("D"):
-        return "white dwarf ⚡"
+        return tr("white dwarf ⚡")
     if c == "N":
-        return "neutron star ⚡"
+        return tr("neutron star ⚡")
     giant = "supergiant" if "SuperGiant" in c else "giant" if "Giant" in c else None
-    words = STAR_WORDS.get(c) or (f"{c.split('_')[0]} {giant}" if giant else f"{c.split('_')[0]} star" if len(c) <= 3
+    words = tr(STAR_WORDS.get(c) or "") or (tr("{0} {1}", c.split('_')[0], tr(giant)) if giant else tr("{0} star", c.split('_')[0]) if len(c) <= 3
                                   else c.replace("_", " "))
     return words + (" ⛽" if c[:1] in "KGBFOAM" and len(c.split("_")[0]) == 1 else "")
 
@@ -902,27 +925,27 @@ def strip_panel(info, pal, size="normal"):
     ref = info.get("reference")
     rest = [(f"{short(ref['name'])} {ref['ly']:,.0f} ly" if ref else f"Sol {info['sol_ly']:,.0f} ly" if info.get("sol_ly") is not None else "", "muted")]
     if info.get("value_max"):
-        rest += [(f"now {credits(info.get('value_now'))}", "text"), (f"max {credits(info['value_max'])}", "accent")]
-    rest.append(("🏁 first discovered" if info.get("first") else "", "good"))
+        rest += [(tr("now {0}", credits(info.get('value_now'))), "text"), (tr("max {0}", credits(info['value_max'])), "accent")]
+    rest.append((tr("🏁 first discovered") if info.get("first") else "", "good"))
     total, found = info.get("total"), info.get("found")
-    rest.append((f"{total} bod{'y' if total == 1 else 'ies'}" if total else "", "text"))
+    rest.append((tr("{0} bod{1}", total, 'y' if total == 1 else 'ies') if total else "", "text"))
     if total:
-        rest.append((f"{found or 0}/{total} found" + (" ✓" if info.get("all_found") else ""), "good" if info.get("all_found") else "warn"))
+        rest.append((tr("{0}/{1} found", found or 0, total) + (" ✓" if info.get("all_found") else ""), "good" if info.get("all_found") else "warn"))
     elif not info.get("honked"):
-        rest.append(("not honked", "warn"))
+        rest.append((tr("not honked"), "warn"))
     rest += [(f"🏁 {info['firsts']}" if info.get("firsts") else "", "good"),
              (f"🗺 {info.get('mapped') or 0}/{info['planets']}" if info.get("planets") else "", "text")]
     if info.get("in_spansh") is not None:
         old = info["in_spansh"] and info.get("spansh_old")   # #11: its data predates Odyssey, worth a rescan
-        rest.append(("Spansh ✓ (pre-Odyssey)" if old else "Spansh ✓" if info["in_spansh"] else "Spansh ✗ (new to it)",
+        rest.append((tr("Spansh ✓ (pre-Odyssey)") if old else "Spansh ✓" if info["in_spansh"] else tr("Spansh ✗ (new to it)"),
                      "warn" if old else "muted" if info["in_spansh"] else "warn"))
     two = line(None, rest)
     three = [(info["mining"], pal["accent"], size, False)] if info.get("mining") else None
     st = info.get("standing") or {}
     level = rep_level(st.get("rep"))
-    standing = [(f"{level} with {st['faction']}", pal["bad"] if level == "Hostile" else pal["muted"], size, False)] if level and st.get("faction") else None
+    standing = [(tr("{0} with {1}", tr(level), st['faction']), pal["bad"] if level == "Hostile" else pal["muted"], size, False)] if level and st.get("faction") else None
     lines = [one] + ([two] if two else []) + ([standing] if standing else []) + ([three] if three else [])
-    right = [(st["security"], pal["muted"], size, False)] if st.get("security") else []
+    right = [(tr(st["security"]), pal["muted"], size, False)] if st.get("security") else []
     wide = lambda ln: sum(text_width(t, s) for t, _, s, _ in ln)
     # the top row stays centred: room for the right side on both sides of it, so the two never meet
     need = max([wide(ln) for ln in lines] + ([wide(one) + 2 * (wide(right) + 24)] if right else []))
@@ -973,46 +996,46 @@ def target_system_panel(t, pal, size="normal"):
     room, rows = TARGET_W - 2 * PAD, []
     left = t.get("remaining")   # with a route plotted in game, the target is its next jump
     if isinstance(left, int) and not isinstance(left, bool) and left > 1:
-        rows.append([("next jump of your route · ", "muted"), (f"{left} to go", "text")])
+        rows.append([(tr("next jump of your route · "), "muted"), (tr("{0} to go", left), "text")])
     tc = route_check_parts(t.get("route_check"))
     if tc:
         rows += flow(tc, room, size)
     status = t.get("status")
     if status is None:
-        rows.append([("checking…", "muted")])
+        rows.append([(tr("checking…"), "muted")])
     else:
         words, key = TARGET_WORDS.get(status, (status, "muted"))
-        row = [(words + (" (known to EDSM only)" if t.get("source") == "edsm" else ""), key)]
+        row = [(tr(words) + (tr(" (known to EDSM only)") if t.get("source") == "edsm" else ""), key)]
         if t.get("count"):
-            row.append((f" · {t.get('known') or 0}/{t['count']} known", "muted"))
+            row.append((tr(" · {0}/{1} known", t.get('known') or 0, t['count']), "muted"))
         elif t.get("known"):
-            row.append((f" · {t['known']} known", "muted"))
+            row.append((tr(" · {0} known", t['known']), "muted"))
         e = t.get("edsm")
         if e:
-            row.append((" · EDSM: not logged" if e.get("missing") else
+            row.append((tr(" · EDSM: not logged") if e.get("missing") else
                         f" · EDSM {e.get('known') or 0}" + (f"/{e['count']}" if e.get("count") else ""), "muted"))
         rows += flow(row, room, size)
     sc = t.get("star_class")
     if sc:
         scoop = bool(re.match(r"^[OBAFGKM](_|$)", sc))
-        row = [(star_words(sc), "good" if scoop else "text")] + ([] if scoop else [(" · ✕ not scoopable", "warn")])
+        row = [(star_words(sc), "good" if scoop else "text")] + ([] if scoop else [(tr(" · ✕ not scoopable"), "warn")])
         if star_hazard(sc):
-            row.append((" · ⚠ throttle down", "bad"))
+            row.append((tr(" · ⚠ throttle down"), "bad"))
         rows += flow(row, room, size)
     hop = t.get("hop") or {}
     ly = hop.get("ly") if hop.get("ly") is not None else t.get("distance")
     if isinstance(ly, (int, float)):
         row = [(f"{ly:.1f} ly", "text")]
         if hop.get("reach") is False:
-            row.append((" · out of range" + (f" (needs {fuel_t(hop['fuel'])} t)" if hop.get("fuel") is not None else ""), "bad"))
+            row.append((tr(" · out of range") + (tr(" (needs {0} t)", fuel_t(hop['fuel'])) if hop.get("fuel") is not None else ""), "bad"))
         elif hop.get("fuel") is not None:
             left = hop.get("left") or 0
-            row.append((f" · {fuel_t(hop['fuel'])} t · leaves {left} max jump{'' if left == 1 else 's'}", "muted"))
+            row.append((tr(" · {0} t · leaves {1} max jump{2}", fuel_t(hop['fuel']), left, '' if left == 1 else 's'), "muted"))
         rows += flow(row, room, size)
     v, n = t.get("value") or {}, t.get("notable") or {}
-    row = ([(f"~{credits(v['carto'])} scan+map", "accent")] if v.get("carto") else []) \
-        + ([(" · " if v.get("carto") else "", "muted"), (f"bio up to {credits(v['bio'])}", "accent")] if v.get("bio") else [])
-    marks = [k + (f"×{n[k]}" if n[k] > 1 else "") for k in NOTABLE_WORDS if n.get(k)]
+    row = ([(tr("~{0} scan+map", credits(v['carto'])), "accent")] if v.get("carto") else []) \
+        + ([(" · " if v.get("carto") else "", "muted"), (tr("bio up to {0}", credits(v['bio'])), "accent")] if v.get("bio") else [])
+    marks = [tr(k) + (f"×{n[k]}" if n[k] > 1 else "") for k in NOTABLE_WORDS if n.get(k)]
     if marks:
         row.append(((" · " if row else "") + " ".join(marks), "good"))
     if row:
@@ -1055,7 +1078,7 @@ def pad_map_items(m, pal, x0, y0, w):
             items.append(circle(x, y, 9 if me else 3.2, pal["good"] if me else pal["muted"], pal["good"] if me else None, 2 if me else 1))
             if me:
                 items.append(runs(x, y - 7, [(str(pad), pal["panel"], "small", True)], align="center"))
-        items.append(runs(cx, cy + R + 4, [("seen from the slot, looking in", pal["muted"], "small", False)], align="center"))
+        items.append(runs(cx, cy + R + 4, [(tr("seen from the slot, looking in"), pal["muted"], "small", False)], align="center"))
         return items, 2 * R + 6 + LINE_H["small"]
     boxes = m.get("pads") or []
     if not boxes:
@@ -1088,14 +1111,17 @@ def pad_panel(d, pal, size="normal", pid="radar"):
     State.docking_shown's. None without either."""
     if not d:
         return None
-    station = d.get("station") or "Docking"
+    station = d.get("station") or tr("Docking")
     if d.get("pad") is not None:
         p = text_panel(pid, "🛬 " + station, [], pal, width=PAD_W, size=size)
         y = p["h"] - PAD + 2
-        p["items"].append(runs(PAD_W / 2, y, [(f"PAD {d['pad']}", pal["good"], "huge", True)], align="center"))
+        p["items"].append(runs(PAD_W / 2, y, [(tr("PAD {0}", d['pad']), pal["good"], "huge", True)], align="center"))
         y += LINE_H["huge"]
         if d.get("where"):
-            for row in flow([((" " if i else "") + x, "text") for i, x in enumerate(d["where"].split())], PAD_W - 2 * PAD, size):
+            where = d["where"]
+            if is_chinese():
+                where = " · ".join(tr(part) for part in re.split(r" · |, ", where))
+            for row in flow([((" " if i else "") + x, "text") for i, x in enumerate(where.split())], PAD_W - 2 * PAD, size):
                 p["items"].append(runs(PAD_W / 2, y, [(t, pal["text"], size, False) for t, _ in row], align="center"))
                 y += LINE_H[size]
             y += 6
@@ -1106,8 +1132,8 @@ def pad_panel(d, pal, size="normal", pid="radar"):
         p["h"] = round(y + PAD)
         return p
     if d.get("words"):
-        words = d["words"].split()   # word by word, so the reason wraps rather than being cut with …
-        rows = [[("Docking denied", "bad")]] + flow([((" " if i else "") + w, "warn") for i, w in enumerate(words)],
+        words = tr(d["words"]).split()   # word by word, so the reason wraps rather than being cut with …
+        rows = [[(tr("Docking denied"), "bad")]] + flow([((" " if i else "") + w, "warn") for i, w in enumerate(words)],
                                                     PAD_W - 2 * PAD, size)
         return text_panel(pid, "🛬 " + station, rows, pal, width=PAD_W, size=size)
     return None
@@ -1140,11 +1166,11 @@ def route_check_parts(tc):
     if not tc or not tc.get("next"):
         return []
     if tc.get("ok"):
-        return [("✓ the next stop of your route", "good")]
+        return [(tr("✓ the next stop of your route"), "good")]
     n = tc.get("ahead") or 0
     if n > 0:
-        return [(f"↷ {n} stop{'' if n == 1 else 's'} ahead on your route", "muted")]
-    return [("⚠ not the next stop: ", "bad"), (tc["next"], "text")]
+        return [(tr("↷ {0} stop{1} ahead on your route", n, '' if n == 1 else 's'), "muted")]
+    return [(tr("⚠ not the next stop: "), "bad"), (tc["next"], "text")]
 
 
 def route_parts(route):
@@ -1156,38 +1182,38 @@ def route_parts(route):
         return []
     hw = route.get("kind") == "highway"
     k = None if hw else survey_kind(s.get("kind"))   # the survey slot's kinds: outrider.riches.SURVEY_KINDS
-    glyph, name = ("🛣", "Highway") if hw else (k.glyph, k.name)
+    glyph, name = ("🛣", tr("Highway")) if hw else (k.glyph, k.name)
     left = None if hw else (lambda n: left_words(s.get("kind"), n))
     head = [(glyph + " ", "accent")]
     if s.get("complete"):
-        return head + [(f"{name} complete", "good")]
+        return head + [(tr("{0} complete", name), "good")]
     if s.get("off_route"):
         nr = s.get("nearest") if hw else None
-        return head + [("Off Route: Detour", "warn")] + ([(f" · nearest {nr['name']} {nr['distance']:.1f} ly", "muted")]
+        return head + [(tr("Off Route: Detour"), "warn")] + ([(tr(" · nearest {0} {1:.1f} ly", nr['name'], nr['distance']), "muted")]
                                                          if nr and isinstance(nr.get("distance"), (int, float)) else [])
     n = s.get("next")
     here = [(" · " + left(s["left_here"]), "warn")] if left and s.get("left_here") else []
     if not n:
-        return head + [(f"To {s.get('destination') or ''}", "text")] + here
+        return head + [(tr("To {0}", s.get('destination') or ''), "text")] + here
     start = s.get("index") == 0 and s.get("at") is None
-    parts = head + [("Start: " if start else "Next: ", "warn"), ((f"{n['station']}, " if n.get("station") else "") + n["name"], "title")]
+    parts = head + [(tr("Start: ") if start else tr("Next: "), "warn"), ((f"{n['station']}, " if n.get("station") else "") + n["name"], "title")]
     if hw and n.get("neutron"):
-        parts.append((" · ⚡ neutron", "good"))
+        parts.append((tr(" · ⚡ neutron"), "good"))
     if (n.get("jumps") or 0) > 1:
-        parts.append((f" · {n['jumps']} jumps", "muted"))
+        parts.append((tr(" · {0} jumps", n['jumps']), "muted"))
     if isinstance(n.get("distance"), (int, float)):
         parts.append((f" · {n['distance']:.1f} ly", "muted"))
-    parts.append((f" · {s.get('index')} of {s.get('total')}", "muted"))
+    parts.append((tr(" · {0} of {1}", s.get('index'), s.get('total')), "muted"))
     if not hw and s.get("skipped"):   # S12: finished systems the next stop passes over
-        parts.append((f" · skipping {s['skipped']} done", "muted"))
+        parts.append((tr(" · skipping {0} done", s['skipped']), "muted"))
     if hw and s.get("refuel_here"):
-        parts.append((" · ⛽ refuel here", "warn"))
+        parts.append((tr(" · ⛽ refuel here"), "warn"))
     elif hw and s.get("refuel_in") is not None:
-        parts.append((f" · refuel in {s['refuel_in']} jump{'' if s['refuel_in'] == 1 else 's'}", "muted"))
+        parts.append((tr(" · refuel in {0} jump{1}", s['refuel_in'], '' if s['refuel_in'] == 1 else 's'), "muted"))
     hv = s.get("heavy") if hw else None
     if hv and isinstance(hv.get("need_t"), (int, float)) and isinstance(hv.get("have_t"), (int, float)):
-        jump = f"the jump to {hv.get('next')}" if (hv.get("hop") or 1) > 1 else "the next jump"
-        parts.append((f" · ⚠ too much fuel for {jump}: ≤ {math.floor(hv['need_t'])} t, you have {_half_up(hv['have_t'])} t", "bad"))
+        jump = tr("the jump to {0}", hv.get('next')) if (hv.get("hop") or 1) > 1 else tr("the next jump")
+        parts.append((tr(" · ⚠ too much fuel for {0}: ≤ {1} t, you have {2} t", jump, math.floor(hv['need_t']), _half_up(hv['have_t'])), "bad"))
     sh = s.get("short") if hw else None
     if sh and isinstance(sh.get("jumps"), int) and sh.get("refuel_at"):
         parts.append((f" · {'⛽' if sh.get('here_refuel') else '⚠'} {short_text(sh)}", "warn" if sh.get("here_refuel") else "bad"))
@@ -1196,14 +1222,14 @@ def route_parts(route):
 
 def short_text(sh):
     """S1's words (page.js hwyShortText): the fuel won't reach the refuel stop, or at one, how much to scoop."""
-    where = {"refuel": "the refuel stop", "end": "the destination"}.get(sh.get("end"), "the stretch ahead")
+    where = {"refuel": tr("the refuel stop"), "end": tr("the destination")}.get(sh.get("end"), tr("the stretch ahead"))
     n = sh["jumps"]
     need, top = sh.get("need_t"), sh.get("max_t")
-    fix = "no amount of fuel makes it" if not isinstance(need, (int, float)) else \
-        f"scoop to ≥ {need:.1f} t" + (f", at most {top:.1f} t" if isinstance(top, (int, float)) else "")
+    fix = tr("no amount of fuel makes it") if not isinstance(need, (int, float)) else \
+        tr("scoop to ≥ {0:.1f} t", need) + (tr(", at most {0:.1f} t", top) if isinstance(top, (int, float)) else "")
     if sh.get("here_refuel") and isinstance(need, (int, float)):
-        return f"{fix} to reach {sh['refuel_at']} in {n} jump{'' if n == 1 else 's'}"
-    return f"fuel won't reach {where}: {sh['refuel_at']} in {n} jump{'' if n == 1 else 's'} · {fix}"
+        return tr("{0} to reach {1} in {2} jump{3}", fix, sh['refuel_at'], n, '' if n == 1 else 's')
+    return tr("fuel won't reach {0}: {1} in {2} jump{3} · {4}", where, sh['refuel_at'], n, '' if n == 1 else 's', fix)
 
 
 def boxel_known_words(bx):
@@ -1211,10 +1237,10 @@ def boxel_known_words(bx):
     k = bx.get("known") or {}
     b, c = k.get("bodies"), k.get("count")
     if bx.get("scanned"):
-        return f"known · all {c} bodies"
+        return tr("known · all {0} bodies", c)
     if isinstance(c, int) and c > 0:
-        return f"known · {b} of {c} bodies" if b else "known · honked only"
-    return f"known · {b} bod{'y' if b == 1 else 'ies'}, count unknown" if b else "known · nothing reported"
+        return tr("known · {0} of {1} bodies", b, c) if b else tr("known · honked only")
+    return tr("known · {0} bod{1}, count unknown", b, 'y' if b == 1 else 'ies') if b else tr("known · nothing reported")
 
 
 def boxel_parts(bx):
@@ -1224,13 +1250,13 @@ def boxel_parts(bx):
         return []
     head = [("▦ ", "accent")]
     if bx.get("complete"):
-        return head + [(f"{bx['label']} ", "title"), ("✓ complete", "good")]
+        return head + [(f"{bx['label']} ", "title"), (tr("✓ complete"), "good")]
     if bx.get("done"):
-        return head + [(f"{bx['label']} ", "title"), ("✓ done", "good")]
+        return head + [(f"{bx['label']} ", "title"), (tr("✓ done"), "good")]
     if not bx.get("name"):
-        return head + [(f"{bx['label']} ", "title"), ("every system known is visited", "muted")]
-    return head + [("Boxel: next ", "warn"), (bx["name"], "title"),
-                   (" · " + (boxel_known_words(bx) if bx.get("spansh") else "to try"), "muted")]
+        return head + [(f"{bx['label']} ", "title"), (tr("every system known is visited"), "muted")]
+    return head + [(tr("Boxel: next "), "warn"), (bx["name"], "title"),
+                   (" · " + (boxel_known_words(bx) if bx.get("spansh") else tr("to try")), "muted")]
 
 
 # ---- the suggested order: stops by where the bodies are now (page.js planLeg ... orderPlan: change both together;
@@ -1429,23 +1455,24 @@ def plan_parts(it, high_gravity=2.0):
     """A plan item as two rows of (text, colour key): what to do, then what it pays and costs."""
     if it["kind"] == "map":
         u = it["u"]
-        head = [("map ", "warn"), (u.get("body") or "?", "title"), (f" ({u.get('subtype') or '?'}{' T' if u.get('terraformable') else ''})", "text")]
+        subtype = tr(u.get("subtype") or "?")
+        head = [(tr("map "), "warn"), (u.get("body") or "?", "title"), (f" ({subtype}{' T' if u.get('terraformable') else ''})", "text")]
         t = map_totals(u) or (f"+{credits(u['increment'])}" if u.get("increment") else "")
         detail = [(t, "accent")] if t else []
     else:
         b = it["b"]
         partial = b.get("partial") or {}
         parts = [f"{g} {n}/3" for g, n in partial.items()] + [g for g in b.get("genera") or [] if g not in partial]
-        head = [("bio on ", "warn"), (b.get("body") or "?", "title")]
+        head = [(tr("bio on "), "warn"), (b.get("body") or "?", "title")]
         if b.get("genera") is None:
             n = b.get("signals") or 0
-            unk = [f"{n} signal{'' if n == 1 else 's'} not DSS'd"] if n else []
+            unk = [tr("{0} signal{1} not DSS'd", n, '' if n == 1 else 's')] if n else []
             head.append((f" ({', '.join(parts + unk)})", "text"))
         elif parts:
             head.append((": " + ", ".join(parts), "text"))
         detail = []
         if b.get("potential"):
-            detail.append((f"up to {credits(b['potential'] * (b.get('factor') or 1))}", "accent"))
+            detail.append((tr("up to {0}", credits(b['potential'] * (b.get('factor') or 1))), "accent"))
             if b.get("factor") == 5:
                 detail.append((" 👣×5", "good"))
         if b.get("codex_galaxy") or b.get("codex_new"):
@@ -1501,9 +1528,9 @@ def session_bits(st):
     """Now's session figures (page.js sessionLine): ["28 jumps", "6,541 ly", "12 new systems", …]."""
     def n(k, one, many):
         v = st.get(k)
-        return f"{v:,} {one if v == 1 else many}" if v else None
+        return f"{v:,} {tr(one if v == 1 else many)}" if v else None
     jumps = st.get("jumps") or 0
-    bits = [f"{jumps:,} jump{'' if jumps == 1 else 's'}", f"{_half_up(st['ly']):,} ly" if st.get("ly") else None,
+    bits = [tr("{0:,} jump{1}", jumps, '' if jumps == 1 else 's'), f"{_half_up(st['ly']):,} ly" if st.get("ly") else None,
             n("firsts", "new system", "new systems"), n("bodies_first", "new body", "new bodies"), n("mapped", "mapped", "mapped"),
             n("footfalls", "footfall", "footfalls"), n("samples", "sample", "samples"), n("codex_new", "codex entry", "codex entries")]
     return [b for b in bits if b]
@@ -1519,9 +1546,9 @@ def _ts(s):
 def on_body_parts(ob, b, sampling, room=500, size="normal"):
     """Now's on-body card: where you are and each genus on the body ("Bacterium 2/3", "Stratum 0/3"), then the sample
     spacing of the run under way. Rows of (text, colour key)."""
-    how = f"in the {ob['vehicle']}" if ob.get("how") == "in the SRV" and ob.get("vehicle") else \
-        f"flying low, {ob.get('alt')} m" if ob.get("how") == "flying low" else ob.get("how") or ""
-    head = [("Over " if ob.get("how") == "flying low" else "On ", "muted"), (ob.get("body") or "?", "title"), (f" ({how})", "muted")]
+    how = tr("in the {0}", ob['vehicle']) if ob.get("how") == "in the SRV" and ob.get("vehicle") else \
+        tr("flying low, {0} m", ob.get('alt')) if ob.get("how") == "flying low" else tr(ob.get("how") or "")
+    head = [(tr("Over ") if ob.get("how") == "flying low" else tr("On "), "muted"), (ob.get("body") or "?", "title"), (f" ({how})", "muted")]
     rows = [head]
     if b:
         orgs = {o.get("genus"): o for o in b.get("organics") or []}
@@ -1530,17 +1557,17 @@ def on_body_parts(ob, b, sampling, room=500, size="normal"):
         for g in genera:
             o = orgs.get(g)
             if o and o.get("lost"):
-                bits.append((f"{g} lost ✗", "bad"))
+                bits.append((tr("{0} lost ✗", g), "bad"))
             elif o:
                 bits.append((f"{g} {o.get('samples', 0)}/3" + (" ✓" if o.get("done") else ""), "good" if o.get("done") else "accent"))
             else:
                 bits.append((f"{g} 0/3", "text"))
         unknown = (b.get("bio") or 0) - len(genera)
         if unknown > 0:
-            bits.append((f"{unknown} bio not DSS'd", "muted"))
+            bits.append((tr("{0} bio not DSS'd", unknown), "muted"))
         if b.get("geo"):
-            bits.append((f"🪨 {b['geo']} geo", "text"))
-        rows += wrap(bits, room, size, "  ·  ") or [[("no bio or geo signals known", "muted")]]
+            bits.append((tr("🪨 {0} geo", b['geo']), "text"))
+        rows += wrap(bits, room, size, "  ·  ") or [[(tr("no bio or geo signals known"), "muted")]]
     sm = sampling or {}
     if sm.get("samples") and sm["samples"] < 3 and not sm.get("elsewhere"):
         head = [(f"{sm.get('genus') or ''} {sm['samples']}/3 · ", "text")]
@@ -1548,14 +1575,14 @@ def on_body_parts(ob, b, sampling, room=500, size="normal"):
         if pays:
             head.append((pays + " · ", "accent"))
         if sm.get("to_go") is None:
-            rows.append([*head, (f"need {sm['need']} m from the last sample" if sm.get("need") else "spacing unknown", "muted")])
+            rows.append([*head, (tr("need {0} m from the last sample", sm['need']) if sm.get("need") else tr("spacing unknown"), "muted")])
         elif sm.get("clear"):
-            rows.append([*head, ("✓ clear to sample", "good"), (f" ({sm.get('nearest')} of {sm.get('need')} m)", "muted")])
+            rows.append([*head, (tr("✓ clear to sample"), "good"), (tr(" ({0} of {1} m)", sm.get('nearest'), sm.get('need')), "muted")])
         else:
-            rows.append([*head, (f"{sm['to_go']} m to go", "warn"), (f" ({sm.get('nearest')} of {sm.get('need')} m)", "muted")])
+            rows.append([*head, (tr("{0} m to go", sm['to_go']), "warn"), (tr(" ({0} of {1} m)", sm.get('nearest'), sm.get('need')), "muted")])
     elif (sm.get("elsewhere") or {}).get("species") and sm["elsewhere"].get("samples") == 2:
         e = sm["elsewhere"]
-        rows.append([("In progress elsewhere: ", "warn"), (f"{e['species']} 2/3 on {e.get('body') or 'another body'}", "text")])
+        rows.append([(tr("In progress elsewhere: "), "warn"), (tr("{0} 2/3 on {1}", e['species'], e.get('body') or tr("another body")), "text")])
     return rows
 
 
@@ -1567,11 +1594,11 @@ def unsold_age(days):
         return "", ""
     d = int(days)
     if d < 7:
-        text = f"{d} day{'' if d == 1 else 's'} unsold"
+        text = tr("{0} day{1} unsold", d, '' if d == 1 else 's')
         return text, text
     w, d = divmod(d, 7)
-    long = f"{w} week{'' if w == 1 else 's'}" + (f" {d} day{'' if d == 1 else 's'}" if d else "") + " since sold"
-    return long, f"{w}wk" + (f"{d}d" if d else "") + " since sold"
+    long = tr("{0} week{1}", w, '' if w == 1 else 's') + (tr(" {0} day{1}", d, '' if d == 1 else 's') if d else "") + tr(" since sold")
+    return long, tr("{0}wk", w) + (tr("{0}d", d) if d else "") + tr(" since sold")
 
 
 def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, high_gravity=2.0, codex=True):
@@ -1589,13 +1616,13 @@ def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, h
     sub = None
     at = _ts(a.get("ts"))
     if a and at is not None and 0 <= now - at < ARRIVAL_SECONDS:
-        sub = "🏁 undiscovered: first discovery is yours" if a.get("undiscovered") else "already discovered"
+        sub = tr("🏁 undiscovered: first discovery is yours") if a.get("undiscovered") else tr("already discovered")
     t = info.get("target")
     if t and t.get("name"):
         words, key = TARGET_WORDS.get(t.get("status"), (t.get("status") or "", "muted"))
-        row = [("➜ ", "accent"), (t["name"] + "  ", "title"), (words, key)]
+        row = [("➜ ", "accent"), (t["name"] + "  ", "title"), (tr(words), key)]
         if t.get("count"):
-            row.append((f" · {t.get('known') or 0}/{t['count']} known", "muted"))
+            row.append((tr(" · {0}/{1} known", t.get('known') or 0, t['count']), "muted"))
         sc = t.get("star_class")
         if sc:
             scoop = bool(re.match(r"^[OBAFGKM](_|$)", sc))
@@ -1611,13 +1638,13 @@ def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, h
         key = "bad" if f["pct"] < 15 else "warn" if f["pct"] < 30 else "text"
         row = [(f"⛽ {f['pct']}%", key)]
         if f.get("to_full_s") is not None:   # while scooping (page.js toFullText)
-            row.append((f" · {to_full_text(f['to_full_s'])} to full", "good"))
+            row.append((tr(" · {0} to full", to_full_text(f['to_full_s'])), "good"))
         if f.get("jumps_max") is not None:
-            row.append((f" · {f['jumps_max']} jump{'' if f['jumps_max'] == 1 else 's'}", "muted"))
+            row.append((tr(" · {0} jump{1}", f['jumps_max'], '' if f['jumps_max'] == 1 else 's'), "muted"))
         if f.get("since_scoop") is not None:
-            row.append((f" · {f['since_scoop']} since scoop", "muted"))
+            row.append((tr(" · {0} since scoop", f['since_scoop']), "muted"))
         if info.get("boost"):
-            row.append((f" · boosted ×{info['boost']}", "good"))
+            row.append((tr(" · boosted ×{0}", info['boost']), "good"))
         rows.append(row)
     u = info.get("unsold") or {}
     warn, urgent = info.get("unsold_levels") or (50_000_000, 250_000_000)
@@ -1627,9 +1654,9 @@ def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, h
         carto = (u.get("carto") or {}).get("estimated_payout") or (u.get("carto") or {}).get("estimated_value")
         bio = (u.get("bio") or {}).get("estimated_value")
         kinds = " · ".join(x for x in (f"🗺 {credits(carto)}" if carto else "", f"🧬 {credits(bio)}" if bio else "") if x)
-        bits = [f"{kinds or credits(total)} aboard"]
+        bits = [tr("{0} aboard", kinds or credits(total))]
         if info.get("rebuy"):
-            bits.append(f"{total / info['rebuy']:.1f}× rebuy")
+            bits.append(tr("{0:.1f}× rebuy", total / info['rebuy']))
         long, short = unsold_age((info.get("since_sale") or {}).get("days"))
         if long:   # written out when the line fits the panel, else short ("2wk2d since sold"): never wrapped
             fits = text_width("⚠ " + " · ".join(bits + [long]), size) <= NOW_W - 2 * PAD
@@ -1642,28 +1669,28 @@ def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, h
         l = info.get("leaving")
         plan = plan_items(l, highlight, bio_min, codex, info.get("plan_first"), skip=info.get("plan_skip") or ()) if info.get("detail_ready") else []
         dest = info.get("destination")
-        right = (f"{credits(info['value_now'])} here", "muted") if info.get("value_now") else None
+        right = (tr("{0} here", credits(info['value_now'])), "muted") if info.get("value_now") else None
         rescan = ((l or {}).get("rescan") or {}).get("bodies") if info.get("detail_ready") else None
         # the target is "next" only when the Next row shows plan[0]: under a rescan it does not, and the target's own
         # line is needed (complete review 2026-10-30: it vanished)
         dest_next = bool(dest and plan and not rescan and plan[0]["body"] == dest)
         if rescan:   # S9-S1: the rescan trip's reason first (the page's Next line)
             n, value = len(rescan), l["rescan"].get("value")
-            row = [("Next: ", "warn"), (f"rescan {n} lost scan{'' if n == 1 else 's'} in the FSS", "warn")]
+            row = [(tr("Next: "), "warn"), (tr("rescan {0} lost scan{1} in the FSS", n, '' if n == 1 else 's'), "warn")]
             row += [(f" ({credits(value)})", "muted")] if value else []
-            row += [(f" · {len(plan)} more", "muted")] if plan else []
+            row += [(tr(" · {0} more", len(plan)), "muted")] if plan else []
             rows.append({"left": row, "right": right})
         elif plan:
             head, detail = plan_parts(plan[0], high_gravity)
-            rows.append({"left": [("Next: ", "warn")] + ([("➜ ", "accent")] if dest_next else []) + head, "right": right})
-            more = [(f" · {len(plan) - 1} more", "muted")] if len(plan) > 1 else []
+            rows.append({"left": [(tr("Next: "), "warn")] + ([("➜ ", "accent")] if dest_next else []) + head, "right": right})
+            more = [(tr(" · {0} more", len(plan) - 1), "muted")] if len(plan) > 1 else []
             if detail or more:
                 rows += flow([("   ", "muted")] + detail + more, NOW_W - 2 * PAD, size, indent="   ")
         else:
-            left = [("checking…", "muted")] if not info.get("detail_ready") \
-                else [("Next: honk", "warn"), (" (FSS discovery scan)", "muted")] if not l or not l.get("honked") \
-                else [(f"Next: {l['unscanned']} bod{'y' if l['unscanned'] == 1 else 'ies'} to find in the FSS", "warn")] if (l.get("unscanned") or 0) > 0 \
-                else [("✓ nothing worth staying for", "good")]
+            left = [(tr("checking…"), "muted")] if not info.get("detail_ready") \
+                else [(tr("Next: honk"), "warn"), (tr(" (FSS discovery scan)"), "muted")] if not l or not l.get("honked") \
+                else [(tr("Next: {0} bod{1} to find in the FSS", l['unscanned'], 'y' if l['unscanned'] == 1 else 'ies'), "warn")] if (l.get("unscanned") or 0) > 0 \
+                else [(tr("✓ nothing worth staying for"), "good")]
             rows.append({"left": left, "right": right})
         if dest and not dest_next:
             it = next((x for x in plan if x["body"] == dest), None)
@@ -1671,8 +1698,8 @@ def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, h
             dls = info.get("destination_ls")
             if isinstance(dls, (int, float)) and not isinstance(dls, bool) and math.isfinite(dls) and dls >= 0:
                 row.append((f" · {ls_short(dls)}", "muted"))
-            row.append((" · worth it" + (f" · {credits(it['per_min'])}/min" if it.get("per_min") else ""), "good") if it
-                       else (" · nothing to do here", "muted"))
+            row.append((tr(" · worth it") + (f" · {credits(it['per_min'])}/min" if it.get("per_min") else ""), "good") if it
+                       else (tr(" · nothing to do here"), "muted"))
             rows.append(row)
     ts, ls = info.get("this_session"), info.get("last_session")
     if ts or ls:
@@ -1681,10 +1708,10 @@ def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, h
         start = _ts(ts.get("start"))
         mins = max(0, int((now - start) // 60)) if start is not None else None
         took = "" if mins is None else f" {mins} min" if mins < 60 else f" {mins // 60} h {mins % 60:02d}"
-        rows += wrap([("This session" + took, "muted")] + [(b, "text") for b in session_bits(ts)]
-                     + [(f"~{credits(ts['found'])} found" if ts.get("found") else "", "accent")], NOW_W - 2 * PAD, size)
+        rows += wrap([(tr("This session") + took, "muted")] + [(b, "text") for b in session_bits(ts)]
+                     + [(tr("~{0} found", credits(ts['found'])) if ts.get("found") else "", "accent")], NOW_W - 2 * PAD, size)
     elif ls:
-        rows += wrap([("Last session", "muted")] + [(b, "text") for b in session_bits(ls)], NOW_W - 2 * PAD, size)
+        rows += wrap([(tr("Last session"), "muted")] + [(b, "text") for b in session_bits(ls)], NOW_W - 2 * PAD, size)
     return text_panel("now", info["name"], rows, pal, width=NOW_W, size=size, subtitle=sub)
 
 
@@ -1732,12 +1759,12 @@ def bio_blocks(detail, bio_min=10_000_000, high_gravity=2.0, codex=True):
         if factor == 5 and not finished:
             head.append((" · 👣×5", "good" if state == "todo" else "muted"))
         right = (f"✓ {credits(sum((o.get('value') or 0) for o in orgs.values()) * factor)}", "good") if finished \
-            else (f"up to {credits(left)}", hue[1]) if left else ("?", hue[1])
+            else (tr("up to {0}", credits(left)), hue[1]) if left else ("?", hue[1])
         rows = [{"left": head, "right": right}]
         for gname in genera:
             o, x = orgs.get(gname), guesses.get(gname)
             if o and o.get("lost"):
-                rows.append({"left": [("   ✗ " + (o.get("species") or gname), "bad"), ("  lost: sample again", "bad")],
+                rows.append({"left": [("   ✗ " + (o.get("species") or gname), "bad"), (tr("  lost: sample again"), "bad")],
                              "right": (credits((o.get("value") or 0) * factor), "bad")})
             elif o and o.get("done"):
                 colour = (o.get("variant") or "").split(" - ")[-1] if " - " in (o.get("variant") or "") else ""
@@ -1751,15 +1778,15 @@ def bio_blocks(detail, bio_min=10_000_000, high_gravity=2.0, codex=True):
         if unknown > 0:
             opts = b.get("bio_options")
             if opts:
-                names = " or ".join(x.get("genus", "?") for x in opts.get("genera") or [] if x.get("genus") not in genera) or "?"
-                rows.append({"left": [(f"   ? {unknown} not DSS'd: ", "muted"), (names, hue[0])],
+                names = tr(" or ").join(x.get("genus", "?") for x in opts.get("genera") or [] if x.get("genus") not in genera) or "?"
+                rows.append({"left": [(tr("   ? {0} not DSS'd: ", unknown), "muted"), (names, hue[0])],
                              "right": (f"{credits((opts.get('low') or 0) * factor)}–{credits((opts.get('high') or 0) * factor)}", hue[1])})
             else:
                 extra = [g for k, g in guesses.items() if k not in genera][:unknown]
                 for x in extra:
                     rows.append(_guess_row(x.get("genus"), x, factor, hue, "   ? ", "≤"))
                 if len(extra) < unknown:
-                    rows.append([(f"   ? {unknown - len(extra)} not DSS'd", "muted")])
+                    rows.append([(tr("   ? {0} not DSS'd", unknown - len(extra)), "muted")])
         blocks.append({"name": b.get("name"), "state": state, "dist": b.get("dist_ls") if b.get("dist_ls") is not None else 1e12,
                        "rows": rows})
     blocks.sort(key=lambda k: ({"todo": 0, "under": 1, "done": 2}[k["state"]], k["dist"]))
@@ -1774,7 +1801,7 @@ def _guess_row(genus, x, factor, hue, indent, prefix):
     if mark:
         left.append(("  " + mark, "good" if mark.startswith("✪") else "accent"))
     elif x.get("variants"):
-        left.append(("  " + " or ".join(v.split(" - ")[-1] for v in x["variants"]), "muted"))
+        left.append(("  " + tr(" or ").join(v.split(" - ")[-1] for v in x["variants"]), "muted"))
     return {"left": left, "right": (prefix + credits((x.get("value") or 0) * factor), hue[1]) if x.get("value") else ("", "muted")}
 
 
@@ -1797,16 +1824,16 @@ def bio_panel(detail, pal, size="normal", bio_min=10_000_000, high_gravity=2.0, 
         shown.append(b)
     rows = [r for b in shown for r in b["rows"]]
     rows.append("rule")
-    foot = [("Sampled ", "muted"), (f"{tot['done']}/{tot['signals']}", "good" if tot["done"] >= tot["signals"] else "text")]
+    foot = [(tr("Sampled "), "muted"), (f"{tot['done']}/{tot['signals']}", "good" if tot["done"] >= tot["signals"] else "text")]
     if tot["left"]:
-        foot += [(" · left ", "muted"), (credits(tot["left"]), "accent")]
+        foot += [(tr(" · left "), "muted"), (credits(tot["left"]), "accent")]
     if tot["under"]:
-        foot.append((f" · {tot['under']} under your level", "muted"))
+        foot.append((tr(" · {0} under your level", tot['under']), "muted"))
     if len(shown) < len(blocks):
-        foot.append((f" · {len(blocks) - len(shown)} more", "muted"))
+        foot.append((tr(" · {0} more", len(blocks) - len(shown)), "muted"))
     rows += flow(foot, BIO_W - 2 * PAD, size)
-    return text_panel("bio", "Bio signals", rows, pal, width=BIO_W, size=size,
-                      subtitle=f"{len(blocks)} bod{'y' if len(blocks) == 1 else 'ies'} · {tot['signals']} signal{'' if tot['signals'] == 1 else 's'}")
+    return text_panel("bio", tr("Bio signals"), rows, pal, width=BIO_W, size=size,
+                      subtitle=tr("{0} bod{1} · {2} signal{3}", len(blocks), 'y' if len(blocks) == 1 else 'ies', tot['signals'], '' if tot['signals'] == 1 else 's'))
 
 
 # ---- the Alerts panel (S26): the page's alert cards, for a few seconds ----
@@ -1875,9 +1902,13 @@ def alerts_panel(alerts, pal, size="normal", now=None):
         if i:
             y += 4
         top = y
-        items.append(runs(PAD, y, [(fit(a["title"], room, size), pal["bad"] if a["danger"] else pal["text"], size, True)]))
+        title = tr(a["title"])
+        category = tr("alert:" + a["kind"]) if is_chinese() else ""
+        if category and not category.startswith("alert:") and title == a["title"] and category != title:
+            title = f"{category} · {title}"
+        items.append(runs(PAD, y, [(fit(title, room, size), pal["bad"] if a["danger"] else pal["text"], size, True)]))
         y += lh
-        rows = ["".join(t for t, _ in row) for row in wrap([(w, "muted") for w in a["body"].split()], room, size, sep=" ")]
+        rows = ["".join(t for t, _ in row) for row in wrap([(w, "muted") for w in tr(a["body"]).split()], room, size, sep=" ")]
         if len(rows) > ALERT_BODY_ROWS:   # the rest joins the last row, cut there with …
             rows = rows[:ALERT_BODY_ROWS - 1] + [" ".join(rows[ALERT_BODY_ROWS - 1:])]
         for s in rows:
@@ -1900,19 +1931,19 @@ def test_panels(pal, size="normal", radar_range=800):
     sizes = size if isinstance(size, dict) else {}
     one = size if isinstance(size, str) else "normal"
     system = text_panel("system", "Test Sector AB-C d1-2", [
-        {"left": [("A 3 ", "title"), ("Water world, terraformable", "text")], "right": ("TO MAP 2.4M", "warn")},
-        {"left": [("B 1 ", "title"), ("Bacterium · Stratum", "text")], "right": ("TO LAND 19.0M", "warn")},
-        {"left": [("A 1 ", "title"), ("High metal content", "muted")], "right": ("MAPPED", "good")},
+        {"left": [("A 3 ", "title"), (tr("Water world, terraformable"), "text")], "right": (tr("TO MAP 2.4M"), "warn")},
+        {"left": [("B 1 ", "title"), ("Bacterium · Stratum", "text")], "right": (tr("TO LAND 19.0M"), "warn")},
+        {"left": [("A 1 ", "title"), (tr("High metal content"), "muted")], "right": (tr("MAPPED"), "good")},
         "rule",
-        [("Left here: ", "muted"), ("21.4M", "accent"), (" · 9 bodies not listed", "muted")],
-    ], pal, width=420, size=sizes.get("system", one), subtitle="test panel")
+        [(tr("Left here: "), "muted"), ("21.4M", "accent"), (tr(" · 9 bodies not listed"), "muted")],
+    ], pal, width=420, size=sizes.get("system", one), subtitle=tr("test panel"))
     # the Target panel's system (a body you are at or have targeted shows as the body panel did)
     body = target_system_panel({"name": "Test Sector AB-C d1-3", "status": "partial", "known": 3, "count": 12,
                                 "edsm": {"known": 5, "count": 12}, "star_class": "N", "remaining": 4,
                                 "hop": {"ly": 38.2, "fuel": 2.9, "left": 3, "reach": True},
                                 "value": {"carto": 12_300_000, "bio": 40_000_000}, "notable": {"WW": 1, "T": 2}}, pal,
                                sizes.get("body", one))
-    body["items"][0]["runs"].append(["  test panel", pal["muted"], sizes.get("body", one), False])
+    body["items"][0]["runs"].append([tr("  test panel"), pal["muted"], sizes.get("body", one), False])
     strip = strip_panel({"name": "Test Sector AB-C d1-2", "region": "Inner Orion Spur", "sol_ly": 5411, "star": "K",
                          "found": 12, "total": 14, "honked": True, "value_now": 2_100_000, "value_max": 35_100_000,
                          "first": True, "firsts": 12, "mapped": 3, "planets": 11, "in_spansh": False}, pal, sizes.get("strip", one))
@@ -1926,7 +1957,7 @@ def test_panels(pal, size="normal", radar_range=800):
                           "gravity": 0.42, "atmosphere": "Neon", "codex_galaxy": True},
                          {"body": "B 2", "genera": ["Bacterium"], "partial": {}, "potential": 12_000_000, "factor": 1, "dist_ls": 70}]},
                      "this_session": {"start": None, "jumps": 28, "ly": 1540, "firsts": 12, "samples": 6}}, pal, sizes.get("now", one))
-    now["items"][0]["runs"].append(["  test panel", pal["muted"], sizes.get("now", one), False])
+    now["items"][0]["runs"].append([tr("  test panel"), pal["muted"], sizes.get("now", one), False])
     bio = bio_panel({"bodies": [
         {"name": "B 1", "type": "Planet", "bio": 2, "gravity": 0.42, "dist_ls": 50, "genera": ["Stratum", "Bacterium"],
          "value_parts": {"bio_left": 20_000_000, "bio_factor": 1},
@@ -1940,10 +1971,10 @@ def test_panels(pal, size="normal", radar_range=800):
          "value_parts": {"bio_left": 0, "bio_factor": 5},
          "organics": [{"genus": "Bacterium", "species": "Bacterium Acies", "variant": "Bacterium Acies - Cyan", "samples": 3,
                        "done": True, "value": 1_000_000}]}]}, pal, sizes.get("bio", one))
-    bio["items"][0]["runs"].append(["  test panel", pal["muted"], sizes.get("bio", one), False])
-    alerts = alerts_panel([{"kind": "find", "title": "B 1: Earth-like world (test panel)", "body": "2.4M cr scanned and mapped",
+    bio["items"][0]["runs"].append([tr("  test panel"), pal["muted"], sizes.get("bio", one), False])
+    alerts = alerts_panel([{"kind": "find", "title": tr("B 1: Earth-like world (test panel)"), "body": tr("2.4M cr scanned and mapped"),
                             "danger": False, "t": 0},
-                           {"kind": "hull", "title": "Interdicted", "body": "you submitted", "danger": True, "t": 0}], pal, sizes.get("alerts", one), now=0)
+                           {"kind": "hull", "title": tr("Interdicted"), "body": tr("you submitted"), "danger": True, "t": 0}], pal, sizes.get("alerts", one), now=0)
     return [system, body, radar_test(pal, sizes.get("radar", one), radar_range), strip, now, bio, alerts]
 
 

@@ -15428,6 +15428,7 @@ document.getElementById("uploadsBox").addEventListener("click", async e => {
 });
 // Settings -> In-game overlay (data.overlay: State.overlay_info): the switches, whether a window is drawing, the test
 // panels and Arrange mode, and each panel's place, size and transparency (POST api/overlay, api/overlay/layout)
+const ovText = (key, english, values) => esc(uiText("overlay." + key, english, values));
 const OV_THEMES = ["default", "lcars", "elite", "babylon5", "narn", "minbari", "centauri", "vorlon", "shadow", "sith", "alliance", "dark"];
 // "body" is the Target panel (D1): its id stayed, so the Body panel's place and size carry over
 const OV_PANELS = [["system", "System", "the bodies worth your time, in supercruise"],
@@ -15440,19 +15441,19 @@ const OV_PANELS = [["system", "System", "the bodies worth your time, in supercru
 // the panel table's headings, short so the table fits the Settings dialog (the author, 2026-10-14); the full wording on
 // hover. Combat and Docked sit under "Hide in mode": a ticked box hides the panel in that mode
 const OV_HEADS = (() => {
-  const th = (text, title, attrs = "") => `<th${attrs} title="${title}">${text}</th>`, r2 = ` rowspan="2"`;
-  return `<tr>${th("Panel", "tick a panel to show it; hover its name for what it shows", r2)}` +
-    th("Hide in mode", "a ticked box hides the panel in that mode", ` colspan="3" class="ovgrp"`) +
-    th("Corner", "placed from: the corner of the game window (or the middle of its top or bottom edge) it is kept from", r2) +
-    th("X %", "across: how far in from that corner's side, in % of the game window's width", r2) +
-    th("Y %", "down: how far in from that corner's top or bottom, in % of the game window's height", r2) +
-    th("Size %", "its size, in % (multiplied with All Panels' Scale); under it, how tall its smallest text comes out in the game window (shown while the overlay window draws): never under 9 px", r2) +
-    th("Text", "its text size: small, normal or large, or as all panels (All Panels' Text Size above)", r2) +
-    th("BG %", "background: its background's opacity, in % (0: text only)", r2) +
-    th("Opac. %", "opacity: the whole panel's, in %", r2) + `<th${r2}></th></tr><tr>` +
-    th("Combat", "the HUD in combat mode (analysis only): ticked, hidden in your ship while the HUD is in combat mode, shown only in analysis mode (in the SRV, on foot and over the galaxy map it shows as the others)") +
-    th("Docked", "ticked: hidden while docked (the ship at a station, a carrier or a port, or you on foot in a station, hangar or social space); the Target panel still shows over the galaxy map") +
-    th("Foot", "ticked: hidden on foot (in a station or on a planet's surface)") + `</tr>`;
+  const th = (key, text, title, attrs = "") => `<th${attrs} title="${ovText("headHint." + key, title)}">${ovText("head." + key, text)}</th>`, r2 = ` rowspan="2"`;
+  return `<tr>${th("panel", "Panel", "tick a panel to show it; hover its name for what it shows", r2)}` +
+    th("hide", "Hide in mode", "a ticked box hides the panel in that mode", ` colspan="3" class="ovgrp"`) +
+    th("corner", "Corner", "placed from: the corner of the game window (or the middle of its top or bottom edge) it is kept from", r2) +
+    th("x", "X %", "across: how far in from that corner's side, in % of the game window's width", r2) +
+    th("y", "Y %", "down: how far in from that corner's top or bottom, in % of the game window's height", r2) +
+    th("size", "Size %", "its size, in % (multiplied with All Panels' Scale); under it, how tall its smallest text comes out in the game window (shown while the overlay window draws): never under 9 px", r2) +
+    th("text", "Text", "its text size: small, normal or large, or as all panels (All Panels' Text Size above)", r2) +
+    th("bg", "BG %", "background: its background's opacity, in % (0: text only)", r2) +
+    th("opacity", "Opac. %", "opacity: the whole panel's, in %", r2) + `<th${r2}></th></tr><tr>` +
+    th("combat", "Combat", "the HUD in combat mode (analysis only): ticked, hidden in your ship while the HUD is in combat mode, shown only in analysis mode (in the SRV, on foot and over the galaxy map it shows as the others)") +
+    th("docked", "Docked", "ticked: hidden while docked (the ship at a station, a carrier or a port, or you on foot in a station, hangar or social space); the Target panel still shows over the galaxy map") +
+    th("foot", "Foot", "ticked: hidden on foot (in a station or on a planet's surface)") + `</tr>`;
 })();
 const OV_CORNERS = {nw: "top left", n: "top centre", ne: "top right", sw: "bottom left", s: "bottom centre", se: "bottom right"};
 let overlayDrawn = "", overlayNote = "";
@@ -15461,23 +15462,22 @@ function overlayStatusHtml(o) {
   const r = o.runner;
   // the window runs: what the header's pill says (S8), in words
   const p = r && ["running", "off"].includes(r.state) ? ovPillState(o, ovPillFocus(TABLET, true)) : null;
-  if (p) return `<span class="${{ok: "ok", wait: "unk", bad: "bad"}[p.level]}">${p.text}: ${esc(p.why)}</span>`;
-  if (o.window) return `<span class="ok">the overlay window is drawing</span>`;
-  if (!r) return `<span class="unk">the overlay needs Outrider on the game PC</span>`;
+  if (p) return `<span class="${{ok: "ok", wait: "unk", bad: "bad"}[p.level]}">${esc(p.text)}: ${esc(p.why)}</span>`;
+  if (o.window) return `<span class="ok">${ovText("drawing", "the overlay window is drawing")}</span>`;
+  if (!r) return `<span class="unk">${ovText("needGamePc", "the overlay needs Outrider on the game PC")}</span>`;
   const st = r.state;
   // PyQt6 is installed by Outrider when the overlay is on (and by the launchers at start): no button for it
-  if (st === "no_qt") return `<span class="warnc">the overlay window needs PyQt6: Outrider installs it in its own venv while the overlay is on</span>`;
-  if (st === "installing") return `<span class="unk">installing PyQt6 in Outrider's venv for the overlay window… (about 100 MB, a minute or two)</span>`;
-  if (st === "install_failed") return `<span class="bad">installing PyQt6 failed: ${esc(r.why || "?")}</span> ` +
-    `<span class="unk">(switch the overlay off and on to try again)</span>`;
-  if (st === "starting") return `<span class="unk">starting the overlay window…</span>`;
-  if (st === "running") return `<span class="unk">the overlay window is running, waiting for the game's window</span>`;
-  if (st === "restarting") return `<span class="warnc">the overlay window: ${esc(r.why || "it stopped")}</span>`;
-  if (st === "failed") return `<span class="bad">the overlay window: ${esc(r.why || "it stopped")}</span>`;
-  return `<span class="unk">the overlay window starts when the overlay is on (or for the test panels)</span>`;
+  if (st === "no_qt") return `<span class="warnc">${ovText("noQt", "the overlay window needs PyQt6: Outrider installs it in its own venv while the overlay is on")}</span>`;
+  if (st === "installing") return `<span class="unk">${ovText("installingQt", "installing PyQt6 in Outrider's venv for the overlay window… (about 100 MB, a minute or two)")}</span>`;
+  if (st === "install_failed") return `<span class="bad">${ovText("installFailed", "installing PyQt6 failed: {reason}", {reason: r.why || "?"})}</span> ` +
+    `<span class="unk">${ovText("retryQt", "(switch the overlay off and on to try again)")}</span>`;
+  if (st === "starting") return `<span class="unk">${ovText("starting", "starting the overlay window…")}</span>`;
+  if (st === "running") return `<span class="unk">${ovText("running", "the overlay window is running, waiting for the game's window")}</span>`;
+  if (st === "restarting" || st === "failed") return `<span class="${st === "failed" ? "bad" : "warnc"}">${ovText("windowIssue", "the overlay window: {reason}", {reason: r.why || uiText("overlay.stopped", "it stopped")})}</span>`;
+  return `<span class="unk">${ovText("startsWhen", "the overlay window starts when the overlay is on (or for the test panels)")}</span>`;
 }
 function overlayHtml(o) {
-  if (!o) return `<div class="unk">not known yet</div>`;
+  if (!o) return `<div class="unk">${ovText("unknown", "not known yet")}</div>`;
   const opt = (vals, cur, label = v => v) => vals.map(v => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(label(v))}</option>`).join("");
   const pct = v => Math.round(v * 100);
   const lay = o.layout || {};
@@ -15489,57 +15489,60 @@ function overlayHtml(o) {
     const t = tpx[id];
     if (!t) return "";
     if (t.held) heldBy.push(name);
-    return t.held ? `<div class="ovpx warnc" title="held at ${floor} px: your screen is too small to go lower">held at ${t.px} px</div>`
-      : `<div class="ovpx unk" title="its smallest text in the game window at these sizes">≈ ${t.px} px text</div>`;
+    return t.held ? `<div class="ovpx warnc" title="${ovText("floorHelp", "held at {floor} px: your screen is too small to go lower", {floor})}">${ovText("floor", "held at {px} px", {px: t.px})}</div>`
+      : `<div class="ovpx unk" title="${ovText("pxHelp", "its smallest text in the game window at these sizes")}">${ovText("px", "≈ {px} px text", {px: t.px})}</div>`;
   };
-  const rows = OV_PANELS.map(([id, name, what]) => {
+  const rows = OV_PANELS.map(([id, englishName, what]) => {
+    const name = uiText("overlay.panel." + id, englishName);
     const e = lay[id] || {}, on = !!(o.panels || {})[id];
-    const num = (k, v, min, max, title) => `<td><input type="number" data-ovlay="${id}" data-k="${k}" min="${min}" max="${max}" step="1" value="${v}" title="${title}"></td>`;
+    const num = (k, v, min, max, title) => `<td><input type="number" data-ovlay="${id}" data-k="${k}" min="${min}" max="${max}" step="1" value="${v}" title="${ovText("number." + k, title)}"></td>`;
     // each panel's own row: its on/off box (what it shows on hover), then where it goes; a panel switched off is dimmed
     // then whether it hides in your ship while the HUD is in combat mode (analysis only, D2a) and while docked (the author,
     // 2026-10-14: the radar has no box, it shows only on a body's surface); data-find: Find a setting finds them by key
-    const docked = id === "radar" ? `<td class="ovana unk" title="the radar shows only on or low over a body, never while docked">–</td>`
-      : `<td class="ovana"><input type="checkbox" data-ovdocked="${id}" data-find="overlay.hide_docked"${dock.has(id) ? " checked" : ""} title="${esc(name)}: hidden while docked${id === "body" ? " (still shown over the galaxy map)" : ""}"></td>`;
-    const onFoot = `<td class="ovana"><input type="checkbox" data-ovfoot="${id}" data-find="overlay.hide_on_foot"${foot.has(id) ? " checked" : ""} title="${esc(name)}: hidden on foot"></td>`;
-    return `<tr class="${on ? "" : "ovoff"}"><th><label title="${esc(what)}" data-find="overlay.${id === "radar" ? "radar" : id + "_panel"}"><input type="checkbox" data-ovpanel="${id}"${on ? " checked" : ""}> ${esc(name)}</label></th>` +
-      `<td class="ovana"><input type="checkbox" data-ovanalysis="${id}" data-find="overlay.analysis_only"${ana.has(id) ? " checked" : ""} title="${esc(name)}: hidden in your ship while the HUD is in combat mode (shown only in analysis mode)"></td>${docked}${onFoot}<td><select data-ovlay="${id}" data-k="corner" title="the corner of the game window it is placed from">${opt(Object.keys(OV_CORNERS), e.corner, c => OV_CORNERS[c])}</select></td>` +
+    const docked = id === "radar" ? `<td class="ovana unk" title="${ovText("radarDockHelp", "the radar shows only on or low over a body, never while docked")}">–</td>`
+      : `<td class="ovana"><input type="checkbox" data-ovdocked="${id}" data-find="overlay.hide_docked"${dock.has(id) ? " checked" : ""} title="${ovText("rowDocked", "{panel}: hidden while docked", {panel: name})}${id === "body" ? ovText("rowMap", " (still shown over the galaxy map)") : ""}"></td>`;
+    const onFoot = `<td class="ovana"><input type="checkbox" data-ovfoot="${id}" data-find="overlay.hide_on_foot"${foot.has(id) ? " checked" : ""} title="${ovText("rowFoot", "{panel}: hidden on foot", {panel: name})}"></td>`;
+    return `<tr class="${on ? "" : "ovoff"}"><th><label title="${ovText("panelHint." + id, what)}" data-find="overlay.${id === "radar" ? "radar" : id + "_panel"}"><input type="checkbox" data-ovpanel="${id}"${on ? " checked" : ""}> ${esc(name)}</label></th>` +
+      `<td class="ovana"><input type="checkbox" data-ovanalysis="${id}" data-find="overlay.analysis_only"${ana.has(id) ? " checked" : ""} title="${ovText("rowCombat", "{panel}: hidden in your ship while the HUD is in combat mode (shown only in analysis mode)", {panel: name})}"></td>${docked}${onFoot}<td><select data-ovlay="${id}" data-k="corner" title="${ovText("tableCornerHelp", "the corner of the game window it is placed from")}">${opt(Object.keys(OV_CORNERS), e.corner, c => uiText("overlay.option." + c, OV_CORNERS[c]))}</select></td>` +
       num("x", pct(e.x || 0), 0, 95, "how far in from that corner's side, in % of the game window's width") +
       num("y", pct(e.y || 0), 0, 95, "how far in from that corner's top or bottom, in % of the game window's height") +
       num("scale", pct(e.scale || 1), 20, 250, "its size, in % (multiplied with All Panels' Scale)").replace("</td>", sizeFig(id, name) + "</td>") +
-      `<td><select data-ovlay="${id}" data-k="text" title="${esc(name)}: its text size">${opt(["", "small", "normal", "large"], e.text || "", v => v || "as all panels")}</select></td>` +
+      `<td><select data-ovlay="${id}" data-k="text" title="${ovText("rowText", "{panel}: its text size", {panel: name})}">${opt(["", "small", "normal", "large"], e.text || "", v => v ? uiText("overlay.option." + v, v) : uiText("overlay.inherit", "as all panels"))}</select></td>` +
       num("bg", pct(e.bg ?? 0.65), 0, 100, "its background's opacity, in % (0: text only)") +
       num("alpha", pct(e.alpha ?? 1), 10, 100, "the whole panel's opacity, in %") +
-      `<td><a href="#" data-ovreset="${id}" title="reset: back to where it started" aria-label="reset">↺</a></td></tr>`;
+      `<td><a href="#" data-ovreset="${id}" title="${ovText("resetHelp", "reset: back to where it started")}" aria-label="${ovText("reset", "reset")}">↺</a></td></tr>`;
   }).join("");
-  return `<label class="mod" data-find="overlay.enabled"><input type="checkbox" data-ov="enabled"${o.enabled ? " checked" : ""}> <b>Show the overlay</b> <span class="hint">the panels below, when they have something to say</span></label>` +
+  return `<label class="mod" data-find="overlay.enabled"><input type="checkbox" data-ov="enabled"${o.enabled ? " checked" : ""}> <b>${ovText("visible", "Show the overlay")}</b> <span class="hint">${ovText("visibleHelp", "the panels below, when they have something to say")}</span></label>` +
     `<div class="hint">${overlayStatusHtml(o)}</div>` +
+    `<label class="mod" data-find="overlay.language"><b>${ovText("language", "Overlay language")}</b> <select data-ov="language">${opt(["en", "zh-CN"], o.language || "en", v => v === "en" ? "English" : "简体中文")}</select> ` +
+    `<span class="hint">${ovText("languageHelp", "Changes the in-game panels immediately. Saved on the game PC.")}</span></label>` +
     // S25: with it on the overlay stays over the game while another window is active, unless other windows cover it
-    `<label class="mod" data-find="overlay.show_inactive"><input type="checkbox" data-ov="show_inactive"${o.show_inactive ? " checked" : ""}> Keep showing when Elite is not the active window ` +
-    `<span class="hint">still hidden while other windows cover the game (a native Wayland window is not seen)</span></label>` +
+    `<label class="mod" data-find="overlay.show_inactive"><input type="checkbox" data-ov="show_inactive"${o.show_inactive ? " checked" : ""}> ${ovText("inactive", "Keep showing when Elite is not the active window")} ` +
+    `<span class="hint">${ovText("inactiveHelp", "still hidden while other windows cover the game (a native Wayland window is not seen)")}</span></label>` +
     // #12: the pad diagram while docking at a starport or carrier, in the Surface radar's place and on Now
     // #1 (the author, 2026-10-15): nothing over the game while it locks the mouse
-    `<label class="mod" data-find="overlay.hide_mouse_lock"><input type="checkbox" data-ov="hide_mouse_lock"${o.hide_mouse_lock ? " checked" : ""}> Hide the overlay on foot and in the DSS ` +
-    `<span class="hint">overlays can break mouse lock in these situations on some systems</span></label>` +
-    `<label class="mod" data-find="overlay.pad_diagram"><input type="checkbox" data-ov="pad_diagram"${o.pad_diagram !== false ? " checked" : ""}> Show the pad diagram while docking ` +
-    `<span class="hint">at a starport or carrier, under PAD 34 in the Surface radar's place and on Now (off: the number and where it is, in words)</span></label>` +
-    // one control row (the author, 2026-10-14): "All Panels: Theme [ ] Text Size [ ] Scale [100 %]", the two buttons on
+    `<label class="mod" data-find="overlay.hide_mouse_lock"><input type="checkbox" data-ov="hide_mouse_lock"${o.hide_mouse_lock ? " checked" : ""}> ${ovText("hideMouse", "Hide the overlay on foot and in the DSS")} ` +
+    `<span class="hint">${ovText("hideMouseHelp", "overlays can break mouse lock in these situations on some systems")}</span></label>` +
+    `<label class="mod" data-find="overlay.pad_diagram"><input type="checkbox" data-ov="pad_diagram"${o.pad_diagram !== false ? " checked" : ""}> ${ovText("pad", "Show the pad diagram while docking")} ` +
+    `<span class="hint">${ovText("padHelp", "at a starport or carrier, under PAD 34 in the Surface radar's place and on Now (off: the number and where it is, in words)")}</span></label>` +
+    // One row for all panel controls, with the two buttons beneath it.
     // a line of their own under it, at its left (page.css .ovbtns)
-    `<div class="mod ovctl" data-find="overlay.theme overlay.text_size overlay.panel_scale text size all panels"><b>All Panels:</b> <label>Theme <select data-ov="theme">${opt(OV_THEMES, o.theme)}</select></label>` +
-    `<label title="every panel's text, unless its Text column says otherwise">Text Size <select data-ov="text_size">${opt(["small", "normal", "large"], o.text_size)}</select></label>` +
-    `<label title="all panels' size, in % (20 to 250), multiplied with each panel's own Size % (100 % here: each panel at its own size; 50 % here and 50 % on a panel: 25 %); Ctrl + wheel over a panel in Arrange mode">Scale <input type="number" data-ov="panel_scale" min="20" max="250" step="5" value="${o.panel_scale ?? 100}"> %</label>` +
-    `<span class="ovbtns"><button type="button" class="try" data-ovact="test">${o.test ? `test panels: ${o.test} s` : "▶ Show test panels"}</button>` +
-    `<button type="button" class="try" data-ovact="arrange">${o.arrange ? `✓ Done arranging (${Math.ceil(o.arrange / 60)} min left)` : "✥ Arrange panels"}</button></span></div>` +
+    `<div class="mod ovctl" data-find="overlay.theme overlay.text_size overlay.panel_scale text size all panels"><b>${ovText("allPanels", "All Panels:")}</b> <label>${ovText("theme", "Theme")} <select data-ov="theme">${opt(OV_THEMES, o.theme, v => uiText("overlay.option." + v, v))}</select></label>` +
+    `<label title="${ovText("topTextHelp", "every panel's text, unless its Text column says otherwise")}">${ovText("textSize", "Text Size")} <select data-ov="text_size">${opt(["small", "normal", "large"], o.text_size, v => uiText("overlay.option." + v, v))}</select></label>` +
+    `<label title="${ovText("scaleHelp", "all panels' size, in % (20 to 250), multiplied with each panel's own Size % (100 % here: each panel at its own size; 50 % here and 50 % on a panel: 25 %); Ctrl + wheel over a panel in Arrange mode")}">${ovText("scale", "Scale")} <input type="number" data-ov="panel_scale" min="20" max="250" step="5" value="${o.panel_scale ?? 100}"> %</label>` +
+    `<span class="ovbtns"><button type="button" class="try" data-ovact="test">${o.test ? ovText("testActive", "test panels: {seconds} s", {seconds: o.test}) : ovText("test", "▶ Show test panels")}</button>` +
+    `<button type="button" class="try" data-ovact="arrange">${o.arrange ? ovText("arrangeActive", "✓ Done arranging ({minutes} min left)", {minutes: Math.ceil(o.arrange / 60)}) : ovText("arrange", "✥ Arrange panels")}</button></span></div>` +
     // the system panel's time and the radar's range (the author, 2026-10-23: only in the config file before)
-    `<div class="mod ovctl" data-find="overlay.system_seconds overlay.radar_range"><label title="how long the System panel stays after you arrive, in seconds (0 to 3600; 0: while you are in supercruise in that system)">System panel stays ` +
+    `<div class="mod ovctl" data-find="overlay.system_seconds overlay.radar_range"><label title="${ovText("timeHelp", "how long the System panel stays after you arrive, in seconds (0 to 3600; 0: while you are in supercruise in that system)")}">${ovText("systemSeconds", "System panel stays")} ` +
     `<input type="number" data-ov="system_seconds" min="0" max="3600" step="1" value="${o.system_seconds ?? 0}"> s</label>` +
-    `<label title="metres from the Surface radar's centre to its edge (100 to 20000; it widens to fit a colony ring)">Radar range ` +
+    `<label title="${ovText("radarHelp", "metres from the Surface radar's centre to its edge (100 to 20000; it widens to fit a colony ring)")}">${ovText("radarRange", "Radar range")} ` +
     `<input type="number" data-ov="radar_range" min="100" max="20000" step="50" value="${o.radar_range ?? 800}"> m</label></div>` +
     // #24 (Hiner399): the strip's distance, from Sol or a system of your own
-    `<div class="mod ovctl" data-find="overlay.strip_reference reference system"><label title="the System Strip's distance: to this system instead of Sol (an expedition's end, your home system); empty: Sol">Strip's distance to ` +
+    `<div class="mod ovctl" data-find="overlay.strip_reference reference system"><label title="${ovText("referenceHelp", "the System Strip's distance: to this system instead of Sol (an expedition's end, your home system); empty: Sol")}">${ovText("reference", "Strip's distance to")} ` +
     `<input type="text" data-ovref maxlength="100" spellcheck="false" placeholder="Sol" value="${esc(o.strip_reference || "")}"></label>` +
-    (o.strip_reference_known === false ? `<span class="hint warnc">not found: the strip says Sol</span>` : "") + `</div>` +
+    (o.strip_reference_known === false ? `<span class="hint warnc">${ovText("referenceMiss", "not found: the strip says Sol")}</span>` : "") + `</div>` +
     `<div class="ovwrap" data-find-block="panels"><table class="ovlay"><thead>${OV_HEADS}</thead><tbody>${rows}</tbody></table></div>` +
-    (heldBy.length ? `<div class="hint ovheld">${esc(heldBy.join(", "))}: held at ${floor} px: your screen is too small to go lower</div>` : "") +
+    (heldBy.length ? `<div class="hint ovheld">${esc(heldBy.join(", "))}: ${ovText("floorHelp", "held at {floor} px: your screen is too small to go lower", {floor})}</div>` : "") +
     `<div class="hint" id="overlayMsg">${esc(overlayNote)}</div>`;
 }
 // A popup while Outrider installs PyQt6 for the overlay window (the author, 2026-10-10), then its outcome for a few
@@ -15553,12 +15556,12 @@ function renderOverlayInstall(o) {
   clearTimeout(ovInstallTimer);
   if (st === "installing") {
     el.className = ""; el.hidden = false;
-    el.innerHTML = `<span class="spin">⟳</span>Installing PyQt6 in Outrider's venv for the in-game overlay… <span class="unk">about 100 MB, a minute or two; nothing system-wide</span>`;
+    el.innerHTML = `<span class="spin">⟳</span>${ovText("popupInstalling", "Installing PyQt6 in Outrider's venv for the in-game overlay…")} <span class="unk">${ovText("popupSize", "about 100 MB, a minute or two; nothing system-wide")}</span>`;
   } else if (was === "installing") {
     const failed = st === "install_failed";
     el.className = failed ? "bad" : ""; el.hidden = false;
-    el.innerHTML = failed ? `Installing PyQt6 failed: <span class="unk">see Settings → In-game overlay</span>`
-                          : `✓ PyQt6 installed in Outrider's venv: <span class="unk">the overlay window is starting</span>`;
+    el.innerHTML = failed ? `Installing PyQt6 failed: <span class="unk">${ovText("popupSeeSettings", "see Settings → In-game overlay")}</span>`
+                          : `✓ PyQt6 installed in Outrider's venv: <span class="unk">${ovText("popupStarting", "the overlay window is starting")}</span>`;
     ovInstallTimer = setTimeout(() => { el.hidden = true; }, OV_INSTALL_DONE_MS);
   } else el.hidden = true;
 }
@@ -17073,11 +17076,12 @@ function ovPillState(o, focused) {
   if (!p || !OV_PILL[p.state]) return null;
   let level = p.state, why = p.why || "";
   if (p.code === "behind") {
-    if (focused) why = "Elite is behind this page";
+    if (focused) why = uiText("overlay.health.behindPage", "Elite is behind this page");
     else level = "bad";
   }
   const [mark, cls] = OV_PILL[level];
-  return {text: `overlay ${mark}`, cls, why, level};
+  if (!(p.code === "behind" && focused)) why = uiText("overlay.health." + p.code, why, {reason: why});
+  return {text: uiText("overlay.pill", "overlay {mark}", {mark}), cls, why, level};
 }
 // whether "behind" means behind this page: only a page on the game PC can be what covers the game. A tablet is another
 // device: its own focus says nothing of the PC's windows (complete review 2026-10-30: it said "Elite is behind this page"

@@ -14,9 +14,16 @@ import unittest
 
 from support import ed_outrider  # also puts the repository root on sys.path
 import outrider.overlay as O  # noqa: E402
+from outrider.overlay_i18n import using_language  # noqa: E402
 
 
 class Settings(unittest.TestCase):
+    def test_language_in_old_and_new_configs(self):
+        self.assertEqual(O.overlay_settings({})["overlay"]["language"], "en")
+        self.assertEqual(O.overlay_settings({"overlay": {"language": "zh-CN"}})["overlay"]["language"], "zh-CN")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(O.overlay_settings({"overlay": {"language": ["zh-CN"]}})["overlay"]["language"], "en")
+
     def test_defaults_and_bad_values(self):
         self.assertEqual(O.overlay_settings({})["overlay"], O.DEFAULTS)
         self.assertEqual(O.overlay_settings({"overlay": {"strip_reference": "  Beagle   Point "}})["overlay"]["strip_reference"], "Beagle Point")
@@ -1149,6 +1156,39 @@ class Server(unittest.TestCase):
         s.overlay_cfg["strip_reference"] = "Typed In The File"
         self.assertIsNone(s.overlay_strip_info(j.pos)["reference"])
         self.assertFalse(s.overlay_info(now=1)["strip_reference_known"])
+
+    def test_language_changes_the_draw_list_and_survives_restart(self):
+        s = self.state
+        s.overlay_test_until = 2000
+        english = s.overlay_view(now=1000, window=False)
+        self.assertEqual(english["language"], "en")
+        self.assertTrue(any("TO MAP" in line for line in texts(english["panels"][0])))
+        result, status = s.overlay_set({"language": "zh-CN"}, now=1000)
+        self.assertEqual((status, result["language"], result.get("note")), (200, "zh-CN", None))
+        chinese = s.overlay_view(since=english["version"], now=1000, window=False)
+        self.assertEqual(chinese["language"], "zh-CN")
+        self.assertEqual([p["id"] for p in chinese["panels"]], [p["id"] for p in english["panels"]])
+        panel_text = "\n".join(line for p in chinese["panels"] for line in texts(p))
+        for term in ("待绘图", "已部分扫描", "生物信号", "第 2／3 次采样",
+                     "Test Sector AB-C d1-2", "Inner Orion Spur", "Stratum Tectonicas"):
+            self.assertIn(term, panel_text)
+        self.assertNotIn("TO MAP", panel_text)
+        self.assertEqual(s.overlay_view(since=chinese["version"], now=1000, window=False),
+                         {"same": True, "version": chinese["version"]})
+        self.assertEqual(s.overlay_set({"language": "fr"}, now=1000)[1], 400)
+        with open(s.config_path, encoding="utf-8") as f:
+            self.assertIn('language = "zh-CN"', f.read())
+        self.assertIn("Bio signals", "\n".join(texts(O.test_panels(O.palette())[-2])))
+
+    def test_chinese_width_and_docking_only_translate_interface_words(self):
+        with using_language("zh-CN"):
+            self.assertGreater(O.text_width("岩石", "normal"), O.text_width("ab", "normal"))
+            self.assertEqual(O.fit("岩石天体", O.CHAR_W["normal"] * 5), "岩石…")
+            p = O.pad_panel({"station": "Jaques Station", "pad": 4, "where": "at the back · up on your right"}, O.palette())
+            self.assertEqual(texts(p), ["🛬 Jaques Station", "平台 4", "后方 · 右上方"])
+            self.assertIn("不可着陆", "\n".join(texts(O.body_panel({"name": "Sol A", "type": "Planet"}, O.palette()))))
+            alert = O.alerts_panel([{"kind": "find", "title": "Sol A", "body": "", "t": 1000, "danger": False}], O.palette(), now=1000)
+            self.assertEqual(texts(alert), ["高价值天体 · Sol A"])
 
     def test_view_and_version(self):
         v = self.state.overlay_view(now=1000)

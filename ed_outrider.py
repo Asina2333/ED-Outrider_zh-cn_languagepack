@@ -204,6 +204,7 @@ import outrider.auth       # [server] password: sign-in for devices on the netwo
 import outrider.rail       # the tablet's control rail: contexts, default sets, button states
 import outrider.ask        # questions by voice (POST /api/ask): fixed phrases, then an optional AI layer
 import outrider.config_edit  # the Settings dialog's Server settings: every config key, edited in place
+from outrider.overlay_i18n import tr as overlay_text, using_language as overlay_language
 import outrider.mcp        # the MCP bridge's [mcp] settings (the bridge itself runs as python3 -m outrider.mcp)
 import outrider.uploads    # EDDN / EDSM uploads (opt-in): the session, the live gate, the outbox
 import outrider.eddn       # EDDN's messages from journal events, and what its answers mean
@@ -1616,6 +1617,7 @@ background_extent = [{", ".join(n(x) for x in st["highway"]["background_extent"]
 background_opacity = {n(st["highway"]["background_opacity"])}   # 0.05 to 1
 
 [overlay]   # the in-game overlay: panels drawn over Elite's window by a window Outrider runs on the game PC (not on a server)
+language = {q(st["overlay"]["language"])}   # native overlay language: en or zh-CN
 enabled = {"true" if st["overlay"]["enabled"] else "false"}   # build the panels (the window shows nothing while false; Settings -> In-game overlay switches it)
 theme = {q(st["overlay"]["theme"])}   # the panels' colours: default, lcars, elite, babylon5, narn, minbari, centauri, vorlon, shadow, sith, alliance or dark
 text_size = {q(st["overlay"]["text_size"])}   # small, normal or large (a panel can have its own: Settings -> In-game overlay's Text column)
@@ -11663,6 +11665,11 @@ class State:
         return outrider.overlay.target_system_panel(self.overlay_target_info(pos), pal, size)
 
     def overlay_panels(self, now=None):
+        """Build the overlay's draw list in its own language, independently of browser preferences."""
+        with overlay_language(self.overlay_cfg["language"]):
+            return self._overlay_panels(now)
+
+    def _overlay_panels(self, now=None):
         """The panels to draw now: the test panels while they show, else the ones switched on that have something to
         say (none while [overlay] enabled is off, the game is not live or still loading, the system map, the FSS, the
         SAA or the codex is open, or in the hyperspace tunnel; over the galaxy map only the Target panel, D1, and the
@@ -11788,7 +11795,8 @@ class State:
             if h != self.overlay_win_h:
                 self.overlay_win_h = h
                 self.bump()   # Settings' "≈ N px text"
-        out = {"enabled": bool(self.overlay_cfg.get("enabled")), "arrange": now < self.overlay_arrange_until,
+        out = {"enabled": bool(self.overlay_cfg.get("enabled")), "language": self.overlay_cfg["language"],
+               "arrange": now < self.overlay_arrange_until,
                "test": now < self.overlay_test_until, "show_inactive": bool(self.overlay_cfg.get("show_inactive")),
                "panel_scale": self.overlay_cfg.get("panel_scale", 100),
                "canvas": [outrider.overlay.CANVAS_W, outrider.overlay.CANVAS_H],
@@ -11881,7 +11889,7 @@ class State:
             for p in O.PANELS:
                 px, held = O.text_px(win_h, ps, layout[p]["scale"], O.panel_font(p, sizes[p]))
                 text_px[p] = {"px": px, "held": held}
-        return {"enabled": bool(cfg.get("enabled")), "theme": cfg.get("theme"), "text_size": cfg.get("text_size"),
+        return {"enabled": bool(cfg.get("enabled")), "language": cfg["language"], "theme": cfg.get("theme"), "text_size": cfg.get("text_size"),
                 "panel_scale": cfg.get("panel_scale", 100), "win_h": win_h, "text_px": text_px, "min_text_px": O.MIN_TEXT_PX,
                 "panels": {p: bool(cfg.get(f"{p}_panel" if p != "radar" else "radar")) for p in outrider.overlay.PANELS},
                 "analysis_only": list(cfg.get("analysis_only") or []), "hide_docked": list(cfg.get("hide_docked") or []),
@@ -11915,6 +11923,8 @@ class State:
                 changes[key] = val
             elif key == "theme" and val in O.THEMES:
                 changes["theme"] = val
+            elif key == "language" and val in O.LANGUAGES:
+                changes["language"] = val
             elif key == "text_size" and val in O.SIZES:
                 changes["text_size"] = val
             elif key in ("panel_scale", "system_seconds", "radar_range") and isinstance(val, (int, float)) \
@@ -12476,15 +12486,18 @@ class State:
         full_min = (0 if free == 0 else round(free * 60 / tph)) if tph and free is not None else None
         ring = short_name(row["system_name"], row["ring"] or "")
         name = j.mineral_name(hotspot) if hotspot else "no hotspot" if hotspot == "" else None
-        bits = [f"⛏ {ring}" + (f" · {name}" if name else "")]
+        shown_name = overlay_text("no hotspot") if hotspot == "" else name
+        bits = [f"⛏ {ring}" + (f" · {shown_name}" if shown_name else "")]
         if tph:
             bits.append(f"{round(tph)} t/h")
         if free is not None:
-            bits.append(f"hold {count:g}/{cap:g} t" + (f" ({', '.join(f'{j.mineral_name(k)} {v}' for k, v in held)})" if held else ""))
+            bits.append(overlay_text("hold {0:g}/{1:g} t", count, cap) +
+                        (f" ({', '.join(f'{j.mineral_name(k)} {v}' for k, v in held)})" if held else ""))
         synth = j.limpets_synth(free)
-        bits.append(f"limpets {limpets}" + (f" (+{synth} by synthesis)" if synth and limpets < LIMPETS_SYNTH_SHOW else ""))
+        bits.append(overlay_text("limpets {0}", limpets) +
+                    (overlay_text(" (+{0} by synthesis)", synth) if synth and limpets < LIMPETS_SYNTH_SHOW else ""))
         if full_min is not None:
-            bits.append("hold full" if full_min == 0 else f"full in ~{full_min} min")
+            bits.append(overlay_text("hold full") if full_min == 0 else overlay_text("full in ~{0} min", full_min))
         return {"start": row["start_ts"], "system": str(row["system"]), "ring": ring, "hotspot": hotspot, "hotspot_name": name, "tons": tons,
                 "tph": round(tph, 1) if tph else None, "count": count, "capacity": cap, "free": free,
                 "held": [[k, j.mineral_name(k), v] for k, v in held], "limpets": limpets, "full_min": full_min,
