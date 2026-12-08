@@ -486,14 +486,16 @@ const releasePayloads = async () => {
       return realFetch(u, o);
     };
     const before = errors.length, consoleError = w.console.error; w.console.error = () => {};   // the page logs the throw
+    const statusLine = d.getElementById("statusLine");
+    holdPayloads();   // keep a good server update from clearing the error before the next poll is counted
     w.eval("poll()");   // a second loop, fed the bad payload first
-    await settle(1500);
-    const status = d.getElementById("statusLine").textContent;
-    const goodP = injected && nearby >= 2 && /page error/.test(status);
+    const goodP = await until(() => injected && nearby >= 2 && /page error/.test(statusLine.textContent), 4000);
+    const status = statusLine.textContent;
     allOk = allOk && goodP;
     console.log(goodP ? "OK" : "FAIL", "| bad payload |", `polls after it: ${nearby - 1}, status: ${status.slice(0, 80)}`, errors.slice(before));
     w.fetch = realFetch; w.console.error = consoleError;
     w.eval(`data = ${good}; render()`);   // the bad payload stays until the next change: the tests below need a good one
+    await releasePayloads();
   }
   // holdPayloads (the blocks below that inject state): a payload the server sends meanwhile waits and the injected state
   // stays; releasePayloads lets it in
