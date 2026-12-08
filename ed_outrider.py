@@ -24151,7 +24151,8 @@ USER_FONT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,80}\.(ttf|otf|woff2?)")
 # itself when Outrider has newer ones (a tablet runs for hours; a restart after an update must reach it). Statted at
 # most every PAGE_STAMP_S seconds (the payload is built often), together with the server's code (restart_needed below):
 # one refresh for both, so a payload never pairs new page files with a stale "no restart needed" (review R3).
-PAGE_FILES = ("page.html", "page.js", "page.css", "sounds.json") + TABLET_STYLES
+PAGE_SCRIPTS = ("zh-cn.js", "i18n.js", "page.js")
+PAGE_FILES = ("page.html", "page.css", "sounds.json") + PAGE_SCRIPTS + TABLET_STYLES
 PAGE_STAMP_S = 5.0
 _stamps = {"at": None, "page": None, "code": None}
 
@@ -24215,7 +24216,7 @@ def load_page(tablet=False):
     if tablet:
         html = html.replace("<body>", '<body class="tablet">', 1)
         html = html.replace('<html lang="en">', f'<html lang="en" data-theme="{TABLET_THEMES[0]}">', 1)
-    for name in ("page.js", "page.css") + styles:
+    for name in PAGE_SCRIPTS + ("page.css",) + styles:
         try:
             stamp = int(os.path.getmtime(os.path.join(STATIC_DIR, name)))
         except OSError:

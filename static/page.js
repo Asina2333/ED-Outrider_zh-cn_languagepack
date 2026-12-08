@@ -3,6 +3,19 @@
 // the config file's [defaults] (data.defaults) where the page asks for one. Only SETTINGS_KEYS are shared:
 // per-device ones (the view, layouts, the search form, which screen speaks) never are. ed_outrider.py has the
 // same list (BROWSER_SETTINGS).
+if (UI_LANGUAGE !== "en") localiseUi();
+for (const id of ["uiLanguage", "tabUiLanguage"]) {
+  const select = document.getElementById(id);
+  select.value = UI_LANGUAGE;
+  select.onchange = () => {
+    if (saveUiLanguage(select.value)) { location.reload(); return; }
+    select.value = UI_LANGUAGE;
+    const error = select.parentElement.querySelector("[data-ui-language-error]");
+    error.textContent = uiText("settings.languageUnavailable", "Could not save the interface language. Allow browser storage for this site.");
+    error.hidden = false;
+  };
+}
+
 const SETTINGS_KEYS = ["alerts", "alertSound", "alertSpeak", "speech", "speechStyles", "speechMix", "speechNames", "chatterNames",
   "chatRead", "chatChannels", "chatHeader", "chatMuted", "speechSpeed",
   "speechProfanity", "speechProfanityPct", "speechDangerBusiness", "speechShift", "sayBio", "sayGeo", "sayCodex", "sayHazard",

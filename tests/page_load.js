@@ -5,15 +5,19 @@
 const fs = require("fs"), path = require("path");
 const repo = path.resolve(__dirname, "..");
 
-function loadPage(searchOptions, mods) {
+function loadPage(searchOptions, mods, language) {
   const {JSDOM} = require(path.resolve(mods || path.join(repo, "node_modules"), "jsdom"));
   const pageJs = fs.readFileSync(path.join(repo, "static", "page.js"), "utf8");
   const html = fs.readFileSync(path.join(repo, "static", "page.html"), "utf8")
-    .replace(/<script src="static\/page\.js[^"]*"><\/script>/, () => `<script>${pageJs}</script>`)
+    .replace(/<script src="static\/(zh-cn|i18n|page)\.js[^"]*"><\/script>/g, (_, name) => {
+      const source = name === "page" ? pageJs : fs.readFileSync(path.join(repo, "static", name + ".js"), "utf8");
+      return `<script>${source}</script>`;
+    })
     .replace("/*SEARCH_OPTIONS*/null", () => searchOptions.trim());
   const errors = [];
   const dom = new JSDOM(html, {url: "http://127.0.0.1:9/", runScripts: "dangerously", pretendToBeVisual: true,
     beforeParse(w) {
+      if (language != null) w.localStorage.setItem("outrider.uiLanguage", language);
       w.fetch = () => new Promise(() => {});   // no server: nothing ever answers
       w.HTMLCanvasElement.prototype.getContext = () => null;
       w.scrollBy = () => {};

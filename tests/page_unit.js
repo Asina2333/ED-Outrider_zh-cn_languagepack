@@ -24,6 +24,28 @@ const eq = (src, want) => assert.deepStrictEqual(JSON.parse(JSON.stringify(ev(sr
 const ROUTE_ROW = {"body_count": null, "bodies_known": 0, "stars": 0, "scoopable_stars": 0, "main_star": "K", "main_scoopable": true, "planets": 0, "star_types": {}, "planet_types": {}, "terraformable": 0, "notable": {}, "est_value": null, "bio_potential": null, "bio_bodies_guessed": 0, "ringed": 0, "detail": {"rings": {}, "ring_bodies": {}, "ringed_types": {}, "ringed_stars": 0, "belts": {}, "landable": 0, "bio": 0, "bio_bodies": 0, "geo": 0, "geo_bodies": 0, "mining": 0, "mining_bodies": 0, "hotspots": [], "rings_mapped": 0, "ring_count": 0}, "stale_bio": null, "spansh_date": null, "spansh_old": null, "bio_unknown": null, "id64": 3, "id": "3", "name": "S3", "source": "route", "in_spansh": false, "visited": false, "distance": 0.0, "xyz": [-3970.0, 0, 3000.0], "own_scans": 0, "firsts": null, "mapped": 0, "value_now": 0, "value_max": 0, "value_parts": {"carto_now": 0, "bio_now": 0, "carto_left": 0, "bio_left": 0}, "no_dump": false, "phenomena": [], "rare_stars": [], "ggg": [], "ggg_green": 0, "sights": [], "codex_types": [], "region": "Inner Orion Spur", "sites": [], "pois": [], "curiosity_list": [], "curiosities": 0, "status": "unreported", "main_class": "K", "n": 2, "along": 20.0, "from_you": 17.5};
 
 t("page.js loads with no server and no payload", () => assert.deepStrictEqual(errors, []));
+t("interface language defaults to English and is independent of shared settings", () => {
+  assert.equal(w.document.documentElement.lang, "en");
+  assert.equal(w.document.getElementById("uiLanguage").value, "en");
+  assert.equal(w.eval('SETTINGS_KEYS.includes(UI_LANGUAGE_KEY)'), false);
+  assert.equal(w.uiLanguage({getItem: () => "unknown"}), "en");
+  assert.equal(w.uiLanguage({getItem() { throw new Error("blocked"); }}), "en");
+  assert.equal(w.saveUiLanguage("zh-CN", w.localStorage), true);
+  assert.equal(w.uiLanguage(w.localStorage), "zh-CN");
+  w.localStorage.removeItem("outrider.uiLanguage");
+});
+t("Chinese interface language translates both device settings and falls back for missing keys", () => {
+  const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN");
+  try {
+    assert.deepStrictEqual(cn.errors, []);
+    assert.equal(cn.w.document.documentElement.lang, "zh-CN");
+    assert.equal(cn.w.document.getElementById("tabUiLanguage").value, "zh-CN");
+    assert.equal(cn.w.document.querySelector('[data-i18n-text="settings.language"]').textContent, "界面语言");
+    assert.equal(cn.w.uiText("missing", "System {name}", {name: "<Sol>"}), "System <Sol>");
+  } finally {
+    cn.dom.window.close();
+  }
+});
 t("esc: what HTML needs, double-quoted attributes", () =>
   eq(`esc(${JSON.stringify(`<a href="x">&'</a>`)})`, "&lt;a href=&quot;x&quot;&gt;&amp;'&lt;/a&gt;"));
 t("icon: the title is escaped (complete review 2026-10-30: a station name with a quote in the ring icon)", () => {
