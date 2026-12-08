@@ -839,11 +839,12 @@ class CertifiWeekly(unittest.TestCase):
                 return types.SimpleNamespace(returncode=1 if bad and (cmd[-1] != req or fails) else 0)
             return run
         said = []
-        self.assertEqual(ir.install(req, runner([]), said.append), 0)
-        self.assertEqual(ir.install(req, runner(["evdev"]), said.append), 2)              # optional: starts, said
-        self.assertTrue(any("evdev: " in x and "python3-dev" in x for x in said))
-        self.assertEqual(ir.install(req, runner(["aiohttp"]), said.append), 3)            # offline, the env works
-        self.assertEqual(ir.install(req, runner(["aiohttp"], imports=False), said.append), 1)
+        with unittest.mock.patch.object(ir.python_check, "why_not", return_value=""):
+            self.assertEqual(ir.install(req, runner([]), said.append), 0)
+            self.assertEqual(ir.install(req, runner(["evdev"]), said.append), 2)          # optional: starts, said
+            self.assertTrue(any("evdev: " in x and "python3-dev" in x for x in said))
+            self.assertEqual(ir.install(req, runner(["aiohttp"]), said.append), 3)        # offline, the env works
+            self.assertEqual(ir.install(req, runner(["aiohttp"], imports=False), said.append), 1)
         sh, bat = self.read("launch_outrider.sh"), self.read("launch_outrider.bat")
         self.assertIn("scripts/install_requirements.py requirements.txt", sh)
         self.assertIn("0|2) req_hash \"$VENV/bin/python\" > \"$STAMP\" ;;", sh)
@@ -1010,15 +1011,27 @@ class PiperPython(unittest.TestCase):
         ir = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(ir)
         req = os.path.join(self.ROOT, "requirements.txt")
-        run = lambda cmd, **kw: types.SimpleNamespace(returncode=1 if cmd[-1] == req or cmd[-1].lower().startswith("piper") else 0)
+        commands = []
+
+        def run(cmd, **kw):
+            commands.append(cmd[6:])
+            return types.SimpleNamespace(returncode=1 if cmd[-1] == req or cmd[-1].lower().startswith("piper") else 0)
+
         for why, said_why in (("Python 3.15 is newer than Piper's voices support yet", True), ("", False)):
             said = []
-            with unittest.mock.patch.object(ir.python_check, "why_not", return_value=why):
+            commands.clear()
+            with unittest.mock.patch.object(ir.python_check, "why_not", return_value=why), \
+                 unittest.mock.patch.object(ir.python_check, "own_piper", return_value=False):
                 self.assertEqual(ir.install(req, run, said.append), 2)
+            self.assertEqual(any("-r" in cmd for cmd in commands), not said_why)
+            self.assertEqual(any(any(arg.startswith("piper-tts") for arg in cmd) for cmd in commands), not said_why)
             line = [x for x in said if "Why:" in x]
             self.assertEqual(bool(line), said_why, said)
             if said_why:
                 self.assertIn("Install Python 3.14 (64-bit), delete .venv, start again.", line[0])
+        with unittest.mock.patch.object(ir.python_check, "why_not", return_value="no compatible wheel"), \
+             unittest.mock.patch.object(ir.python_check, "own_piper", return_value=True):
+            self.assertEqual(ir.install(req, run), 0)
 
     def test_the_linux_launcher_picks_a_python_piper_can_use(self):
         """python3 when it suits; else the newest versioned one that does; none: python3, with the notice first."""

@@ -3,8 +3,8 @@ there from what is optional (the full Fable review of 2026-10-23, S7-S3 and S9-S
 
     python scripts/install_requirements.py [requirements.txt]
 
-All of it at once first; when that fails, each line on its own, so one package that will not build (evdev without the
-Python headers, piper-tts with no wheel for this Python) or no network no longer stops Outrider from starting. Exit:
+Install together first, leaving out PyPI Piper on interpreters it cannot support. If installation fails, try each line
+on its own so one package that will not build or no network no longer stops Outrider from starting. Exit:
 0 everything is installed; 2 only optional packages are missing (said, with how to add them); 3 a required package could
 not be installed but the environment already has what Outrider needs (offline after a git pull: it starts as it is, and
 the launcher tries again next time); 1 Outrider cannot run (aiohttp or certifi missing). Nothing but pip is run.
@@ -45,9 +45,15 @@ def importable(run=subprocess.run):
 
 def install(path, run=subprocess.run, out=print):
     """-> the exit code (see the docstring)."""
-    if pip(["-r", path], run):
-        return 0
-    failed = [req for req in lines(path) if not pip([req], run)]
+    reqs = lines(path)
+    piper = [req for req in reqs if name_of(req) == "piper-tts"]
+    why = python_check.why_not() if piper else ""
+    if why:
+        reqs = [req for req in reqs if name_of(req) != "piper-tts"]
+    # Fedora can supply a working Piper and ONNX Runtime through system site-packages.
+    failed = piper if why and not python_check.own_piper() else []
+    if reqs and not pip(reqs if why else ["-r", path], run):
+        failed.extend(req for req in reqs if not pip([req], run))
     optional = [r for r in failed if name_of(r) in OPTIONAL]
     required = [r for r in failed if name_of(r) not in OPTIONAL]
     if required:
@@ -65,8 +71,7 @@ def install(path, run=subprocess.run, out=print):
         out(bar)
         for r in optional:
             out(f"  {name_of(r)}: {OPTIONAL[name_of(r)]}")
-            why = python_check.why_not() if name_of(r) == "piper-tts" else ""
-            if why:   # pip's own words ("conflicting dependencies") never say it is the Python (issue #13)
+            if why and name_of(r) == "piper-tts":
                 out(f"    Why: {why}. Install Python {'%d.%d' % python_check.PIPER_PYTHONS[1]} (64-bit), delete .venv, start again.")
         out("  To try again: OUTRIDER_REINSTALL=1 then start ED Outrider (Windows: set OUTRIDER_REINSTALL=1 first).")
         out(bar)
