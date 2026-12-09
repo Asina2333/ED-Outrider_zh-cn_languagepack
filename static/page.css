@@ -911,7 +911,7 @@ td.name .nearaim { display: inline-block; width: 2.1em; } td.name .nearaim .hwya
 .seg.hwy-types { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; border: 0; overflow: visible; }
 #hwyForm .hwy-types label { position: relative; max-width: 100%; border: 1px solid var(--line);
   border-radius: 6px; text-align: center; line-height: 1.25; white-space: normal; }
-.hwy-types input { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; }
+.hwy-types input { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .hwy-types label:has(input:focus-visible) { outline: 2px solid var(--info); outline-offset: -2px; }
 .hwy-type-zh { display: none; }
 html[lang="zh-CN"] .hwy-type-zh, html[lang="zh-CN"] .hwy-type-en { display: block; }
