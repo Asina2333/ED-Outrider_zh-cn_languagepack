@@ -228,6 +228,45 @@ const releasePayloads = async () => {
         await page.waitForFunction(value => document.documentElement.lang === value, language);
         assert.equal(await page.evaluate(() => localStorage.getItem("outrider.uiLanguage")), language);
       };
+      const showRouteTypes = async (page, tablet) => {
+        if (tablet) {
+          const group = page.locator('#tabNav [data-group="navigate"]');
+          if (await group.getAttribute("aria-expanded") !== "true") await group.click();
+        }
+        const nav = tablet ? "#tabNav" : ".views";
+        await page.locator(nav + ' [data-view="hwy"]').click();
+        const plot = page.locator("#hwyPlot");
+        if (!(await plot.evaluate(el => el.open))) await plot.locator("summary").click();
+        return plot.locator('[role="radiogroup"]');
+      };
+      const checkRouteTypes = async (page, tablet) => {
+        const size = page.viewportSize();
+        await page.setViewportSize({...size, width: tablet ? 840 : 1024});
+        const types = await showRouteTypes(page, tablet);
+        assert.equal(await types.locator("label").count(), 9);
+        const layout = await types.evaluate(group => {
+          const pane = group.closest("details");
+          const bounds = pane.getBoundingClientRect();
+          return [...group.querySelectorAll("label")].map(label => {
+            const box = label.getBoundingClientRect();
+            const zh = label.querySelector('[lang="zh-CN"]').getBoundingClientRect();
+            const en = label.querySelector('[lang="en"]').getBoundingClientRect();
+            return {
+              row: box.top - bounds.top,
+              fits: box.left >= bounds.left && box.right <= bounds.left + pane.clientWidth,
+              stacked: zh.height > 0 && zh.bottom <= en.top && en.bottom <= box.bottom,
+              translated: /\p{Script=Han}/u.test(label.title),
+            };
+          });
+        });
+        assert.ok(layout.every(box => box.fits && box.stacked && box.translated), JSON.stringify(layout));
+        assert.ok(new Set(layout.map(box => box.row)).size > 1, "narrow plotter should wrap");
+        if (shots) await types.screenshot({path: path.join(shots, `route-types-${tablet ? "tablet" : "desktop"}-zh-CN.png`)});
+        const carrier = types.getByText("舰队航母", {exact: true});
+        await carrier.click();
+        assert.ok(await types.locator('input[value="carrier"]').isChecked());
+        await page.setViewportSize(size);
+      };
       const showUnsold = async (page, tablet, language) => {
         await page.waitForFunction(() => !!data.unsold && !data.unsold.error);
         // The scratch server stays offline. Set the two seller results in the page as if a lookup had completed.
@@ -305,12 +344,15 @@ const releasePayloads = async () => {
           await screenshot(page, "settings-alerts-desktop-zh-CN");
           await page.locator('#alertDialog [data-close]').click();
         }
+        await checkRouteTypes(page, tablet);
         await setLang(page, tablet, "en");
         assert.equal(await page.locator("html").getAttribute("lang"), "en");
+        const types = await showRouteTypes(page, tablet);
+        assert.equal(await types.locator("label").first().innerText(), "Exact");
         assert.deepEqual(errors, []);
         await page.close();
       }
-      console.log("OK | i18n browser | desktop and tablet switch, persist, display Chinese, filter and copy unchanged names");
+      console.log("OK | i18n browser | desktop and tablet switch, persist, filter, copy names, and wrap bilingual route types");
     } finally {
       await browser.close();
     }

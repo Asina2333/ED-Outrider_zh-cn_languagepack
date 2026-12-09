@@ -907,6 +907,15 @@ td.name .nearaim { display: inline-block; width: 2.1em; } td.name .nearaim .hwya
 #hwyForm input[type=text] { width: 16em; } #hwyForm input[type=number] { width: 5.5em; }
 #hwyForm select#hwyShip { max-width: min(36em, 100%); }
 #hwyForm label { white-space: nowrap; } #hwyForm label:has(#hwyShip) { white-space: normal; max-width: 100%; }
+#hwyPlot { min-width: 0; }
+.seg.hwy-types { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; border: 0; overflow: visible; }
+#hwyForm .hwy-types label { position: relative; max-width: 100%; border: 1px solid var(--line);
+  border-radius: 6px; text-align: center; line-height: 1.25; white-space: normal; }
+.hwy-types input { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; }
+.hwy-types label:has(input:focus-visible) { outline: 2px solid var(--info); outline-offset: -2px; }
+.hwy-type-zh { display: none; }
+html[lang="zh-CN"] .hwy-type-zh, html[lang="zh-CN"] .hwy-type-en { display: block; }
+html[lang="zh-CN"] .hwy-type-en { margin-top: 2px; font-size: .88em; }
 #hwyForm button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
   padding: 4px 12px; cursor: pointer; font: inherit; }
 #hwyForm button:disabled { opacity: .5; cursor: default; }

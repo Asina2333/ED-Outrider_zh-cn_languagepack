@@ -162,9 +162,14 @@ t("Chinese interface language translates both device settings and falls back for
     assert.match(cn.w.cmdrEngineeringHtml({engineers: [{progress: "Unlocked"}]}), /已解锁 1／1 名工程师/);
 
     const plots = [...cn.w.document.querySelectorAll('input[name="hwyPlotter"]')];
-    assert.equal(plots.find(el => el.value === "riches").parentElement.textContent, "Road to Riches");
-    assert.match(plots.find(el => el.value === "riches").parentElement.title, /高价值天体/);
-
+    assert.deepEqual(plots.map(el => el.value), ["exact", "neutron", "riches", "exo", "elw", "aw", "tf", "trade", "carrier"]);
+    const english = ["Exact", "Neutron", "Road to Riches", "Exomastery", "Earth-like", "Ammonia", "Terraformable", "Trade", "Carrier"];
+    plots.forEach((radio, index) => {
+      const label = radio.parentElement;
+      assert.match(label.querySelector('[lang="zh-CN"]').textContent, /\p{Script=Han}/u);
+      assert.equal(label.querySelector('[lang="en"]').textContent, english[index]);
+      assert.match(label.title, /\p{Script=Han}/u);
+    });
 
   } finally {
     cn.dom.window.close();
