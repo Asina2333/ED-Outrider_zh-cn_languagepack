@@ -2495,6 +2495,18 @@ class BatchBState(unittest.TestCase):
                              (top + v) * b["value_parts"]["bio_factor"])
             self.assertEqual(self.state.approach_facts(1, 4, "S1 A 4")["bio_value"], top + v)
 
+    def test_codex_cache_is_scoped_to_the_connection(self):
+        with contextlib.closing(ed_outrider.open_db(":memory:")) as other:
+            for db, name in ((self.db, "First codex"), (other, "Second codex")):
+                db.execute("INSERT INTO codex (ts, entry_id, name) VALUES (?, ?, ?)",
+                           ("2026-01-01T00:00:00Z", 41, name))
+            # Simulate Python reusing an object ID after a database is closed.
+            with unittest.mock.patch.object(ed_outrider, "id", return_value=1, create=True):
+                first = ed_outrider.codex_en(self.db)
+                self.assertIs(ed_outrider.codex_en(self.db), first)
+                self.assertEqual(first[0]["localised"], "First codex")
+                self.assertEqual(ed_outrider.codex_en(other)[0]["localised"], "Second codex")
+
     def test_a_codex_seen_genus_the_rules_rule_out_is_priced(self):
         """Review round 9: the codex-seen genus was put first only among the genera the rules predict; one the rules rule
         out (a gap in them) was never priced, and a guess took its signal. It is priced at its species now."""

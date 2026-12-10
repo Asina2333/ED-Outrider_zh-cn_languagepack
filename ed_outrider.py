@@ -2520,6 +2520,11 @@ HISTORY_INDEXES = (("own_firsts_first_ts", "own_firsts", "first_ts"), ("own_mapp
                    ("codex_ts", "codex", "ts"), ("sale_events_ts", "sale_events", "ts"))   # deaths: its ts is the key
 
 
+class OutriderConnection(sqlite3.Connection):
+    """An Outrider database connection with its own translated Codex cache."""
+    codex_cache = None
+
+
 def open_db(path, rescan=False, on_reread=None, before_reset=None, reset=True):
     """The database at `path`, its schema brought up to date. A journal re-read (PARSER_VERSION changed, or `rescan`)
     clears the journal-derived tables (RESET_JOURNAL_DATA): `on_reread(why)` is told first, then, for a database that
@@ -2527,7 +2532,7 @@ def open_db(path, rescan=False, on_reread=None, before_reset=None, reset=True):
     runs before any row is deleted: the backup before the re-read (S4, backup_before_reread). Tests pass none.
     reset False: no re-read here; run() does it in steps (reread_due, its backup off the event loop, reset_journal_data),
     so the starting page answers during the backup (S9)."""
-    db = sqlite3.connect(path)
+    db = sqlite3.connect(path, factory=OutriderConnection)
     db.row_factory = sqlite3.Row
     try:
         db.executescript(SCHEMA + outrider.uploads.SCHEMA)
@@ -6969,9 +6974,6 @@ def materials_stale(materials, commander):
     return bool(login and snap and ts_seconds(login) - ts_seconds(snap) > 120)
 
 
-_CODEX_EN = {}   # id(db) -> (key, rows): codex_en's cache
-
-
 def codex_en(db):
     """Your codex rows in English (review round 9): the journal keeps the game's own words, so a German game's
     "Bacterium Acies - Blaugrün" in "Innerer Orion-Sporn" matched none of the rules' names or region names, and every
@@ -6982,10 +6984,10 @@ def codex_en(db):
     name as written, "Bacterium Acies - Teal": what a run's variant_en is compared with)}], in time order;
     kept until the codex or the rules change."""
     R = outrider.bio.load_rules() if outrider.bio else None
-    key = (db.execute("SELECT count(*), max(rowid) FROM codex").fetchone()[:], id(R))
-    hit = _CODEX_EN.get(id(db))
-    if hit and hit[0] == key:
-        return hit[1]
+    key = db.execute("SELECT count(*), max(rowid) FROM codex").fetchone()[:]
+    hit = getattr(db, "codex_cache", None)
+    if hit and hit[0] == key and hit[1] is R:
+        return hit[2]
     tables = bool(R and R.get("colours"))
     rows = []
     for r in db.execute("SELECT c.ts, c.entry_id, c.name, c.code, c.subcategory, c.region, c.system, c.body_id, v.x, v.y, v.z "
@@ -7005,7 +7007,8 @@ def codex_en(db):
         rows.append({"name": name, "species": species, "sp": sp, "region": region or r["region"], "entry_id": r["entry_id"],
                      "code": r["code"], "system": r["system"], "body_id": r["body_id"], "ts": r["ts"], "localised": local, "en": en,
                      "organic": bool(sp) or bool(BIO_CODEX_RE.match(r["code"] or "")) or "organic" in (r["subcategory"] or "").lower()})
-    _CODEX_EN[id(db)] = (key, rows)
+    if isinstance(db, OutriderConnection):
+        db.codex_cache = (key, R, rows)
     return rows
 
 
