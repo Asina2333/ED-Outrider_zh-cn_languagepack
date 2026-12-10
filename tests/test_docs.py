@@ -245,12 +245,16 @@ class Wording(unittest.TestCase):
                 self.assertIn(said, self.read(*path.split("/")).replace("\r\n", "\n"))
         readme = self.read("README.md")
         self.assertIn("](docs/guide/install.md#if-the-first-start-fails)", readme)
+
+    def test_readme_downloads_use_the_latest_fork_release(self):
+        readme = self.read("README.md")
+        downloads = readme.split('id="-getting-started"', 1)[1].split("\n## ", 2)[1]
         fork = "https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack"
-        self.assertIn(f"{fork}/releases/latest", readme)
-        self.assertIn("Source code (zip)", readme)
-        self.assertIn(f"git clone {fork}.git", readme)
-        for extension in (".zip", ".tar.gz"):
-            self.assertRegex(readme, rf"\]\({re.escape(fork)}/archive/refs/tags/[^/)]+{re.escape(extension)}\)")
+        self.assertIn(f"]({fork}/releases/latest)", downloads)
+        for archive in ("Source code (zip)", "Source code (tar.gz)"):
+            self.assertIn(archive, downloads)
+        self.assertIn(f"git clone {fork}.git", downloads)
+        self.assertNotIn("/archive/refs/tags/", downloads)
 
 
 
