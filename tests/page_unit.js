@@ -211,6 +211,18 @@ t("Chinese module and blueprint labels preserve original game names and controls
     cn.dom.window.close();
   }
 });
+t("Boxel size labels render when the server omits the size description", () => {
+  const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN");
+  try {
+    for (const browser of [w, cn.w]) {
+      const label = browser.eval('boxelCodeLine("d", {size: 80})');
+      assert.match(label, /<b>d<\/b>.*80 ly/);
+      assert.doesNotMatch(label, /undefined/);
+    }
+  } finally {
+    cn.dom.window.close();
+  }
+});
 t("Unsold details use the same amounts and names in both languages", () => {
   const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN").dom;
   const popup = {

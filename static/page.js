@@ -5642,7 +5642,8 @@ function boxelKnown(r) {
 }
 const BOXEL_WARNING = "Outrider cannot know how many systems a boxel holds: explore until a name the galaxy map cannot find.";
 const boxelCodeLine = (mc, c) => { const y = c && c.yours;
-  return `<b>${mc}</b> ${uiText("web.width-ly-cubes-class", "· {width} ly cubes · {class}", {width: String(c ? c.size : ""), class: esc(c ? uiText("boxel.kind." + mc, c.kind) : "")})}` + (y && y.systems ? ` <span class="bxyours">${uiText("web.from-your-count-kind-system-plural", "· from your {count} {kind} system{plural}:", {count: String(y.systems), kind: String(mc), plural: String(y.systems === 1 ? "" : "s")})} ` +
+  const kind = esc(c ? uiText("boxel.kind." + mc, c.kind ?? "") : "");
+  return `<b>${mc}</b> ${uiText("web.width-ly-cubes-class", "· {width} ly cubes · {class}", {width: c?.size, class: kind})}` + (y && y.systems ? ` <span class="bxyours">${uiText("web.from-your-count-kind-system-plural", "· from your {count} {kind} system{plural}:", {count: String(y.systems), kind: String(mc), plural: String(y.systems === 1 ? "" : "s")})} ` +
     uiText("boxel.bio", "{pct}% with biology", {pct: Math.round(100 * y.bio / y.systems)}) +
     (y.elw ? uiText("boxel.earths", ", {count} Earth-like", {count: y.elw}) : "") +
     (y.ww ? uiText("boxel.waters", ", {count} water world{plural}", {count: y.ww, plural: y.ww === 1 ? "" : "s"}) : "") +
