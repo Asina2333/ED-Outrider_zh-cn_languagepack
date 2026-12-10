@@ -79,7 +79,7 @@ class Tablet(unittest.TestCase):
                 css = f.read()
             self.assertIn(f'[data-theme="{t}"]', css)
             self.assertIsNone(re.search(r"^:root\s*\{", css, re.M), "a theme sets nothing outside its data-theme")
-            self.assertIn(f'<option value="{t}">', tablet)
+            self.assertRegex(tablet, rf'<option value="{re.escape(t)}"[^>]*>')
 
     def test_every_tablet_page_in_its_lists(self):
         """Should 11 (PR #5's review): every page of the tablet's nav is in TABLET_VIEWS (else opening it falls back to
@@ -104,10 +104,10 @@ class Tablet(unittest.TestCase):
         under the tablet's label; the browser's choice is set before the first paint (no flash of the default)."""
         with open(os.path.join(ed_outrider.STATIC_DIR, "page.html"), encoding="utf-8") as f:
             html = f.read()
-        tab = dict(re.findall(r'<option value="(\w+)">([^<]+)</option>', re.search(r'<select id="tabTheme">(.*?)</select>', html).group(1)))
+        tab = dict(re.findall(r'<option value="(\w+)"[^>]*>([^<]+)</option>', re.search(r'<select id="tabTheme">(.*?)</select>', html).group(1)))
         self.assertEqual(list(tab), list(ed_outrider.TABLET_THEMES))
         desk = re.search(r'<select id="deskTheme"[^>]*>(.*?)</select>', html, re.S).group(1)
-        self.assertIn('<option value="">Default - Outrider</option>', desk)
+        self.assertRegex(desk, r'<option value=""[^>]*>Default - Outrider</option>')
         head = html[:html.index("</head>")]
         self.assertIn('localStorage.getItem("desktopTheme")', head)   # before the stylesheets apply: no flash
         self.assertLess(head.index('localStorage.getItem("desktopTheme")'), head.index('static/page.css'))

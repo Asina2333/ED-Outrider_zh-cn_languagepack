@@ -14,7 +14,7 @@ import os
 # CalVer, bumped with each CHANGELOG entry. The Android app reads it from /api/version (with API_VERSION, the
 # native-facing contract's own number, in ed_outrider.py).
 # The Chinese fork appends its release revision to the upstream version.
-__version__ = "2026.11.15.1"
+__version__ = "2026.11.15.2"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES_DIR = os.path.join(ROOT, "resources")

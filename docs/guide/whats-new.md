@@ -11,6 +11,19 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ---
 
+<a id="zh-cn-v2026-11-15-2"></a>
+
+## v2026.11.15.2 · 简体中文版第二版
+
+- **桌面和平板网页**补译了舰船与库存、工程蓝图、材料、日志事件、设置说明及自动锁定宏速查表。词表收录的材料、商品、模块和工程蓝图提供中英对照。
+- **路线规划**的九种类型在简体中文界面同时显示中文和 Spansh 原名，窄面板会自动换行。
+- **游戏内覆盖层**可在「设置 → 游戏内覆盖层 → 游戏内面板语言」单独切换。测试面板和布局调整提示也支持中文。
+- **Windows 安装**会跳过当前 Python 无法安装的可选 Piper 语音依赖，仍可使用浏览器语音。
+
+桌面网页在「设置 → 显示 → 界面语言」切换，平板在「设置 → 界面语言」切换。 [安装与下载](../../README.md#-getting-started)
+
+---
+
 ## Next release · not released yet
 
 - **Text size** (AivarasAK's question): Settings > Display has a Text size from 80 % to 150 %, for this device only;

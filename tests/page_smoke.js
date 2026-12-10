@@ -195,6 +195,44 @@ const releasePayloads = async () => {
   const views = [["overview", "#ovPanes"], ["near", "#rows"], ["here", "#hereRows"], ["bio", "#bioRows"], ["bm", "#bmTable"],
                  ["search", "#searchForm"], ["hist", "#histRows"], ["log", "#logRows"], ["mat", "#matGrid"], ["firsts", "#firstsRows"], ["hwy", "#hwyHead"], ["now", "#nowView"]];
   let allOk = ok;
+  i18n_views: { if (skip("i18n_views")) break i18n_views;
+    const assert = require("node:assert/strict");
+    for (const path of ["", "tablet", "help/autotarget"]) {
+      const url = new URL(path, base);
+      const response = await fetch(url);
+      assert.ok(response.ok, path || "/");
+      const pageErrors = [];
+      const page = new JSDOM(await response.text(), {url: url.href, runScripts: "dangerously", resources: "usable", pretendToBeVisual: true,
+        beforeParse(w) {
+          w.localStorage.setItem("outrider.uiLanguage", "zh-CN");
+          w.AbortController = AbortController;
+          w.fetch = (u, opts) => (opts?.method || "GET") === "GET"
+            ? fetch(new URL(u, base), opts) : Promise.resolve(new Response(null, {status: 405}));
+          w.HTMLCanvasElement.prototype.getContext = () => null;
+          w.addEventListener("error", e => pageErrors.push(e.message));
+        }});
+      try {
+        const doc = page.window.document;
+        assert.ok(await until(() => doc.readyState === "complete", 10000));
+        assert.equal(doc.documentElement.lang, "zh-CN");
+        if (path === "help/autotarget") {
+          assert.equal(doc.title, "自动锁定宏速查表");
+          assert.match(doc.querySelector('[data-i18n-text="macro.control.UI_Select"]').textContent, /规划路线/);
+          assert.ok(doc.querySelector('[data-i18n-html="macro.combo"] code'));
+        } else {
+          assert.match(doc.getElementById("hwyFrom").placeholder, /当前|位置/);
+          assert.equal(doc.querySelector('input[name="hwyPlotter"][value="carrier"]').parentElement
+            .querySelector('[lang="en"]').textContent, "Carrier");
+          assert.match(doc.querySelector("#hwyPlot label:has([value=carrier])").title, /航母/);
+          assert.match(doc.getElementById("atCheat").textContent, /宏/);
+        }
+        assert.deepEqual(pageErrors, []);
+      } finally {
+        page.window.close();
+      }
+    }
+    console.log("OK | i18n views | desktop, tablet and the macro cheatsheet use the saved Chinese preference");
+  }
   i18n_browser: { if (skip("i18n_browser")) break i18n_browser;
     const fs = require("fs"), path = require("path"), assert = require("node:assert/strict");
     const shots = process.env.OUTRIDER_I18N_SCREENSHOTS;

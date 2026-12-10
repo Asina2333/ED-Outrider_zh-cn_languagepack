@@ -92,51 +92,56 @@ def cheatsheet_html(binds=None):
     out = ["<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">",
            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
            "<title>Auto-target steps: cheatsheet</title><style>", CSS, "</style></head><body>",
-           "<h1>Auto-target steps: cheatsheet</h1>",
-           "<p class=\"muted\">What the four boxes of ⚙ Settings → Auto-target may say. Every 🎯 button, Target next, the "
+           "<h1 data-i18n-text=\"macro.title\">Auto-target steps: cheatsheet</h1>",
+           "<p class=\"muted\" data-i18n-html=\"macro.intro\">What the four boxes of ⚙ Settings → Auto-target may say. Every 🎯 button, Target next, the "
            "co-pilot button and the Highway's auto-target press these steps in the galaxy map. Opening the map, entering "
            "the name, closing the map and checking the target are always done by Outrider.</p>",
-           "<h2>A step</h2><p>One per line, words in any case:</p><table><tr><th>Step</th><th>Does</th></tr>",
-           "<tr><td><code>press &lt;key&gt;</code></td><td>taps the key</td></tr>",
-           "<tr><td><code>hold &lt;key&gt; &lt;seconds&gt;</code></td><td>holds it down, more than 0 and up to 10 s "
+           "<h2 data-i18n-text=\"macro.step\">A step</h2><p data-i18n-text=\"macro.onePerLine\">One per line, words in any case:</p>"
+           "<table><tr><th data-i18n-text=\"macro.command\">Step</th><th data-i18n-text=\"macro.effect\">Does</th></tr>",
+           "<tr><td><code>press &lt;key&gt;</code></td><td data-i18n-text=\"macro.press\">taps the key</td></tr>",
+           "<tr><td><code>hold &lt;key&gt; &lt;seconds&gt;</code></td><td data-i18n-html=\"macro.hold\">holds it down, more than 0 and up to 10 s "
            "(<code>hold UI_Select 1</code>)</td></tr>",
-           "<tr><td><code>wait &lt;seconds&gt;</code></td><td>waits, 0 to 30 s (<code>wait 1.5</code>)</td></tr></table>",
-           "<p>After each <code>press</code> and <code>hold</code>, Outrider pauses for <b>pause between keys</b> (0.25 s "
+           "<tr><td><code>wait &lt;seconds&gt;</code></td><td data-i18n-html=\"macro.wait\">waits, 0 to 30 s (<code>wait 1.5</code>)</td></tr></table>",
+           "<p data-i18n-html=\"macro.pause\">After each <code>press</code> and <code>hold</code>, Outrider pauses for <b>pause between keys</b> (0.25 s "
            "to start): the galaxy map can miss a key pressed straight after another, so no <code>wait</code> is needed "
            "between keys. The search wait (3 s to start) grows by a second for each 200 ly to the system, up to 7 s.</p>"
-           "<p>A <code>&lt;key&gt;</code> is a game control below (pressed with the keyboard key it is bound to in your "
+           "<p data-i18n-html=\"macro.key\">A <code>&lt;key&gt;</code> is a game control below (pressed with the keyboard key it is bound to in your "
            "controls), <code>Enter</code> or <code>Paste</code>, or keyboard keys by name.</p>",
-           "<h2>The four boxes</h2><div class=\"boxes\">"]
+           "<h2 data-i18n-text=\"macro.boxes\">The four boxes</h2><div class=\"boxes\">"]
     for key, phase, title, where in BOXES:
-        out.append(f"<div class=\"box\"><h3>{phase} · {_e(title)}</h3><p>{where}</p><div class=\"muted\">Outrider's own "
+        out.append(f"<div class=\"box\"><h3>{phase} · <span data-i18n-text=\"macro.box.{key}\">{_e(title)}</span></h3>"
+                   f"<p data-i18n-html=\"macro.boxHelp.{key}\">{where}</p>"
+                   "<div class=\"muted\" data-i18n-text=\"macro.default\">Outrider's own "
                    f"(↺ default):</div><pre>{_e(chr(10).join(defaults[key]))}</pre></div>")
     out.append("</div>")
-    out.append("<h2>Game controls</h2><p>Named as in the game's controls file, in any case (<code>UI_SELECT</code> is "
+    out.append("<h2 data-i18n-text=\"macro.controls\">Game controls</h2>"
+               "<p data-i18n-html=\"macro.controlHelp\">Named as in the game's controls file, in any case (<code>UI_SELECT</code> is "
                "<code>UI_Select</code>). Outrider presses the <b>keyboard</b> key a control is bound to (a HOTAS button "
                "cannot be pressed for you): a control with no keyboard binding needs one, in the game or in "
                "<code>[highway] autotarget_keys</code>.</p>")
-    out.append("<table><tr><th>Name</th><th>In the galaxy map</th>" + ("<th>Your key</th>" if binds is not None else "") +
+    out.append("<table><tr><th data-i18n-text=\"macro.name\">Name</th><th data-i18n-text=\"macro.inMap\">In the galaxy map</th>"
+               + ("<th data-i18n-text=\"macro.binding\">Your key</th>" if binds is not None else "") +
                "</tr>")
     for name in target.ACTIONS:
         cell = ""
         if binds is not None:
             label, why = your_key(binds, name)
             cell = f"<td>{_e(label)}</td>" if label else f"<td class=\"warn\">{_e(why or 'no keyboard binding')}</td>"
-        out.append(f"<tr><td><code>{_e(name)}</code></td><td>{_e(target.KEY_HELP[name])}</td>{cell}</tr>")
+        out.append(f"<tr><td><code>{_e(name)}</code></td><td data-i18n-text=\"macro.control.{_e(name)}\">{_e(target.KEY_HELP[name])}</td>{cell}</tr>")
     for name, keys in target.FIXED_KEYS.items():
         cell = f"<td>{_e(' + '.join(honk.key_label(k) for k in keys))}</td>" if binds is not None else ""
-        out.append(f"<tr><td><code>{_e(name)}</code></td><td>{_e(target.KEY_HELP[name])}</td>{cell}</tr>")
+        out.append(f"<tr><td><code>{_e(name)}</code></td><td data-i18n-text=\"macro.control.{_e(name)}\">{_e(target.KEY_HELP[name])}</td>{cell}</tr>")
     out.append("</table>")
-    out.append("<h2>Keyboard keys by name</h2><ul>"
-               "<li>Any name below, in any case, with or without <code>KEY_</code>: <code>press down</code>, "
+    out.append("<h2 data-i18n-text=\"macro.keyboard\">Keyboard keys by name</h2><ul>"
+               "<li data-i18n-html=\"macro.case\">Any name below, in any case, with or without <code>KEY_</code>: <code>press down</code>, "
                "<code>press KEY_DOWN</code> and <code>press Down</code> are the down arrow.</li>"
-               "<li>Keys pressed together are joined with <code>+</code>: <code>press alt+t</code>, "
+               "<li data-i18n-html=\"macro.combo\">Keys pressed together are joined with <code>+</code>: <code>press alt+t</code>, "
                "<code>press KEY_LEFTALT+KEY_RIGHTALT+KEY_T</code>.</li>"
-               "<li>Short words: " + ", ".join(f"<code>{a}</code> is {_e(honk.key_label(k))}" for a, k in ALIASES) + ".</li>"
-               "<li>A control's name always means the control: name the key instead when you want the key itself.</li>"
-               "<li>A control can be given its own key, whatever the game's controls say: <code>[highway] autotarget_keys = "
+               "<li><span data-i18n-text=\"macro.aliases\">Short words:</span> " + ", ".join(f"<code>{a}</code> <span data-i18n-text=\"macro.means\">is</span> {_e(honk.key_label(k))}" for a, k in ALIASES) + ".</li>"
+               "<li data-i18n-text=\"macro.controlsVsKeys\">A control's name always means the control: name the key instead when you want the key itself.</li>"
+               "<li data-i18n-html=\"macro.override\">A control can be given its own key, whatever the game's controls say: <code>[highway] autotarget_keys = "
                "{ UI_Select = \"KEY_SPACE\", Enter = \"KEY_KPENTER\" }</code> (Settings → Auto-target's <b>your own keys</b>).</li>"
-               "<li>Linux takes any key name the system knows (<code>evtest</code> lists them); these work on Windows too.</li></ul>")
+               "<li data-i18n-html=\"macro.platform\">Linux takes any key name the system knows (<code>evtest</code> lists them); these work on Windows too.</li></ul>")
     names = set(key_names())
     for group, keys in KEY_GROUPS:
         items, plain = [], True
@@ -147,15 +152,16 @@ def cheatsheet_html(binds=None):
             same = label.replace(" ", "").upper() == k
             plain = plain and same
             items.append(f"<li><code>{_e(k)}</code>" + ("" if same else f" <span class=\"muted\">{_e(label)}</span>") + "</li>")
-        out.append(f"<h3>{_e(group)}</h3><ul class=\"keys{' compact' if plain else ''}\">{''.join(items)}</ul>")
-    out.append("<h2>Trying them</h2><ul>"
-               "<li><b>▶ test now</b> in Settings → Auto-target runs the whole sequence once, against the system typed "
+        out.append(f"<h3 data-i18n-text=\"macro.group.{_e(group)}\">{_e(group)}</h3><ul class=\"keys{' compact' if plain else ''}\">{''.join(items)}</ul>")
+    out.append("<h2 data-i18n-text=\"macro.try\">Trying them</h2><ul>"
+               "<li data-i18n-html=\"macro.tryHelp\"><b>▶ test now</b> in Settings → Auto-target runs the whole sequence once, against the system typed "
                "beside it (a short name such as <code>Sol</code> lists several systems: a good test of the submit steps) "
                "or the nearest one a jump away. A far system gets a route plotted: clear it in game afterwards.</li>"
-               "<li>A test's steps are each a line in Outrider's log (Settings → Server → Show log), naming the keys they "
+               "<li data-i18n-html=\"macro.log\">A test's steps are each a line in Outrider's log (Settings → Server → Show log), naming the keys they "
                "pressed; any run that fails logs them too.</li>"
-               "<li><code>[highway] autotarget_dry_run = true</code> goes through the steps without pressing anything.</li>"
-               "</ul></body></html>")
+               "<li data-i18n-html=\"macro.dryRun\"><code>[highway] autotarget_dry_run = true</code> goes through the steps without pressing anything.</li>"
+               "</ul><script src=\"/static/zh-cn.js\"></script><script src=\"/static/i18n.js\"></script>"
+               "<script>localiseUi(); document.title = uiText('macro.title', document.title);</script></body></html>")
     return "".join(out)
 
 

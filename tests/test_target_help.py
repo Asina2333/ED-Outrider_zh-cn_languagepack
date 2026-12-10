@@ -3,6 +3,7 @@ it lists what the steps accept and nothing else."""
 import asyncio
 import types
 import unittest
+from pathlib import Path
 
 import ed_outrider
 import outrider.target as T
@@ -22,13 +23,13 @@ class Cheatsheet(unittest.TestCase):
             self.assertIn(f"<code>{name}</code>", page)
         for step in T.DEFAULT_SEARCH + T.DEFAULT_SUBMIT + T.DEFAULT_PLOT + T.DEFAULT_TARGET:        # each box's default, as ↺ puts it
             self.assertIn(step, page)
-        self.assertIn("<th>Your key</th>", page)
+        self.assertIn('<th data-i18n-text="macro.binding">Your key</th>', page)
         self.assertIn("<td>Space</td>", page)
         self.assertIn("<td>Left Alt + Right Alt + T</td>", page)
         self.assertIn('<td class="warn">UI Down has no keyboard binding</td>', page)
         self.assertIn("<code>DOWN</code>", page)
         self.assertIn("<code>LEFTBRACE</code> <span class=\"muted\">[</span>", page)   # the character it types
-        self.assertIn("<code>alt</code> is Left Alt", page)
+        self.assertIn('<code>alt</code> <span data-i18n-text="macro.means">is</span> Left Alt', page)
         self.assertIn("autotarget_keys", page)
         # each alias the page names is one the steps take: parse_combo reads it as that key
         for word, key in H.ALIASES:
@@ -37,6 +38,17 @@ class Cheatsheet(unittest.TestCase):
         self.assertEqual(T.parse_step("PRESS ui_select"), {"do": "press", "keys": "UI_Select"})
         # no preset read (a server, Docker): no column
         self.assertNotIn("Your key", H.cheatsheet_html(None))
+
+    def test_the_chinese_copy_covers_each_game_control(self):
+        catalog = (Path(H.__file__).resolve().parents[1] / "static" / "zh-cn.js").read_text(encoding="utf-8")
+        page = H.cheatsheet_html()
+        self.assertIn('src="/static/zh-cn.js"', page)
+        self.assertIn('src="/static/i18n.js"', page)
+        self.assertIn("localiseUi()", page)
+        for name in T.KEY_HELP:
+            key = "macro.control." + name
+            self.assertIn(f'data-i18n-text="{key}"', page)
+            self.assertIn(f'"{key}":', catalog)
 
     def test_the_route(self):
         from aiohttp.test_utils import TestClient, TestServer

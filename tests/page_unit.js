@@ -175,6 +175,42 @@ t("Chinese interface language translates both device settings and falls back for
     cn.dom.window.close();
   }
 });
+t("Chinese module and blueprint labels preserve original game names and controls", () => {
+  const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN");
+  try {
+    const {w: zh} = cn, doc = zh.document;
+    const inventory = {modules: {modules: [{name: "Power Distributor", mount: "Gimballed",
+      blueprint: "Charge Enhanced", system: "Sol", station: "Galileo", size: 5, rating: "A"}]}};
+    const panel = doc.createElement("div");
+    panel.innerHTML = zh.cmdrInventoryHtml(inventory);
+    assert.match(panel.textContent, /存放的模块.*能量分配器.*万向式.*强化充能.*Sol.*Galileo/s);
+    assert.doesNotMatch(w.cmdrInventoryHtml(inventory), /能量分配器/);
+    const source = JSON.parse(fs.readFileSync(path.join(repo, "resources", "blueprints.json"), "utf8"));
+    const words = source.blueprints.flatMap(b => [b.module, b.name]);
+    for (const word of new Set(words)) {
+      const label = zh.eval(`glossaryName(${JSON.stringify(word)})`);
+      assert.match(label, /\p{Script=Han}/u, word);
+    }
+    assert.equal(zh.eval('materialName({name: "Iron", category: "Raw"})'), "铁（Iron）");
+    assert.equal(w.eval('materialName({name: "Iron", category: "Raw"})'), "Iron");
+    assert.match(zh.eval('materialName({name: "Basic Conductors", category: "Manufactured"})'), /基础导体/);
+    assert.equal(zh.commoditySearchName("铂"), "Platinum");
+    assert.equal(doc.querySelector('[lang="en"].hwy-type-en').textContent, "Exact");
+    assert.match(doc.getElementById("hwyFrom").placeholder, /当前/);
+    assert.match(zh.shipLightWords("off: Power Distributor · tap when back on"), /已关闭：能量分配器.*重启后/);
+    assert.match(zh.uiText("settings.help.server.port", "fallback"), /网页端口/);
+    const pickup = {event: "MaterialCollected", summary: "+2 Iron",
+      raw: {Name: "Iron", Category: "raw", Count: 2}};
+    assert.equal(zh.logSummaryUi(pickup), "+2 铁（Iron）");
+    assert.equal(w.logSummaryUi(pickup), "+2 Iron");
+    assert.equal(zh.logSummaryUi({event: "CarrierJumpRequest", summary: "Carrier jump booked to Sol",
+      raw: {SystemName: "Sol", DepartureTime: "2026-12-09T12:34:56Z"}}), "已预约航母跳往 Sol，出发时间 12:34 UTC");
+    assert.match(zh.eval(`synthCard({name: "FSD Basic", craftable: 1, materials: []}, () => [])`), /基础 FSD 注入/);
+    assert.deepStrictEqual(cn.errors, []);
+  } finally {
+    cn.dom.window.close();
+  }
+});
 t("Unsold details use the same amounts and names in both languages", () => {
   const cn = loadPage(fs.readFileSync(optsFile, "utf8"), mods, "zh-CN").dom;
   const popup = {

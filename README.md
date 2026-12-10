@@ -6,6 +6,8 @@
 
 ED Outrider 是《Elite Dangerous》的第三方开源探索工具。它在本机实时读取游戏日志，在浏览器中显示附近有哪些星系、当前星系里有什么、未出售数据值多少钱，以及跳走前还有什么值得做。
 
+ED Outrider 的原作者是 **weslocke**。**Asina2333** 与 **Codex（OpenAI）** 仅参与本 Fork 的简体中文本地化。 [原版项目](https://github.com/weslocke/ED-Outrider)
+
 工具从 [Spansh](https://spansh.co.uk) 查询社区数据，必要时回退到 [EDSM](https://www.edsm.net)，再叠加你的扫描记录。可选的 EDDN、EDSM 和 Inara 上传默认关闭。除了桌面浏览器，也可以通过 `/tablet` 在平板上使用触控网页，或在家用服务器上以 Docker 运行。 [上传说明](docs/guide/uploads.md)
 
 本仓库维护桌面与平板网页的简体中文界面。首次打开默认显示英文，可在桌面 **设置 → 显示 → 界面语言** 或平板 **设置 → 界面语言** 选择 **简体中文**。选择会保存在当前浏览器，切换时自动刷新，缺译的界面文字会显示英文。
@@ -14,13 +16,15 @@ ED Outrider 是《Elite Dangerous》的第三方开源探索工具。它在本�
 
 ## 下载与安装
 
+从 [简体中文版最新 Release](https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack/releases/latest) 的 **Assets** 下载源码包。版本号和更新内容以发布页为准。
+
 | 平台 | 获取方式 |
 |---|---|
-| Windows | 下载 [简体中文首版 ZIP](https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack/archive/refs/tags/v2026.11.15.1.zip)，解压到独立目录，再双击 `launch_outrider.bat`。 |
-| Linux | 下载 [简体中文首版 tar.gz](https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack/archive/refs/tags/v2026.11.15.1.tar.gz)，或克隆本仓库，运行 `./launch_outrider.sh`。 |
+| Windows | 下载 **Source code (zip)**，解压到独立目录，再双击 `launch_outrider.bat`。 |
+| Linux | 下载 **Source code (tar.gz)** 并解压，或克隆本仓库，运行 `./launch_outrider.sh`。 |
 | Docker | 从本仓库源码使用 `docker compose up -d --build` 构建并启动。 [Docker 安装说明](docs/guide/install.md#-running-as-a-server-docker) |
 
-以上为带启动脚本的源码包，也可在 GitHub 发布页的 Assets 下选择 **Source code (zip)** 或 **Source code (tar.gz)**。安装需要 Python 3.11 或更高版本。Windows 使用 Piper 自然语音时，请用 64 位 Python 3.11 至 3.14。首次启动会准备 Python 环境，启动后打开 <http://127.0.0.1:8025/>。游玩期间保持启动窗口运行，可以最小化。 [下载 Python](https://www.python.org/downloads/) · [首次启动排错](docs/guide/install.md#if-the-first-start-fails)
+安装需要 Python 3.11 或更高版本。Windows 使用 Piper 自然语音时，请用 64 位 Python 3.11 至 3.14。首次启动会准备 Python 环境。默认地址为 <http://127.0.0.1:8025/>，如果改过端口，请使用启动窗口显示的地址。游玩期间保持启动窗口运行，可以最小化。 [下载 Python](https://www.python.org/downloads/) · [首次启动排错](docs/guide/install.md#if-the-first-start-fails)
 
 ```bash
 git clone https://github.com/Asina2333/ED-Outrider_zh-cn_languagepack.git
@@ -35,15 +39,15 @@ cd ED-Outrider_zh-cn_languagepack
 
 ## 当前汉化进度
 
-首版标签为 `v2026.11.15.1`，基于 ED Outrider `2026.11.15`。以下覆盖桌面与平板网页。
+简体中文版基于 ED Outrider `2026.11.15`。第二版补译了网页提示和设置说明，并加入游戏内覆盖层的语言切换。 [第二版更新内容](docs/guide/whats-new.md#zh-cn-v2026-11-15-2)
 
 | 区域 | 当前覆盖 |
 |---|---|
 | 总览、附近与当前星系 | 导航、状态卡、未出售数据详情、附近星系筛选与表格、天体详情、图例、复制名称 |
-| 启动、登录与探索工具 | 启动和登录页、搜索、书签、地图、路线规划及实时页的主要操作和提示；Spansh 专用路线模式沿用其英文名称 |
-| 采样、图鉴、历史与装备 | 部分采样和出售状态、图鉴统计、历史摘要、工程蓝图提示。已有词表收录的材料和装备提供中英对照 |
-| 设置 | 桌面和平板告警项目、触发条件、补充说明和开关；补译语音、探索取舍、风险阈值、地表地图、采矿、自动锁定、截图、显示及共享等常用选项 |
-| 游戏内覆盖层 | 当前主分支已加入独立界面语言。在桌面「设置 → 游戏内覆盖层 → 游戏内面板语言」选择简体中文，可切换原生面板、测试面板和布局调整提示。部分网页告警详情沿用原文。 |
+| 启动、登录与探索工具 | 启动和登录页、搜索、书签、地图、路线规划及实时页的主要操作和提示。九种 Spansh 路线类型显示中英文 |
+| 采样、图鉴、历史与装备 | 采样和出售状态、图鉴统计、历史及日志摘要。词表收录的材料、商品、模块和工程蓝图显示中英文 |
+| 设置 | 桌面和平板的告警与设置说明，涵盖语音、探索、采矿、自动锁定、截图、显示及共享。自动锁定宏速查表随网页语言切换 |
+| 游戏内覆盖层 | 在桌面「设置 → 游戏内覆盖层 → 游戏内面板语言」选择简体中文，可切换游戏内面板、测试面板和布局调整提示 |
 
 星系、物种、舰船、站点、定居点、银河区域、阵营和势力等游戏专名保留来源名称。复制游戏名称时使用原名。部分高级设置说明、动态状态及图鉴、历史和工程页面提示仍显示英文。语音台词、识别口令和 Android 原生界面沿用现有语言。原始日志、诊断日志和 CSV／JSON 导出沿用既有格式。
 
@@ -83,11 +87,11 @@ cd ED-Outrider_zh-cn_languagepack
 
 ## 使用指南
 
-下列详细指南沿用上游英文文档。
+下列详细指南主要沿用上游英文文档。
 
 | 文档 | 内容 |
 |---|---|
-| [上游更新历史](docs/guide/whats-new.md) | 基础工具的功能变化和更新注意事项。 |
+| [更新历史](docs/guide/whats-new.md) | 简体中文第二版的更新说明及上游版本历史。 |
 | <a id="-running-as-a-server-docker"></a><a id="-other-devices-on-your-network"></a><a id="-backups"></a>[安装与运行](docs/guide/install.md) | Windows、Linux、Docker、其他设备和备份。 |
 | <a id="-the-views"></a>[网页界面](docs/guide/views.md) | 状态卡、路线栏、各标签页与桌面主题。 |
 | <a id="-the-surface-map"></a>[实时页](docs/guide/now.md) | 副屏和平板界面、3D 星系图、地表地图和 Rhino 采矿。 |
@@ -106,7 +110,7 @@ cd ED-Outrider_zh-cn_languagepack
 
 ## 来源、致谢与许可
 
-原项目由 weslocke 维护，基础功能和历史详见上游。ED Outrider 按 [GNU GPL v3 或更高版本](LICENSE) 发布。各项数据和素材适用其各自的许可。 [上游项目](https://github.com/weslocke/ED-Outrider) · [更新日志](docs/CHANGELOG.md)
+**原作者及上游维护者：weslocke。简体中文本地化：Asina2333、Codex（OpenAI）。** ED Outrider 按 [GNU GPL v3 或更高版本](LICENSE) 发布。各项数据和素材适用其各自的许可。 [上游项目](https://github.com/weslocke/ED-Outrider) · [更新日志](docs/CHANGELOG.md)
 
 | 数据或素材 | 来源与使用方式 |
 |---|---|

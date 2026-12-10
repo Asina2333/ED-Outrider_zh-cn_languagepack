@@ -15,13 +15,19 @@ function uiText(key, english, values = {}) {
     Object.hasOwn(values, name) ? String(values[name] ?? "") : token);
 }
 function localiseUi(root = document) {
-  for (const attr of ["text", "title", "placeholder", "aria-label"]) {
+  for (const attr of ["text", "title", "placeholder", "aria-label", "alt"]) {
     for (const el of root.querySelectorAll(`[data-i18n-${attr}]`)) {
       const english = attr === "text" ? el.textContent : el.getAttribute(attr);
       const text = uiText(el.getAttribute(`data-i18n-${attr}`), english);
       if (attr === "text") el.textContent = text;
       else el.setAttribute(attr, text);
     }
+  }
+  // Only static prose with inline code uses HTML translations. Game data and input values use text or attributes.
+  const words = UI_LANGUAGE === "zh-CN" ? window.OUTRIDER_ZH_CN : null;
+  if (words) for (const el of root.querySelectorAll("[data-i18n-html]")) {
+    const key = el.dataset.i18nHtml;
+    if (Object.hasOwn(words, key)) el.innerHTML = words[key];
   }
 }
 function saveUiLanguage(language, storage) {
