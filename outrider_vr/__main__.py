@@ -29,7 +29,6 @@ def main():
         path.replace(path.with_suffix(".invalid"))
         cfg = config.defaults()
     rt = Runtime(cfg, args.url, args.test)
-    rt.offline_only = args.test
     window = Settings(rt)
     window.show()
     timer = QTimer()

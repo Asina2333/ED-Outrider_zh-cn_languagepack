@@ -52,7 +52,10 @@ class Scene:
             width = cfg["hud_pixels"]
             content = data["version"] if name == "hud" else next(x for x in data["panels"] if x["id"] == name)
             key = (content, width, p["font"], p["bg"], p["brightness"])
-            self.show(name, p, key, lambda: render(data, name, p, width))
+            # A cropped texture fills its quad. Scale the physical quad too or
+            # increasing the font would only increase texture resolution.
+            style = p if name == "hud" else dict(p, width=p["width"] * p["font"])
+            self.show(name, style, key, lambda: render(data, name, p, width))
         return names
 
 
@@ -63,6 +66,7 @@ class Runtime:
         self.scene = self.data = self.future = self.tablet = self.actions = self.grab = None
         self.retry = self.poll = self.last = self.frame = self.active = self.input_retry = 0
         self.edit = self.key_down = self.tracked = False
+        self.offline_only = demo
         self.message = self.input_error = self.network = ""
         self.changed = lambda: None
 
@@ -121,11 +125,22 @@ class Runtime:
             self.tracked = head is not None
             if not self.tracked:
                 self.scene.retain(set())
+                if self.tablet:
+                    self.tablet.close()
+                    self.tablet = None
+                self.release()
                 return
             names = self.scene.panels(self.data, self.cfg)
+            try:
+                self.web(now, names)
+            except Exception as exc:
+                logging.exception("Tablet")
+                self.input_error = str(exc)
+                self.input_retry = now + 3
+                self.frame = now + 4
+            self.scene.retain(names)
             if now >= self.input_retry:
                 try:
-                    self.web(now, names)
                     if self.edit or self.tablet:
                         self.interact(now, head)
                     self.input_error = ""
@@ -134,11 +149,7 @@ class Runtime:
                     self.input_error = str(exc)
                     self.actions = None
                     self.input_retry = now + 3
-                    if self.tablet:
-                        self.tablet.pointer(None)
-            elif self.tablet and self.cfg["tablet"] and self.data:
-                names.add("tablet")
-            self.scene.retain(names)
+                    self.release()
         except Exception as exc:
             self.message = str(exc) or type(exc).__name__
             logging.exception("VR connection")
@@ -157,6 +168,8 @@ class Runtime:
             self.tablet.close()
             self.tablet = None
         if not self.tablet:
+            if now < self.frame:
+                return
             from .web_process import Browser
             self.tablet = Browser(self.url, config.HOME, *size)
             self.frame = 0
@@ -189,7 +202,9 @@ class Runtime:
         start, direction, click, grip, wheel, keyboard = state
         wheel = wheel if abs(wheel) > .2 else 0.
         layout = self.cfg["layout"]
-        target = pick(layout, self.scene.aspects, backend.origin, head, (start, direction), self.edit)
+        target = pick(self.scene.styles, self.scene.aspects, backend.origin, head, (start, direction), self.edit)
+        if self.grab and self.grab[0] not in self.scene.keys:
+            self.release()
         if self.edit and grip:
             if not self.grab and target:
                 self.grab = (target[3], target[0], None)

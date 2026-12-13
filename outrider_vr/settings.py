@@ -154,7 +154,7 @@ class Settings(QWidget):
         f.addRow(QLabel(str(config.HOME)))
         if not self.rt.demo:
             self.button(f, "Preview test panels", "预览测试面板", self.preview)
-        elif not getattr(self.rt, "offline_only", False):
+        elif not self.rt.offline_only:
             self.button(f, "Return to live data", "返回实况", self.preview)
         self.tabs.setCurrentIndex(index)
 

@@ -88,6 +88,22 @@ class Tests(unittest.TestCase):
         self.assertIsNone(transforms.hit(m, 1, 2, (0,0,0), (0,0,1)))
         self.assertAlmostEqual(transforms.centre(m)[0][3], .2)
 
+    def test_large_radar_and_font(self):
+        cfg = config.defaults()
+        cfg["layout"]["radar"]["font"] = 2.
+        scene = runtime.Scene(FakeOpenVR())
+        scene.panels(adapter.sample("en"), cfg)
+        self.assertAlmostEqual(scene.styles["radar"]["width"], .76)
+        self.assertGreater(scene.backend.frames["radar"][1], 0)
+
+    def test_tablet_failure_leaves_hud(self):
+        rt = runtime.Runtime(config.defaults(1), "unused", True, FakeOpenVR)
+        self.addCleanup(rt.close)
+        with patch.object(rt, "web", side_effect=OSError("offline")), self.assertLogs(level="ERROR"):
+            rt.tick()
+        self.assertIn("hud", rt.scene.keys)
+        self.assertEqual(rt.input_error, "offline")
+
     def test_edit(self):
         p = config.panel("hud")
         frame = transforms.pose()

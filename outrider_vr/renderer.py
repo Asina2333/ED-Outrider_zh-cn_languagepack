@@ -1,10 +1,10 @@
 from PyQt6.QtGui import QImage, QPainter
-from .adapter import draw
+from .adapter import draw, canvas
 
 
 def render(data, name, style, width):
     height = width * 9 // 16
-    image = QImage(width, height, QImage.Format.Format_RGBA8888)
+    image = QImage(*canvas(data, name, style, width), QImage.Format.Format_RGBA8888)
     image.fill(0)
     painter = QPainter(image)
     try:
@@ -13,7 +13,8 @@ def render(data, name, style, width):
         painter.end()
     if name != "hud":
         x, y, w, h = bounds[0][1]
-        image = image.copy(int(x), int(y), int(w + 1), int(h + 1))
+        image = image.copy(max(0, int(x)), max(0, int(y)), min(image.width(), int(w + 1)),
+                           min(image.height(), int(h + 1)))
     return image
 
 
