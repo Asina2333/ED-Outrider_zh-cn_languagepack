@@ -1,0 +1,73 @@
+{
+  "action_sets": [
+    {
+      "name": "/actions/main",
+      "usage": "single"
+    }
+  ],
+  "actions": [
+    {
+      "name": "/actions/main/in/aim",
+      "type": "pose",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/main/in/click",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/main/in/grip",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/main/in/scroll",
+      "type": "vector2",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/main/in/keyboard",
+      "type": "boolean",
+      "requirement": "optional"
+    }
+  ],
+  "default_bindings": [
+    {
+      "controller_type": "oculus_touch",
+      "binding_url": "oculus_touch.json"
+    },
+    {
+      "controller_type": "pico_controller",
+      "binding_url": "pico_controller.json"
+    },
+    {
+      "controller_type": "pico4_controller",
+      "binding_url": "pico4_controller.json"
+    },
+    {
+      "controller_type": "knuckles",
+      "binding_url": "knuckles.json"
+    }
+  ],
+  "localization": [
+    {
+      "language_tag": "en_US",
+      "/actions/main": "Outrider VR",
+      "/actions/main/in/aim": "aim",
+      "/actions/main/in/click": "click",
+      "/actions/main/in/grip": "grip",
+      "/actions/main/in/scroll": "scroll",
+      "/actions/main/in/keyboard": "keyboard"
+    },
+    {
+      "language_tag": "schinese",
+      "/actions/main": "Outrider VR",
+      "/actions/main/in/aim": "指向",
+      "/actions/main/in/click": "点击",
+      "/actions/main/in/grip": "抓取",
+      "/actions/main/in/scroll": "滚动",
+      "/actions/main/in/keyboard": "键盘"
+    }
+  ]
+}
