@@ -1,0 +1,240 @@
+"""Synthetic only. No SteamVR initialisation, game server or global input."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+import json
+import sys
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "windows" if sys.platform == "win32" else "offscreen")
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QApplication
+from outrider_vr import config, adapter, transforms, runtime, input, backend
+from outrider_vr.settings import Settings
+
+QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+APP = QApplication.instance() or QApplication(["OutriderVR"])
+
+
+class FakeOpenVR:
+    def __init__(self):
+        self.frames = {}
+        self.origin = transforms.pose()
+        self.stopped = False
+
+    def head(self):
+        return self.origin
+
+    def events(self):
+        if self.stopped:
+            raise ConnectionError("stopped")
+        return []
+
+    def submit(self, name, style, pixels):
+        if pixels:
+            raw, w, h = pixels
+            assert len(raw) == w*h*4
+            assert max(raw[3::4]) > 0
+            self.frames[name] = (w, h)
+
+    def hide(self, name):
+        self.frames.pop(name, None)
+
+    def close(self):
+        self.frames.clear()
+
+
+class Tests(unittest.TestCase):
+    def test_contract(self):
+        self.assertIsNone(adapter.parse({"version":"v", "same":True}, "v"))
+        for data in ({}, None, {"version":"x","same":True},
+                     {"version":"v","layout":{}, "panels":[{}]}):
+            with self.assertRaises(ValueError):
+                adapter.parse(data, "v")
+        for url in ("file:///x", "http://example.com", "http://localhost@host/"):
+            with self.assertRaises(ValueError):
+                adapter.endpoint(url)
+
+    def test_upstream(self):
+        vr = FakeOpenVR()
+        scene = runtime.Scene(vr)
+        cfg = config.defaults()
+        cfg["hud"] = True
+        for lang in ("en", "zh-CN"):
+            data = adapter.parse(adapter.sample(lang), None)
+            names = scene.panels(data, cfg)
+            self.assertEqual(names, config.POSITIONS.keys() - {"tablet"})
+            before = scene.uploads
+            cfg["layout"]["strip"]["x"] += .1
+            scene.panels(data, cfg)
+            self.assertEqual(scene.uploads, before)
+            self.assertEqual(set(vr.frames), names)
+            scene.retain(scene.panels(dict(data, panels=[]), cfg))
+            self.assertFalse(vr.frames)
+        data["panels"][0]["id"] = "future"
+        self.assertIn("future", scene.panels(data, cfg))
+
+    def test_transform(self):
+        m = transforms.pose(.2, .1, -.8, 30, -40, 5)
+        point = (.2, .3, -.9)
+        back = transforms.transform(transforms.inverse(m), transforms.transform(m, point))
+        for a, b in zip(point, back):
+            self.assertAlmostEqual(a, b)
+        self.assertEqual(transforms.hit(transforms.pose(z=-1), 1, 2, (.25, .125, 0), (0,0,-1)),
+                         (1, .75, .25))
+        self.assertIsNone(transforms.hit(m, 1, 2, (0,0,0), (0,0,1)))
+        self.assertAlmostEqual(transforms.centre(m)[0][3], .2)
+
+    def test_edit(self):
+        p = config.panel("hud")
+        frame = transforms.pose()
+        ray = ((0,0,0), (0,0,-1))
+        args = ({"hud":p}, {"hud":2}, frame, frame, ray)
+        self.assertFalse(input.pick(*args, False))
+        self.assertTrue(input.pick(*args, True))
+        p["locked"] = True
+        self.assertFalse(input.pick(*args, True))
+        offset = input.move(p, frame, ray, 1, None, 0)
+        input.move(p, frame, ((.1,0,0),ray[1]), 1, offset, 1)
+        self.assertEqual(p["x"], .1)
+        self.assertGreater(p["width"], 1.65)
+
+    def test_configuration(self):
+        cfg = config.validate({"hud":True})
+        self.assertEqual(cfg["version"], 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"layout.json"
+            config.save(path, cfg)
+            self.assertEqual(config.read(path), cfg)
+            path.write_text("{")
+            with self.assertRaises(ValueError):
+                config.read(path)
+        for raw in ({"poll":float("nan")}, {"layout":{"system":{"width":-1}}}, {"version":9}):
+            with self.assertRaises(ValueError):
+                config.validate(raw)
+
+    def test_demo_restart(self):
+        rt = runtime.Runtime(config.defaults(), "unused", True, FakeOpenVR)
+        self.addCleanup(rt.close)
+        rt.tick()
+        self.assertEqual(len(rt.scene.keys), 7)
+        rt.scene.backend.stopped = True
+        with self.assertLogs(level="ERROR"):
+            rt.tick()
+        self.assertIsNone(rt.scene)
+        rt.retry = 0
+        rt.tick()
+        self.assertEqual(len(rt.scene.keys), 7)
+
+    def test_offline(self):
+        rt = runtime.Runtime(config.defaults(), "unused", factory=FakeOpenVR)
+        self.addCleanup(rt.close)
+        rt.data = adapter.sample("en")
+        rt.last, rt.poll = 1, 99
+        rt.update_data(4)
+        self.assertIsNone(rt.data)
+        rt.future = Mock()
+        rt.future.result.return_value = adapter.sample("en")
+        rt.update_data(5)
+        self.assertEqual(rt.data["language"], "en")
+
+    def test_settings(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(config,"HOME",Path(folder)):
+            rt = runtime.Runtime(config.defaults(), "unused", True, FakeOpenVR)
+            window = Settings(rt)
+            window.language(1)
+            window.preset(1)
+            window.select(3)
+            self.assertTrue(config.read(window.path)["hud"])
+            window.close()
+            rt.close()
+
+    def test_native_bridge(self):
+        import openvr
+        b = backend.Backend.__new__(backend.Backend)
+        b.vr, b.handles, b.overlay, b.origin = openvr, {}, Mock(), transforms.pose()
+        p = config.panel("hud")
+        b.submit("hud", p, (b"abcd",1,1))
+        b.overlay.setOverlayTransformAbsolute.assert_called_once()
+        self.assertEqual(bytes(b.overlay.setOverlayRaw.call_args.args[1]), b"abcd")
+        p["follow"] = True
+        b.submit("hud", p)
+        b.overlay.setOverlayTransformTrackedDeviceRelative.assert_called_once()
+        self.assertEqual(b.overlay.setOverlayRaw.call_count, 1)
+
+    def test_bindings(self):
+        root = Path(input.__file__).parent/"resources"
+        actions = json.loads((root/"actions.json").read_text(encoding="utf-8"))
+        for binding in actions["default_bindings"]:
+            source = (root/binding["binding_url"]).read_text(encoding="utf-8")
+            self.assertEqual(json.loads(source)["controller_type"], binding["controller_type"])
+            for a in actions["actions"]:
+                self.assertIn(a["name"], source)
+
+    def test_tablet(self):
+        from PyQt6.QtTest import QTest
+        from outrider_vr.tablet import Tablet
+        class Page(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(b'<body style="margin:0;background:#12ab35;height:3000px">'
+                                 b'<input style="width:300px;height:100px" oninput="document.title=this.value">'
+                                 b'<button style="position:absolute;top:120px;left:0;width:200px;height:80px" '
+                                 b'onclick="document.title=\'clicked\'">Click</button>'
+                                 b'<script>onscroll=()=>document.title="scroll"</script>')
+
+        def wait(predicate):
+            for _ in range(200):
+                QTest.qWait(25)
+                if predicate():
+                    return
+            self.fail("WebEngine timeout")
+
+        with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+            t = Tablet(f"http://127.0.0.1:{server.server_port}",Path(folder),800)
+            try:
+                wait(lambda:t.loaded)
+                wait(lambda:t.image().pixelColor(600,250).name()=="#12ab35")
+                t.pointer((.1,.1), True)
+                t.pointer((.1,.1))
+                QTest.qWait(150)
+                t.text("abc")
+                wait(lambda:t.view.title()=="abc")
+                t.pointer((.1,.32), True)
+                t.pointer((.1,.32))
+                wait(lambda:t.view.title()=="clicked")
+                t.pointer((.6,.6),False,-5)
+                wait(lambda:t.view.title()=="scroll")
+            finally:
+                t.close()
+                QTest.qWait(200)
+                server.shutdown()
+
+    def test_browser_process(self):
+        from outrider_vr.web_process import Browser
+        from PyQt6.QtTest import QTest
+        class Page(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(b'<body style="background:#12ab35">test</body>')
+        with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+            browser = Browser(f"http://127.0.0.1:{server.server_port}",Path(folder),800,1.)
+            try:
+                for _ in range(200):
+                    QTest.qWait(40)
+                    img = browser.image()
+                    if img and img.pixelColor(500,250).name()=="#12ab35":
+                        return
+                self.fail("No frame from the WebEngine worker")
+            finally:
+                browser.close()
+                server.shutdown()
