@@ -1,0 +1,4 @@
+-r requirements-overlay.txt
+PyQt6>=6.10,<6.11
+PyQt6-Qt6>=6.10,<6.11
+openvr==2.18.401

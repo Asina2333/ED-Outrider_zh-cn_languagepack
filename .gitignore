@@ -33,6 +33,7 @@ eddn_listener/
 
 # Python virtual environment
 .venv/
+.venv-vr/
 
 # Local install and launch scripts
 scripts/install.sh
