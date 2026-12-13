@@ -51,8 +51,21 @@ class Settings(QWidget):
         r = self.rt
         state = self.t("Tracking", "头显定位正常") if r.tracked else self.t("Waiting for HMD", "等待头显")
         stats = f"{len(r.scene.keys)} / {r.scene.uploads}" if r.scene else "—"
+        tablet = ""
+        if self.cfg["tablet"]:
+            if r.demo:
+                hint = self.t("Paused in test mode", "测试模式已暂停平板")
+            elif not self.cfg["layout"]["tablet"]["visible"]:
+                hint = self.t("Hidden in Placement", "已在面板布局中隐藏")
+            elif not r.data or not r.tracked:
+                hint = self.t("Waiting for server and headset", "等待服务和头显")
+            elif r.tablet and r.tablet_frames:
+                hint = self.t("Frames submitted", "已提交帧数") + f" {r.tablet_frames}"
+            else:
+                hint = self.t("Waiting for first frame", "等待首帧")
+            tablet = "\n" + self.label("tablet") + " · " + hint
         self.status.setText(f"Outrider · {r.url or ''} {r.network} {r.connection_warning}\nSteamVR · {state} {r.message}\n"
-                            + self.t("Visible / uploads", "可见面板数 / 累计上传次数") + f" · {stats}  {r.input_error}")
+                            + self.t("Visible / uploads", "可见面板数 / 累计上传次数") + f" · {stats}  {r.input_error}" + tablet)
 
     def tab(self, en, zh):
         page = QWidget()
@@ -120,6 +133,8 @@ class Settings(QWidget):
         f.addRow(QLabel(self.t("Blue · aiming    Green · ready    Amber · dragging",
                                "蓝色指向，绿色可抓取，橙色拖动并朝向头显")))
         self.button(f, "Recenter", "按当前视线重新居中", self.rt.recenter)
+        if not self.rt.offline_only:
+            self.button(f, "Show tablet in front of me", "将虚拟平板移到眼前", self.front_tablet)
         presets = QComboBox()
         presets.addItems([self.t("Exploration", "通用探索"), self.t("Compact HUD", "精简 HUD"),
                           self.t("Surface sampling", "地表采样")])
@@ -179,6 +194,16 @@ class Settings(QWidget):
         elif not self.rt.offline_only:
             self.button(f, "Return to live data", "返回实况", self.preview)
         self.tabs.setCurrentIndex(index)
+
+    def front_tablet(self):
+        self.rt.stop_pointing()
+        self.cfg["tablet"] = True
+        self.cfg["layout"]["tablet"].update(visible=True, follow=True, x=0., y=-.08, z=-.90,
+                                            yaw=0., pitch=0., roll=0., alpha=1., width=.72)
+        self.current = "tablet"
+        if self.rt.demo:
+            self.preview()
+        self.moved()
 
     def connect_port(self, port):
         try:

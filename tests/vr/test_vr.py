@@ -55,6 +55,35 @@ class FakeOpenVR:
 
 
 class Tests(unittest.TestCase):
+    def test_tablet_empty_queue_returns_to_qt(self):
+        import openvr
+        b = backend.Backend.__new__(backend.Backend)
+        b.vr, b.handles, b.overlay = openvr, {"tablet":1}, Mock()
+        # Exercise the installed wrapper without starting SteamVR. Stop the old
+        # loop deterministically if it tries to poll after the empty result.
+        b.overlay.pollNextOverlayEvent = openvr.IVROverlay.pollNextOverlayEvent.__get__(b.overlay)
+        poll = b.overlay.function_table.pollNextOverlayEvent
+        poll.side_effect = [0, AssertionError("empty queue polled again")]
+        self.assertEqual(list(b.typed()), [])
+        poll.assert_called_once()
+
+    def test_tablet_keyboard_once_and_bounded_poll(self):
+        import openvr
+        b = backend.Backend.__new__(backend.Backend)
+        b.vr, b.handles, b.overlay = openvr, {"tablet":1}, Mock()
+        event = openvr.VREvent_t()
+        event.eventType = openvr.VREvent_KeyboardDone
+        poll = b.overlay.pollNextOverlayEvent
+        poll.side_effect = [(True,event),(False,event),AssertionError("stale event")]
+        def keyboard(buf, size):
+            buf.value = "测试".encode()
+        b.overlay.function_table.getKeyboardText.side_effect = keyboard
+        self.assertEqual(list(b.typed()), ["测试"])
+        poll.reset_mock()
+        poll.side_effect = [(True,openvr.VREvent_t())]*32 + [AssertionError("unbounded")]
+        self.assertEqual(list(b.typed()), [])
+        self.assertEqual(poll.call_count,32)
+
     def test_port_resolution(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/"scratch.toml"
@@ -104,6 +133,10 @@ class Tests(unittest.TestCase):
             window.connect_port(None)
             self.assertIsNone(connection.override())
             self.assertTrue(rt.url.endswith(":19876"))
+            window.front_tablet()
+            self.assertTrue(rt.cfg["tablet"])
+            self.assertTrue(rt.cfg["layout"]["tablet"]["follow"])
+            self.assertEqual(rt.cfg["layout"]["tablet"]["x"], 0)
             window.close()
             rt.close()
 
@@ -369,4 +402,62 @@ class Tests(unittest.TestCase):
                 self.fail("No frame from the WebEngine worker")
             finally:
                 browser.close()
+                server.shutdown()
+
+    def test_tablet_only_runtime_renders_and_accepts_click(self):
+        from PyQt6.QtTest import QTest
+        import openvr
+        class Page(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(b'<body style="margin:0;height:100vh;background:#12ab35" '
+                                 b'onclick="this.style.background=\'#bb2244\'">Tablet</body>')
+
+        class VR(FakeOpenVR):
+            vr = openvr
+            handles = {"tablet": 1}
+            overlay = Mock()
+            typed = backend.Backend.typed
+            colour = None
+
+            def submit(self, name, style, pixels):
+                super().submit(name, style, pixels)
+                if pixels:
+                    raw, w, h = pixels
+                    offset = 4*(w*(h//3)+w//3)
+                    self.colour = raw[offset:offset+3].hex()
+
+        with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0),Page) as server, \
+                patch.object(config,"HOME",Path(folder)), patch.object(runtime,"Actions") as actions:
+            Thread(target=server.serve_forever, daemon=True).start()
+            rt = runtime.Runtime(config.defaults(), f"http://127.0.0.1:{server.server_port}", factory=VR)
+            rt.cfg.update(hud=False, panels=False, tablet=True, pixels=800)
+            rt.cfg["layout"]["tablet"].update(x=0., y=0., yaw=0., pitch=0.)
+            rt.data = adapter.sample("en")
+            rt.update_data = Mock()
+            vr = VR()
+            rt.scene = runtime.Scene(vr)
+            vr.overlay.pollNextOverlayEvent.side_effect = [(False,openvr.VREvent_t())]*500
+            clicked = False
+            try:
+                for _ in range(350):
+                    down = not clicked and vr.colour == "12ab35"
+                    clicked |= down
+                    actions.return_value.read.return_value = ((0,0,0),(0,0,-1),down,False,0,False)
+                    rt.tick()
+                    self.assertFalse(rt.input_error or rt.message, rt.input_error or rt.message)
+                    if vr.colour == "bb2244":
+                        break
+                    QTest.qWait(30)
+                self.assertTrue(clicked)
+                self.assertEqual(vr.colour,"bb2244")
+                self.assertGreater(rt.tablet_frames,1)
+                rt.cfg["tablet"] = False
+                rt.tick()
+                self.assertFalse(vr.frames)
+                self.assertIsNone(rt.tablet)
+            finally:
+                rt.close()
                 server.shutdown()

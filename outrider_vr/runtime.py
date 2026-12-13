@@ -72,6 +72,7 @@ class Runtime:
         self.manual_port = False
         self.connection_warning = ""
         self.message = self.input_error = self.network = ""
+        self.tablet_frames = 0
         self.changed = lambda: None
 
     def reconnect(self, url, manual):
@@ -195,12 +196,14 @@ class Runtime:
                 return
             from .web_process import Browser
             self.tablet = Browser(self.url, config.HOME, *size)
+            self.tablet_frames = 0
             self.frame = 0
         try:
             if now >= self.frame or "tablet" not in self.scene.keys:
                 image = self.tablet.image()
                 if image is not None:
                     self.scene.show("tablet", p, now, lambda: image)
+                    self.tablet_frames += 1
                     self.frame = now + 1/self.cfg["active_fps" if now < self.active else "fps"]
             if "tablet" in self.scene.keys:
                 names.add("tablet")
@@ -232,7 +235,7 @@ class Runtime:
             if uv and (uv != self.tablet.cursor or wheel or click):
                 self.active = now + .6
             self.tablet.pointer(uv, bool(uv and click), wheel if uv else 0)
-            if keyboard and not self.key_down and not self.edit:
+            if keyboard and not self.key_down and not self.edit and "tablet" in self.scene.keys:
                 backend.keyboard()
         self.key_down = keyboard
 

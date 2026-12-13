@@ -41,7 +41,12 @@ class Backend:
 
     def typed(self):
         event = self.vr.VREvent_t()
-        while self.overlay.pollNextOverlayEvent(self.handles["tablet"], event):
+        # Unlike IVRSystem.pollNextEvent, this binding returns (available, event).
+        # A non-empty tuple stays truthy even when the queue is empty.
+        for _ in range(32):
+            available, event = self.overlay.pollNextOverlayEvent(self.handles["tablet"], event)
+            if not available:
+                break
             if event.eventType == self.vr.VREvent_KeyboardDone:
                 # pyopenvr 2.18 passes the buffer twice in getKeyboardText().
                 buf = ctypes.create_string_buffer(4096)
