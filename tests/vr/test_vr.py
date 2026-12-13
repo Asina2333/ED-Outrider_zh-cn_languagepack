@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "windows" if sys.platform == "win32" else "offscreen")
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
-from outrider_vr import config, adapter, transforms, runtime, input, backend
+from outrider_vr import config, adapter, transforms, runtime, input, backend, guides, connection
 from outrider_vr.settings import Settings
 
 QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
@@ -22,6 +22,7 @@ APP = QApplication.instance() or QApplication(["OutriderVR"])
 class FakeOpenVR:
     def __init__(self):
         self.frames = {}
+        self.markers = {}
         self.origin = transforms.pose()
         self.stopped = False
 
@@ -43,11 +44,126 @@ class FakeOpenVR:
     def hide(self, name):
         self.frames.pop(name, None)
 
+    def guide(self, name, matrix, width, colour, marker):
+        self.markers[name] = matrix, width, colour, marker
+
+    def hide_guides(self, keep=()):
+        self.markers = {k:v for k,v in self.markers.items() if k in keep}
+
     def close(self):
         self.frames.clear()
 
 
 class Tests(unittest.TestCase):
+    def test_port_resolution(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"scratch.toml"
+            self.assertEqual(connection.configured_port(path), 8025)
+            path.write_text('[server]\nport="18025"', encoding="utf-8-sig")
+            self.assertEqual(connection.resolve(None, path), "http://127.0.0.1:18025")
+            self.assertEqual(connection.resolve(12345, path), "http://127.0.0.1:12345")
+            for invalid in (True, 65536, 0, -1, "bad", 2.4):
+                with self.assertRaises(ValueError):
+                    connection.port_number(invalid)
+
+    def test_start_and_reuse(self):
+        url = "http://127.0.0.1:19876"
+        with tempfile.TemporaryDirectory() as folder, patch.object(connection.socket,"create_connection") as probe, \
+                patch.object(connection.subprocess,"Popen") as start, patch.object(connection,"fetch") as fetch:
+            path = Path(folder)/"scratch.toml"
+            path.write_text("[server]\nport=19876")
+            connection.ensure_server(url, path)
+            fetch.assert_called_once_with(url, None)
+            start.assert_not_called()
+            fetch.side_effect = ValueError("not Outrider")
+            with self.assertRaises(ValueError):
+                connection.ensure_server(url, path)
+            start.assert_not_called()
+            probe.side_effect = ConnectionRefusedError()
+            connection.ensure_server(url, path)
+            self.assertEqual(start.call_args.args[0][-2:], ["--port","19876"])
+            self.assertEqual(start.call_args.kwargs["env"]["OUTRIDER_NO_OVERLAY_WINDOW"], "1")
+            probe.side_effect = [ConnectionRefusedError(), Mock(__enter__=Mock(),__exit__=Mock())]
+            with self.assertRaises(RuntimeError):
+                connection.ensure_server("http://127.0.0.1:19877", path)
+            start.assert_called_once()
+
+    def test_gui_reconnect(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(config,"HOME",Path(folder)), \
+                patch.object(connection,"configured_port", return_value=19876):
+            rt = runtime.Runtime(config.defaults(), "http://127.0.0.1:19876", factory=FakeOpenVR)
+            window = Settings(rt)
+            old, browser = Mock(), Mock()
+            rt.future, rt.tablet, rt.data = old, browser, adapter.sample("en")
+            window.connect_port(19877)
+            self.assertEqual(connection.override(),19877)
+            self.assertTrue(rt.url.endswith(":19877"))
+            self.assertIsNone(rt.data)
+            old.cancel.assert_called_once()
+            browser.close.assert_called_once()
+            window.connect_port(None)
+            self.assertIsNone(connection.override())
+            self.assertTrue(rt.url.endswith(":19876"))
+            window.close()
+            rt.close()
+
+    def test_drag_faces_head(self):
+        frame = transforms.pose(.15,.1,-.05,25)
+        head = transforms.pose(.25,-.1,.2,15)
+        for base in (frame, head):
+            p = config.panel("system")
+            for x in (-.65, 0, .68):
+                p["x"] = x
+                guides.face(p, base, head)
+                world = transforms.compose(base, transforms.pose(**p))
+                expected = guides.unit(guides.sub(guides.position(head), guides.position(world)))
+                self.assertAlmostEqual(transforms.dot(expected, [row[2] for row in world]),1)
+
+    def test_beam_and_xyz(self):
+        rt = runtime.Runtime(config.defaults(1), "unused", True, FakeOpenVR)
+        self.addCleanup(rt.close)
+        rt.tick()
+        rt.fine = rt.edit = True
+        rt.changed = Mock()
+        head = transforms.pose()
+        vr = rt.scene.backend
+        ray = ((.2,-.2,-.25),(0,0,-1))
+        target = (.75,.5,.5,"hud")
+        rt.point(head,ray,None,False,0)
+        self.assertEqual(vr.markers["beam"][2],guides.IDLE)
+        rt.point(head,ray,target,False,0)
+        self.assertEqual(vr.markers["beam"][2],guides.HOVER)
+        rt.point(head,ray,target,True,0)
+        self.assertEqual(vr.markers["tip"][2],guides.HELD)
+        rt.point(head,((.6,-.2,-.25),ray[1]),None,True,0)
+        p = rt.cfg["layout"]["hud"]
+        self.assertLess(p["yaw"],0)
+        rt.point(head,ray,None,False,0)
+        rt.changed.assert_called_once()
+        self.assertIn("handle2",vr.markers)
+        for i,key in enumerate("xyz"):
+            point = guides.position(vr.markers[f"handle{i}"][0])
+            new_ray = (ray[0], guides.unit(guides.sub(point,ray[0])))
+            rt.point(head,new_ray,None,True,0)
+            before = p.copy()
+            rt.point(head,((.3,-.1,-.15),new_ray[1]),None,True,0)
+            for k in "xyz":
+                self.assertAlmostEqual(p[k]-before[k],.05 if k == key else 0)
+            rt.point(head,ray,None,False,0)
+        rt.stop_pointing()
+        self.assertFalse(vr.markers)
+
+    def test_guide_texture_reuse(self):
+        import openvr
+        b = backend.Backend.__new__(backend.Backend)
+        b.vr, b.overlay, b.guides, b.visible_guides = openvr, Mock(), {}, set()
+        for c in (guides.IDLE,guides.HOVER,guides.HELD):
+            guides.draw(b,transforms.pose(),((.1,0,0),(0,0,-1)),1,c,[],None)
+        self.assertEqual(b.overlay.setOverlayRaw.call_count,2)
+        self.assertEqual(b.overlay.setOverlayColor.call_count,6)
+        b.hide_guides()
+        self.assertEqual(b.overlay.hideOverlay.call_count,2)
+
     def test_contract(self):
         self.assertIsNone(adapter.parse({"version":"v", "same":True}, "v"))
         for data in ({}, None, {"version":"x","same":True},

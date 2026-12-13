@@ -11,7 +11,7 @@ if exist ".venv\Scripts\python.exe" (
 if errorlevel 1 goto failed
 :menu
 echo 1 Connect to running Outrider
-echo 2 Start Outrider without desktop overlay + VR
+echo 2 Start or reuse Outrider + VR (automatic port)
 echo 3 Offline test panels
 echo 4 Install or update tablet support
 echo 5 Diagnostics
@@ -25,11 +25,11 @@ if errorlevel 1 (
 )
 if "%MODE%"=="5" goto diagnose
 if "%MODE%"=="3" goto demo
-if "%MODE%"=="2" (
-  set "OUTRIDER_NO_OVERLAY_WINDOW=1"
-  start "Outrider server" "%ComSpec%" /c launch_outrider.bat
-)
+if "%MODE%"=="2" goto server
 "%VR%" -m outrider_vr %*
+goto done
+:server
+"%VR%" -m outrider_vr --start-server %*
 goto done
 :demo
 "%VR%" -m outrider_vr --test

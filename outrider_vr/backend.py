@@ -9,6 +9,8 @@ class Backend:
         import openvr as vr
         self.vr = vr
         self.handles = {}
+        self.guides = {}
+        self.visible_guides = set()
         self.origin = pose()
         self.system = vr.init(vr.VRApplication_Overlay)
         try:
@@ -79,8 +81,38 @@ class Backend:
         if name in self.handles:
             self.overlay.hideOverlay(self.handles[name])
 
+    def guide(self, name, matrix, width, colour, marker):
+        ov = self.overlay
+        if name not in self.guides:
+            handle = ov.createOverlay("org.ed-outrider.editor." + name, "Outrider " + name)
+            self.guides[name] = handle
+            w, h = (32, 32) if marker else (220, 1)
+            data = bytearray([255] * (w*h*4))
+            if marker:
+                for y in range(h):
+                    for x in range(w):
+                        if (x-15.5)**2 + (y-15.5)**2 > 240:
+                            data[(y*w+x)*4+3] = 0
+            ov.setOverlayRaw(handle, ctypes.create_string_buffer(bytes(data), len(data)), w, h, 4)
+            ov.setOverlaySortOrder(handle, 102 if marker else 101)
+        handle = self.guides[name]
+        mat = self.vr.HmdMatrix34_t()
+        for i, row in enumerate(matrix):
+            mat.m[i][:] = row
+        ov.setOverlayTransformAbsolute(handle, self.vr.TrackingUniverseSeated, mat)
+        ov.setOverlayWidthInMeters(handle, width)
+        ov.setOverlayColor(handle, *(c/255 for c in colour))
+        if name not in self.visible_guides:
+            ov.showOverlay(handle)
+            self.visible_guides.add(name)
+
+    def hide_guides(self, keep=()):
+        for key in self.visible_guides.difference(keep):
+            self.overlay.hideOverlay(self.guides[key])
+            self.visible_guides.remove(key)
+
     def close(self):
-        for h in self.handles.values():
+        for h in (*self.handles.values(), *self.guides.values()):
             try:
                 self.overlay.destroyOverlay(h)
             except Exception:

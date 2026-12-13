@@ -2,7 +2,7 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from time import monotonic
-from . import adapter, config
+from . import adapter, config, guides
 from .backend import Backend
 from .input import Actions, pick, move
 from .renderer import render, rgba
@@ -66,15 +66,36 @@ class Runtime:
         self.scene = self.data = self.future = self.tablet = self.actions = self.grab = None
         self.retry = self.poll = self.last = self.frame = self.active = self.input_retry = 0
         self.edit = self.key_down = self.tracked = False
+        self.fine = False
+        self.selected = self.axis_drag = None
         self.offline_only = demo
+        self.manual_port = False
+        self.connection_warning = ""
         self.message = self.input_error = self.network = ""
         self.changed = lambda: None
+
+    def reconnect(self, url, manual):
+        self.stop_pointing()
+        if self.future:
+            self.future.cancel()
+        if self.tablet:
+            self.tablet.close()
+        self.data = self.future = self.tablet = None
+        self.poll = self.last = self.frame = self.input_retry = 0
+        self.url, self.manual_port = url, manual
+        self.connection_warning = ""
+        self.network = "Connecting / 连接中"
+        self.demo = self.offline_only
+        if self.scene:
+            self.scene.retain(set())
 
     def update_data(self, now):
         if self.demo:
             if not self.data or self.data["language"] != self.cfg["language"]:
                 self.data = adapter.sample(self.cfg["language"])
             self.network = "Demo / 测试"
+            return
+        if not self.url:
             return
         if self.future and self.future.done():
             task, self.future = self.future, None
@@ -84,6 +105,7 @@ class Runtime:
                     self.data = result
                 self.last = now
                 self.network = "OK" if self.data["enabled"] else "Overlay off / 覆盖层已关闭"
+                self.connection_warning = ""
             except Exception as exc:
                 self.network = "Offline / 离线 " + str(exc)
         if now - self.last >= 2.9:
@@ -98,6 +120,7 @@ class Runtime:
         if self.scene:
             self.scene.backend.close()
         self.scene = self.actions = self.tablet = self.grab = None
+        self.selected = self.axis_drag = None
         self.tracked = False
 
     def close(self):
@@ -128,7 +151,7 @@ class Runtime:
                 if self.tablet:
                     self.tablet.close()
                     self.tablet = None
-                self.release()
+                self.stop_pointing()
                 return
             names = self.scene.panels(self.data, self.cfg)
             try:
@@ -149,7 +172,7 @@ class Runtime:
                     self.input_error = str(exc)
                     self.actions = None
                     self.input_retry = now + 3
-                    self.release()
+                    self.stop_pointing()
         except Exception as exc:
             self.message = str(exc) or type(exc).__name__
             logging.exception("VR connection")
@@ -195,28 +218,15 @@ class Runtime:
                 self.tablet.text(value)
         state = self.actions.read()
         if not state:
-            self.release()
+            self.stop_pointing()
             if self.tablet:
                 self.tablet.pointer(None)
             return
         start, direction, click, grip, wheel, keyboard = state
         wheel = wheel if abs(wheel) > .2 else 0.
-        layout = self.cfg["layout"]
         target = pick(self.scene.styles, self.scene.aspects, backend.origin, head, (start, direction), self.edit)
-        if self.grab and self.grab[0] not in self.scene.keys:
-            self.release()
-        if self.edit and grip:
-            if not self.grab and target:
-                self.grab = (target[3], target[0], None)
-            if self.grab:
-                name, distance, offset = self.grab
-                p = layout[name]
-                if not p["locked"]:
-                    offset = move(p, head if p["follow"] else backend.origin,
-                                  (start, direction), distance, offset, wheel)
-                    self.grab = name, distance, offset
-        else:
-            self.release()
+        if self.edit:
+            self.point(head, (start, direction), target, grip, wheel)
         if self.tablet:
             uv = target[1:3] if target and target[3] == "tablet" and not self.edit else None
             if uv and (uv != self.tablet.cursor or wheel or click):
@@ -226,7 +236,52 @@ class Runtime:
                 backend.keyboard()
         self.key_down = keyboard
 
+    def point(self, head, ray, target, grip, wheel):
+        backend = self.scene.backend
+        layout = self.cfg["layout"]
+        def frame(p):
+            return head if p["follow"] else backend.origin
+
+        if self.selected and (self.selected not in self.scene.keys or layout[self.selected]["locked"]):
+            self.stop_pointing()
+        if not grip:
+            self.release()
+        points = []
+        if self.fine and self.selected and not self.grab:
+            p = layout[self.selected]
+            points = list(guides.handles(p, frame(p)))
+        axis = guides.pick_axis(points, ray)
+        distance = axis[2] if axis else target[0] if target else 1.8
+        active = axis[1] if axis else None
+        if grip and not self.grab and not self.axis_drag:
+            if axis:
+                self.axis_drag = active, distance, guides.along(*ray, distance), p["xyz"[active]]
+            elif target:
+                self.selected = target[3]
+                self.grab = self.selected, distance, None
+        if self.axis_drag:
+            active, distance, first, initial = self.axis_drag
+            p = layout[self.selected]
+            guides.fine_move(p, frame(p), active, first, guides.along(*ray, distance), initial)
+            guides.face(p, frame(p), head)
+            points = list(guides.handles(p, frame(p)))
+        elif self.grab:
+            name, distance, offset = self.grab
+            p = layout[name]
+            offset = move(p, frame(p), ray, distance, offset, wheel)
+            guides.face(p, frame(p), head)
+            self.grab = name, distance, offset
+            points = []
+        colour = guides.HELD if self.grab or self.axis_drag else guides.HOVER if target or axis else guides.IDLE
+        guides.draw(backend, head, ray, distance, colour, points, active)
+
+    def stop_pointing(self):
+        self.release()
+        self.selected = None
+        if self.scene:
+            self.scene.backend.hide_guides()
+
     def release(self):
-        if self.grab:
-            self.grab = None
+        if self.grab or self.axis_drag:
+            self.grab = self.axis_drag = None
             self.changed()

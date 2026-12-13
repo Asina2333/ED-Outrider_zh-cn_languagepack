@@ -1,8 +1,9 @@
 """Standalone desktop controls. Configuration changes never POST to Outrider."""
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (QWidget, QFormLayout, QVBoxLayout, QTabWidget, QLabel, QPushButton,
-                             QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QMessageBox, QLineEdit)
-from . import config
+                             QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QMessageBox, QLineEdit, QSpinBox)
+from . import config, connection
+from .adapter import endpoint
 
 LABELS = {
     "hud": "整体 HUD", "panels": "独立面板", "tablet": "虚拟平板", "system": "星系探索",
@@ -50,7 +51,7 @@ class Settings(QWidget):
         r = self.rt
         state = self.t("Tracking", "头显定位正常") if r.tracked else self.t("Waiting for HMD", "等待头显")
         stats = f"{len(r.scene.keys)} / {r.scene.uploads}" if r.scene else "—"
-        self.status.setText(f"Outrider · {r.network}\nSteamVR · {state} {r.message}\n"
+        self.status.setText(f"Outrider · {r.url or ''} {r.network} {r.connection_warning}\nSteamVR · {state} {r.message}\n"
                             + self.t("Visible / uploads", "可见面板数 / 累计上传次数") + f" · {stats}  {r.input_error}")
 
     def tab(self, en, zh):
@@ -111,6 +112,13 @@ class Settings(QWidget):
         edit.setChecked(self.rt.edit)
         edit.toggled.connect(self.edit)
         f.addRow(edit)
+        fine = QCheckBox(self.t("XYZ handles after grabbing · X red, Y green, Z blue",
+                                "抓取后显示微调手柄 · 红 X、绿 Y、蓝 Z"))
+        fine.setChecked(self.rt.fine)
+        fine.toggled.connect(self.fine)
+        f.addRow(fine)
+        f.addRow(QLabel(self.t("Blue · aiming    Green · ready    Amber · dragging",
+                               "蓝色指向，绿色可抓取，橙色拖动并朝向头显")))
         self.button(f, "Recenter", "按当前视线重新居中", self.rt.recenter)
         presets = QComboBox()
         presets.addItems([self.t("Exploration", "通用探索"), self.t("Compact HUD", "精简 HUD"),
@@ -119,6 +127,20 @@ class Settings(QWidget):
         self.button(f, "Apply preset", "应用预设", lambda: self.preset(presets.currentIndex()))
         self.button(f, "Save copy / export…", "另存副本 / 导出…", lambda: self.file(True))
         self.button(f, "Import…", "导入布局…", lambda: self.file(False))
+        if not self.rt.offline_only:
+            f = self.tab("Connection", "连接")
+            auto = QCheckBox(self.t("Read [server] port from ed_outrider.toml", "自动读取 ed_outrider.toml 的 [server] 端口"))
+            auto.setChecked(not self.rt.manual_port)
+            f.addRow(auto)
+            port = QSpinBox()
+            port.setRange(1, 65535)
+            port.setValue(endpoint(self.rt.url)[1] if self.rt.url else 8025)
+            port.setDisabled(auto.isChecked())
+            auto.toggled.connect(port.setDisabled)
+            f.addRow(self.t("Local port", "本机端口"), port)
+            self.button(f, "Apply and reconnect", "应用并重连", lambda: self.connect_port(None if auto.isChecked() else port.value()))
+            f.addRow(QLabel(self.t("Applies to HUD and tablet. Does not change the server.",
+                                    "同时切换 HUD 和平板，不修改主程序配置。")))
         f = self.tab("Placement", "面板布局")
         select = QComboBox()
         select.addItems([self.label(k) for k in config.POSITIONS])
@@ -147,7 +169,7 @@ class Settings(QWidget):
         text.returnPressed.connect(send)
         self.button(f, "Send to focused tablet field", "输入到平板当前文本框", send)
         f = self.tab("Diagnostics", "诊断")
-        f.addRow(QLabel(self.rt.url))
+        f.addRow(QLabel(self.rt.url or "—"))
         f.addRow(QLabel(self.t("Alerts require an open Outrider page and enabled alerts.",
                                "提醒需要打开 Outrider 网页并启用对应提醒。")))
         f.addRow(QLabel(self.t("Test mode uses synthetic panels only.", "测试模式只使用合成面板，暂停平板。")))
@@ -158,6 +180,17 @@ class Settings(QWidget):
             self.button(f, "Return to live data", "返回实况", self.preview)
         self.tabs.setCurrentIndex(index)
 
+    def connect_port(self, port):
+        try:
+            url = connection.resolve(port)
+            connection.remember(port)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Outrider VR", str(exc))
+            return
+        self.rt.reconnect(url, port is not None)
+        self.build()
+        self.refresh()
+
     def preview(self):
         self.rt.demo = not self.rt.demo
         self.rt.data = self.rt.future = None
@@ -165,6 +198,11 @@ class Settings(QWidget):
 
     def edit(self, on):
         self.rt.edit = on
+        if not on:
+            self.rt.stop_pointing()
+
+    def fine(self, on):
+        self.rt.fine = on
         if not on:
             self.rt.release()
 
