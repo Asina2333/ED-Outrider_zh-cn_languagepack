@@ -297,6 +297,14 @@ class Convert(unittest.TestCase):
             self.assertGreater(len(c.read()), len(full))
         self.assertEqual(len(os.listdir(folder)), 4)   # never over one another: " (2)"...
 
+    def test_a_phenomenons_subject_has_no_distance(self):
+        """Fable round 14: a shot at a stellar phenomenon (its subject has no distance) said "(None m away)"."""
+        shot = {"ts": "2026-12-20T10:00:00Z", "system": "Sys A",
+                "subject": {"kind": "phen", "name": "Prasinum Metallic Crystals", "dist": None}}
+        self.assertEqual(S.metadata(shot)["subject"], "Prasinum Metallic Crystals")
+        shot["subject"] = {"kind": "bio", "name": "Stratum Tectonicas - Lime", "dist": 12}
+        self.assertEqual(S.metadata(shot)["subject"], "Stratum Tectonicas - Lime (12 m away)")
+
     def test_full_and_copies_with_what_it_shows(self):
         src = bmp(os.path.join(self.d, "Screenshot_0001.bmp"), 3072, 1728)
         cfg = dict(S.DEFAULTS, medium=1920, small=4000)   # small larger than the shot: never upscaled
@@ -837,6 +845,25 @@ class Server(unittest.TestCase):
         self.assertEqual(([o["own_pic"] for o in b["organics"]], [c.get("own_pic") for c in b["codex"] if c["entry_id"]]), ([True], [True]))
         self.assertEqual([c.get("own_pic") for c in b["codex"] if not c["entry_id"]], [None] * len([c for c in b["codex"] if not c["entry_id"]]))
 
+    def test_here_marks_a_geology_formation_you_have_a_picture_of(self):
+        """The author, 2026-12-13: shots of a Water Ice Geyser and a Water Ice Fumarole were filed under Geology, the
+        checklist showed them, and Here's codex lines on the body had no 📷 (only a plant's entry was checked). By the
+        entry id, so the game's language does not matter; another formation's folder does not count. (The sample
+        journals log the Water Ice Geyser on this body already.)"""
+        self.j.handle({"event": "CodexEntry", "timestamp": self.at(5), "EntryID": 1400158, "Name": "$Codex_Ent_IceFumarole_WaterGeysers_Name;",
+                       "Name_Localised": "Wassereisfumarole", "Category": "$Codex_Category_Biology;",
+                       "SubCategory": "$Codex_SubCategory_Geology_and_Anomalies;", "SubCategory_Localised": "Geologie und Anomalien",
+                       "System": "Sys", "SystemAddress": 9, "BodyID": 6, "Latitude": 0.0, "Longitude": 0.003})
+        marks = lambda: {c["name"]: c.get("own_pic") for c in next(b for b in self.st.system_detail(9)["bodies"] if b["name"] == "2 a")["codex"]
+                         if c["name"] in ("Water Ice Geyser", "Wassereisfumarole")}
+        self.assertEqual(marks(), {"Water Ice Geyser": None, "Wassereisfumarole": None})
+        for n, (group, name) in enumerate((("Geyser", "Water Ice Geyser"), ("Fumarole", "Water Ice Fumarole"))):
+            folder = os.path.join(self.out, "Geology", group, name)
+            os.makedirs(folder)
+            Image.new("RGB", (10, 10)).save(os.path.join(folder, "a.png"))
+            self.st._codex_folders = None   # the walk is kept a few seconds
+            self.assertEqual(marks(), {"Water Ice Geyser": True, "Wassereisfumarole": True if n else None})
+
     def test_here_marks_a_composition_scan_in_any_language(self):
         """Review 2026-10-26: a composition scan's codex line got its 📷 only in an English game (its name and subcategory
         were matched); the entry's own code (codex.code) says the species and colour in any language."""
@@ -1080,7 +1107,7 @@ class Server(unittest.TestCase):
         """The third in-depth review of 2026-10-25, the server's side."""
         # an empty BMP is said to be empty, at once, and the backlog leaves it alone
         open(os.path.join(self.pictures, "Screenshot_0009.bmp"), "wb").close()
-        with unittest.mock.patch.object(S.wait_ready, "__defaults__", (60, 0.5, lambda s: None, iter(range(0, 1000)).__next__)):
+        with unittest.mock.patch.object(S.wait_ready, "__defaults__", (60, 0.5, lambda s: None, iter(range(0, 1000)).__next__, None)):
             self.shoot(name="Screenshot_0009.bmp", make=False)
             self.run_queue()
         r = self.db.execute("SELECT error FROM screenshots WHERE original='Screenshot_0009.bmp'").fetchone()
@@ -1180,7 +1207,7 @@ class Server(unittest.TestCase):
 
     def test_a_file_never_written_is_said(self):
         self.shoot(make=False)
-        with unittest.mock.patch.object(S, "WAIT_S", 0.2), unittest.mock.patch.object(S.wait_ready, "__defaults__", (0.2, 0.1, time.sleep, time.monotonic)):
+        with unittest.mock.patch.object(S, "WAIT_S", 0.2), unittest.mock.patch.object(S.wait_ready, "__defaults__", (0.2, 0.1, time.sleep, time.monotonic, None)):
             self.run_queue()
         [r] = self.db.execute("SELECT * FROM screenshots").fetchall()
         self.assertIn("never appeared", r["error"])

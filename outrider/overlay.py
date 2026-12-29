@@ -568,7 +568,7 @@ def stop_glyph(n):
     return chr(0x245F + n) if 1 <= n <= 20 else f"({n})"
 
 
-def system_rows(detail, highlight, bio_min, codex=True, first=None, skip=()):
+def system_rows(detail, highlight, bio_min, codex=True, first=None, skip=(), species_min=0, footfall=False):
     """The system panel's bodies: what is left to do on each body worth it, then the valuable ones already done.
     [{name, what, status, value, key (warn/accent/good), mark, todo, dist, stops}], the credits left in the whole
     system, and how many bodies have something left that is under your levels (not listed; a body someone else mapped
@@ -576,8 +576,10 @@ def system_rows(detail, highlight, bio_min, codex=True, first=None, skip=()):
     S30: the bodies you scanned are listed by the suggested order (plan_items, as Now and Here's schematic): `stops`
     their numbers in it (two on a body with both mapping and bio), the rows by their first number. A body you have not
     scanned (Spansh's record only: the order cannot know it yet) is listed by its value as before, unnumbered, after
-    them; the done ones last."""
-    plan = plan_items((detail or {}).get("leaving"), highlight, bio_min, codex, first, skip=skip)
+    them; the done ones last. footfall: the bio levels count the first-footfall x5 (issue #34, bio_factor).
+    A body you have not scanned has no factor of yours (x1), so its row is judged as it always was."""
+    plan = plan_items((detail or {}).get("leaving"), highlight, bio_min, codex, first, skip=skip, species_min=species_min,
+                      footfall=footfall)
     stops = {}
     for n, it in enumerate(plan, 1):
         stops.setdefault(it["body"], {}).setdefault("n", []).append(n)
@@ -622,10 +624,11 @@ def system_rows(detail, highlight, bio_min, codex=True, first=None, skip=()):
     return rows, left_all, under
 
 
-def system_panel(detail, pal, size="normal", highlight=500_000, bio_min=10_000_000, max_rows=8, codex=True, first=None, skip=()):
+def system_panel(detail, pal, size="normal", highlight=500_000, bio_min=10_000_000, max_rows=8, codex=True, first=None, skip=(),
+                 species_min=0, footfall=False):
     """The system panel ("worth your time"): None when no body is worth listing. codex, first: as plan_items (the
     config's codex_interesting, the first stop you picked here)."""
-    rows, left_all, under = system_rows(detail, highlight, bio_min, codex, first, skip)
+    rows, left_all, under = system_rows(detail, highlight, bio_min, codex, first, skip, species_min, footfall)
     if not rows:
         return None
     shown = rows[:max_rows]
@@ -910,7 +913,7 @@ def strip_panel(info, pal, size="normal"):
     top row, which stays centred, a name costs its width twice and ordinary systems had no room), Hostile in red. info: {name, region, star, sol_ly, reference: {name, ly} or None, total, found,
     all_found, honked, value_now,
     value_max, first, firsts, mapped, planets, in_spansh, standing: {security, faction, rep}, mining}. While you mine in a
-    ring (mining D), a third line: `mining`, the mining strip in words. Its width follows its text."""
+    ring (mining D), a third line (more if long): `mining`, the mining strip in words. Its width follows its text."""
     if not info or not info.get("name"):
         return None
     sep = ("  ·  ", pal["muted"], size, False)
@@ -941,11 +944,16 @@ def strip_panel(info, pal, size="normal"):
         rest.append((tr("Spansh ✓ (pre-Odyssey)") if old else "Spansh ✓" if info["in_spansh"] else tr("Spansh ✗ (new to it)"),
                      "warn" if old else "muted" if info["in_spansh"] else "warn"))
     two = line(None, rest)
-    three = [(info["mining"], pal["accent"], size, False)] if info.get("mining") else None
+    mining = []   # broken at a " · " where the canvas ends (a core run's figures are long)
+    for bit in (info.get("mining") or "").split(" · ") if info.get("mining") else ():
+        if mining and text_width(f"{mining[-1]} · {bit}", size) <= CANVAS_W - 40 - PAD * 2 - 10:
+            mining[-1] += f" · {bit}"
+        else:
+            mining.append(bit)
     st = info.get("standing") or {}
     level = rep_level(st.get("rep"))
     standing = [(tr("{0} with {1}", tr(level), st['faction']), pal["bad"] if level == "Hostile" else pal["muted"], size, False)] if level and st.get("faction") else None
-    lines = [one] + ([two] if two else []) + ([standing] if standing else []) + ([three] if three else [])
+    lines = [one] + ([two] if two else []) + ([standing] if standing else []) + [[(t, pal["accent"], size, False)] for t in mining]
     right = [(tr(st["security"]), pal["muted"], size, False)] if st.get("security") else []
     wide = lambda ln: sum(text_width(t, s) for t, _, s, _ in ln)
     # the top row stays centred: room for the right side on both sides of it, so the two never meet
@@ -1391,17 +1399,55 @@ def plan_start(leaving):
             "dist": dist if dist is not None else (None if leaving.get("at_body") else 0)}
 
 
-def plan_items(leaving, highlight, bio_min, codex=True, first=None, memo=PLAN_MEMO, skip=()):
-    """Now's suggested order (page.js worthLeavingFor + planItems) with the config's levels: the mapping over the
-    highlight level (or special) and the bio over bio_min (or started, unpriced, or new to your codex), ordered by
+def ff_factor(b, footfall):
+    """What a bio level judges a body's species by (issue #34, page.js ffFactor): with `footfall` its first-footfall
+    factor (the server's `factor`, 5 where nobody had set foot when you scanned it), else 1, the bonus-free value."""
+    return (b.get("factor") or 1) if footfall else 1
+
+
+def bio_counting(b, species_min=0, codex=True, footfall=False):
+    """A leaving summary's bio_pending entry with the species under `species_min` left out (issue #31; page.js
+    bioCounting): a species counts when it is unpriced, worth at least species_min (bonus-free, as bio_min) or new to
+    your codex (with `codex`); the runs under way (`partial`) always count. `potential` becomes the counting species'
+    sum (0 with none: the body drops out unless a run is under way, None when only unpriced ones count), `genera` the
+    counting ones and the runs, the codex marks the counting ones', `skipped` how many were left out. Unchanged at 0
+    or without the server's `left` list. `potential` is the server's less the skipped species' values, so a run
+    under way keeps its share (review round 13 C), and a body the rules cannot price (None, `left` empty) stays None
+    (round 13 #9). footfall: a species is judged with the body's first-footfall x5 (ff_factor, issue #34); the values
+    returned stay bonus-free."""
+    if not species_min or b.get("left") is None:
+        return b
+    k = ff_factor(b, footfall)
+    keep = [u for u in b["left"] if u.get("value") is None or u["value"] * k >= species_min
+            or (codex and (u.get("codex_new") or u.get("codex_galaxy")))]
+    known = [u["value"] for u in keep if u.get("value") is not None]
+    names, partial = {u["genus"] for u in keep}, b.get("partial") or {}
+    cut = sum(u.get("value") or 0 for u in b["left"] if u not in keep)
+    rest = None if b.get("potential") is None else b["potential"] - cut
+    potential = rest if rest is not None and rest > 0 else sum(known) if known \
+        else None if keep or (b.get("potential") is None and not cut) else 0
+    return dict(b, left=keep, skipped=len(b["left"]) - len(keep),
+                potential=potential,
+                genera=None if b.get("genera") is None else [g for g in b["genera"] if g in partial or g in names],
+                # a genus the signals could be besides the guessed ones, new to your codex (maybe_*, 2026-12-13)
+                codex_new=any(u.get("codex_new") for u in keep) or bool(b.get("maybe_new")),
+                codex_galaxy=any(u.get("codex_galaxy") for u in keep) or bool(b.get("maybe_galaxy")))
+
+
+def plan_items(leaving, highlight, bio_min, codex=True, first=None, memo=PLAN_MEMO, skip=(), species_min=0, footfall=False):
+    """Now's suggested order (page.js worthLeavingFor + planItems) with the server's levels: the mapping over the
+    highlight level (or special) and the bio over bio_min (or started, unpriced, or new to your codex), its species
+    under species_min left out first (bio_counting), ordered by
     order_plan from where you are. [{kind, body, dist, pos, value, sec, ls, leg_approx, detour, per_min, u|b}].
     first: the body you made the first stop (S30, State.plan_first_body): it leads, its items `first` True; a body not in
     the list changes nothing. memo: the orders last shown per system (plan_keep), None for none. skip: the bodies you
-    skipped there (State.plan_skip_bodies): left out."""
+    skipped there (State.plan_skip_bodies): left out. footfall: both bio levels judge with each body's first-footfall
+    x5 (issue #34, ff_factor)."""
     if not leaving:
         return []
-    bio = [b for b in leaving.get("bio_pending") or [] if b.get("partial") or b.get("potential") is None
-           or b["potential"] >= bio_min or (codex and b.get("codex_new"))]
+    bio = [b for b in (bio_counting(b, species_min, codex, footfall) for b in leaving.get("bio_pending") or [])
+           if b.get("partial") or b.get("potential") is None or b["potential"] * ff_factor(b, footfall) >= bio_min
+           or (codex and b.get("codex_new"))]
     maps = [u for u in leaving.get("unmapped") or [] if not u.get("mapped_before")
             and (u.get("special") or (u.get("increment") is not None and u["increment"] >= highlight))]
     items = [{"kind": "map", "body": u.get("body"), "dist": u.get("dist_ls"), "pos": u.get("pos"), "approx": bool(u.get("approx")),
@@ -1602,7 +1648,8 @@ def unsold_age(days):
     return long, tr("{0}wk", w) + (tr("{0}d", d) if d else "") + tr(" since sold")
 
 
-def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, high_gravity=2.0, codex=True):
+def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, high_gravity=2.0, codex=True, species_min=0,
+              footfall=False):
     """The Now panel: the page's Now view in a few lines (the author, 2026-10-10). The system (and, for 20 s after the
     jump, whether it was undiscovered); the system targeted next; the route's next stop and the kept boxel's; fuel;
     what the data aboard stands to lose once it passes your levels; on a body its card, else Next (the first of the
@@ -1668,7 +1715,8 @@ def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, h
         rows += on_body_parts(ob, info.get("body"), info.get("sampling"), NOW_W - 2 * PAD, size)
     else:
         l = info.get("leaving")
-        plan = plan_items(l, highlight, bio_min, codex, info.get("plan_first"), skip=info.get("plan_skip") or ()) if info.get("detail_ready") else []
+        plan = plan_items(l, highlight, bio_min, codex, info.get("plan_first"), skip=info.get("plan_skip") or (),
+                          species_min=species_min, footfall=footfall) if info.get("detail_ready") else []
         dest = info.get("destination")
         right = (tr("{0} here", credits(info['value_now'])), "muted") if info.get("value_now") else None
         rescan = ((l or {}).get("rescan") or {}).get("bodies") if info.get("detail_ready") else None
@@ -1718,10 +1766,13 @@ def now_panel(info, pal, size="normal", highlight=500_000, bio_min=10_000_000, h
 
 # ---- the bio panel: every bio signal in the system, worth it or not (the author, 2026-10-10) ----
 
-def bio_blocks(detail, bio_min=10_000_000, high_gravity=2.0, codex=True):
+def bio_blocks(detail, bio_min=10_000_000, high_gravity=2.0, codex=True, species_min=0, footfall=False):
     """Each body with bio signals: a header row and a row per species, worth it (by your bio level: started, new to
     your codex, unpriced, or a body that could pay at least bio_min before the first-footfall bonus) highlighted, the rest
-    muted, finished ones ticked. [{name, state ("todo", "under", "done"), dist, rows}], and the totals."""
+    muted, finished ones ticked. [{name, state ("todo", "under", "done"), dist, rows}], and the totals.
+    species_min (issue #31): a species not started that is worth less (and not new to your codex) is muted and left out
+    of what the body could pay against bio_min. footfall (issue #34): both levels judge with the body's first-footfall
+    x5 (bio_factor); off, bonus-free."""
     blocks, tot = [], {"signals": 0, "done": 0, "left": 0, "under": 0}
     for b in (detail or {}).get("bodies") or []:
         if b.get("type") == "Star":
@@ -1740,10 +1791,21 @@ def bio_blocks(detail, bio_min=10_000_000, high_gravity=2.0, codex=True):
         unsampled = [guesses[g] for g in genera if g not in orgs and g in guesses]
         if unknown > 0 and not b.get("bio_options"):
             unsampled += [g for k, g in guesses.items() if k not in genera][:unknown]
-        new_codex = codex and any(codex_mark([g]) for g in unsampled)
+        # before the DSS the open signals' genera are bio_options: one new to your codex keeps the body while codex
+        # finds count, as Now and the overlay's own plan judge it (0ef99aa; Fable round 14: this panel said "under")
+        options = [g for g in ((b.get("bio_options") or {}).get("genera") or []) if g.get("genus") not in genera] \
+            if unknown > 0 else []
+        new_codex = codex and any(codex_mark([g]) for g in unsampled + options)
         finished = done >= n_sig
         unpriced = not finished and not left and unknown > 0
-        worth = not finished and (started or new_codex or unpriced or left / factor >= bio_min)
+        k = factor if footfall else 1
+        small = lambda x: bool(species_min) and bool(x) and x.get("value") is not None and x["value"] * k < species_min \
+            and not (codex and codex_mark([x]))
+        # the body's worth against bio_min (bonus-free, or with its x5 when footfall counts): with a species minimum, what it could pay less its small species
+        # (review round 13 B: the counting ones' sum alone was 0 before the DSS, where the guesses for the open signals
+        # are bio_options, not `unsampled`, and every such body read "under")
+        could = (left / factor - sum(g["value"] for g in unsampled if small(g))) * k
+        worth = not finished and (started or new_codex or unpriced or could >= bio_min)
         state = "done" if finished else "todo" if worth else "under"
         tot["signals"] += n_sig
         tot["done"] += done
@@ -1775,7 +1837,7 @@ def bio_blocks(detail, bio_min=10_000_000, high_gravity=2.0, codex=True):
                 rows.append({"left": [("   " + (o.get("species") or gname), hue[0]), (f"  {o.get('samples', 0)}/3", "accent")],
                              "right": (credits((o.get("value") or 0) * factor), "accent")})
             else:
-                rows.append(_guess_row(gname, x, factor, hue, "   ", "0/3 "))
+                rows.append(_guess_row(gname, x, factor, ("muted", "muted") if small(x) else hue, "   ", "0/3 "))
         if unknown > 0:
             opts = b.get("bio_options")
             if opts:
@@ -1785,7 +1847,7 @@ def bio_blocks(detail, bio_min=10_000_000, high_gravity=2.0, codex=True):
             else:
                 extra = [g for k, g in guesses.items() if k not in genera][:unknown]
                 for x in extra:
-                    rows.append(_guess_row(x.get("genus"), x, factor, hue, "   ? ", "≤"))
+                    rows.append(_guess_row(x.get("genus"), x, factor, ("muted", "muted") if small(x) else hue, "   ? ", "≤"))
                 if len(extra) < unknown:
                     rows.append([(tr("   ? {0} not DSS'd", unknown - len(extra)), "muted")])
         blocks.append({"name": b.get("name"), "state": state, "dist": b.get("dist_ls") if b.get("dist_ls") is not None else 1e12,
@@ -1806,11 +1868,12 @@ def _guess_row(genus, x, factor, hue, indent, prefix):
     return {"left": left, "right": (prefix + credits((x.get("value") or 0) * factor), hue[1]) if x.get("value") else ("", "muted")}
 
 
-def bio_panel(detail, pal, size="normal", bio_min=10_000_000, high_gravity=2.0, codex=True, max_rows=20):
+def bio_panel(detail, pal, size="normal", bio_min=10_000_000, high_gravity=2.0, codex=True, max_rows=20, species_min=0,
+              footfall=False):
     """The bio panel: every body with bio signals, worth it or not (blocks from bio_blocks), then the totals. Over
     max_rows the finished bodies lose their species rows first, then the last bodies are left out (counted). None
     without bio in the system."""
-    blocks, tot = bio_blocks(detail, bio_min, high_gravity, codex)
+    blocks, tot = bio_blocks(detail, bio_min, high_gravity, codex, species_min, footfall)
     if not blocks:
         return None
     size_of = lambda bs: sum(len(b["rows"]) for b in bs)

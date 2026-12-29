@@ -376,8 +376,25 @@ class Batch1Server(unittest.TestCase):
         scanm = next(x for x in m if x["kind"] == "scan")
         self.assertEqual((scanm["body"], scanm["terraformable"]), ("4", True))
         self.assertGreater(scanm["base_value"], 500000)
+        self.assertGreater(scanm["bonus_value"], 2 * scanm["base_value"])   # first discovered and mapped by you: what is said
         self.assertTrue(any(x["kind"] == "heat" for x in m))
         self.assertEqual(m[-1]["seq"], self.j.moment_seq)
+        ev2 = dict(ev, BodyName="Sys 5", BodyID=5, WasDiscovered=True, WasMapped=True)
+        self.j.handle(ev2)
+        self.db.commit()
+        told = next(x for x in self.state.moments_summary() if x["kind"] == "scan" and x["body"] == "5")
+        self.assertEqual(told["bonus_value"], told["base_value"])   # no bonus of yours
+
+    def test_bio_moment_carries_the_first_footfall_factor(self):
+        for bid, trod in ((4, False), (5, True)):
+            ev = scan("2026-01-01T00:05:00Z", "Sys", 1, bid, f"Sys {bid}")[2]
+            ev["WasFootfalled"] = trod
+            self.j.handle({"event": "FSSBodySignals", "timestamp": "2026-01-01T00:04:59Z", "SystemAddress": 1, "BodyID": bid,
+                           "BodyName": f"Sys {bid}", "Signals": [{"Type": "$SAA_SignalType_Biological;", "Count": 1}]})
+            self.j.handle(ev)   # the game writes the Scan just after the signals
+        self.db.commit()
+        got = {x["body"]: x["factor"] for x in self.state.moments_summary() if x["kind"] == "bio"}
+        self.assertEqual(got, {"4": 5, "5": 1})
 
     def test_leaving_lists_increments(self):
         ev = scan("2026-01-01T00:05:00Z", "Sys", 1, 4, "Sys 4", disc=True)[2]
@@ -757,6 +774,90 @@ class Batch5(unittest.TestCase):
         self.assertEqual((src["polonium"][0]["body"], src["polonium"][0]["pct"]), ("4", 0.8))
         self.assertEqual(src["arsenic"], [])
 
+    def test_left_behind_carries_the_first_footfall_factor(self):
+        """Issue #34: each Left behind bio body carries its first-footfall factor (5 where your Scan said nobody had set
+        foot there, else 1), as the leaving summary does, for Count first footfall; its value stays bonus-free."""
+        self.jump("2026-01-01T00:01:00Z", 2, 30)
+        for bid, ff, t in ((4, False, "00:02"), (5, True, "00:03")):
+            ev = scan(f"2026-01-01T{t}:00Z", "S2", 2, bid, f"S2 {bid}")[2]
+            ev.update(PlanetClass="High metal content body", MassEM=1.0, Landable=True, Atmosphere="thin carbon dioxide",
+                      AtmosphereType="CarbonDioxide", SurfaceTemperature=180, SurfaceGravity=0.5 * 9.81, WasFootfalled=ff)
+            self.j.handle(ev)
+            self.j.handle({"event": "SAASignalsFound", "timestamp": f"2026-01-01T{t}:30Z", "SystemAddress": 2, "BodyID": bid,
+                           "BodyName": f"S2 {bid}", "Signals": [],
+                           "Genuses": [{"Genus": "$Codex_Ent_Stratum_Genus_Name;", "Genus_Localised": "Stratum"}]})
+        self.jump("2026-01-01T00:04:00Z", 1, 0)
+        self.db.commit()
+        bio = {b["body"]: b for b in self.state.left_behind(100)["systems"][0]["bio"]}
+        self.assertEqual((bio["4"]["factor"], bio["5"]["factor"]), (5, 1))
+        self.assertEqual(bio["4"]["value"], bio["5"]["value"])                  # bonus-free both
+
+    def test_left_behind_prices_a_dssd_species_as_the_body_does(self):
+        """Fable round 14: on a DSS'd body each species left was priced at its genus's best species anywhere (Bacterium
+        8.4M) where Now and the leaving warning price the body's likeliest, so the per-species minimum skipped it in one
+        and not the other. A run under way there is `started`, which always counts, not a species left."""
+        self.jump("2026-01-01T00:01:00Z", 2, 30)
+        ev = scan("2026-01-01T00:02:00Z", "S2", 2, 4, "S2 4")[2]
+        ev.update(PlanetClass="High metal content body", MassEM=1.0, Landable=True, Atmosphere="thin carbon dioxide",
+                  AtmosphereType="CarbonDioxide", SurfaceTemperature=180, SurfaceGravity=0.5 * 9.81)
+        self.j.handle(ev)
+        self.j.handle({"event": "SAASignalsFound", "timestamp": "2026-01-01T00:03:00Z", "SystemAddress": 2, "BodyID": 4,
+                       "BodyName": "S2 4", "Signals": [], "Genuses": [
+                           {"Genus": "$Codex_Ent_Bacterial_Genus_Name;", "Genus_Localised": "Bacterium"},
+                           {"Genus": "$Codex_Ent_Stratum_Genus_Name;", "Genus_Localised": "Stratum"}]})
+        self.j.handle({"event": "ScanOrganic", "timestamp": "2026-01-01T00:03:30Z", "ScanType": "Log", "SystemAddress": 2,
+                       "Body": 4, "Genus": "$Codex_Ent_Stratum_Genus_Name;", "Genus_Localised": "Stratum",
+                       "Species": "$Codex_Ent_Stratum_07_Name;", "Species_Localised": "Stratum Tectonicas"})
+        self.jump("2026-01-01T00:04:00Z", 1, 0)
+        self.db.commit()
+        rec = json.loads(self.db.execute("SELECT record FROM own_bodies WHERE system=2 AND body_id=4").fetchone()[0])
+        guess = ed_outrider.bio_guess(rec, None, ["Bacterium"])[1][0]["value"]
+        self.assertLess(guess, outrider.bio.genus_value("Bacterium"))
+        b = self.state.left_behind(100)["systems"][0]["bio"][0]
+        self.assertEqual([(u["genus"], u["value"]) for u in b["left"]], [("Bacterium", guess)])
+        self.assertEqual(b["started"], ["Stratum"])
+        self.assertEqual(b["genera"], ["Bacterium", "Stratum"])
+
+    def test_left_behind_marks_codex_finds(self):
+        """The author, 2026-12-12: each species left (and each body) says whether its likeliest species is new to your
+        codex in that system's region (codex_new) or anywhere (codex_galaxy), as the leaving summary judges it, so the
+        page's Left behind and the voice keep a codex find under your levels; a signal never DSS'd is marked too."""
+        self.jump("2026-01-01T00:01:00Z", 2, 30)
+        ev = scan("2026-01-01T00:02:00Z", "S2", 2, 4, "S2 4")[2]
+        ev.update(PlanetClass="High metal content body", MassEM=1.0, Landable=True, Atmosphere="thin carbon dioxide",
+                  AtmosphereType="CarbonDioxide", SurfaceTemperature=180, SurfaceGravity=0.5 * 9.81)
+        self.j.handle(ev)
+        self.j.handle({"event": "SAASignalsFound", "timestamp": "2026-01-01T00:03:00Z", "SystemAddress": 2, "BodyID": 4,
+                       "BodyName": "S2 4", "Signals": [], "Genuses": [{"Genus": "$Codex_Ent_Stratum_Genus_Name;", "Genus_Localised": "Stratum"}]})
+        ev5 = scan("2026-01-01T00:03:30Z", "S2", 2, 5, "S2 5")[2]
+        ev5.update(PlanetClass="Rocky body", MassEM=0.05, Landable=True, Atmosphere="thin carbon dioxide",
+                   AtmosphereType="CarbonDioxide", SurfaceTemperature=170, SurfaceGravity=0.1 * 9.81)
+        self.j.handle(ev5)
+        self.j.handle({"event": "FSSBodySignals", "timestamp": "2026-01-01T00:03:40Z", "SystemAddress": 2, "BodyID": 5,
+                       "BodyName": "S2 5", "Signals": [{"Type": "$SAA_SignalType_Biological;", "Count": 1}]})
+        self.jump("2026-01-01T00:04:00Z", 1, 0)
+        self.db.commit()
+        marks = lambda x: (x["codex_new"], x["codex_galaxy"])   # noqa: E731
+        bio = {b["body"]: b for b in self.state.left_behind(100)["systems"][0]["bio"]}
+        self.assertEqual((marks(bio["4"]), marks(bio["4"]["left"][0])), ((True, True), (True, True)))   # an empty codex
+        self.assertEqual(bio["5"]["genera"], None)                                   # the FSS signal nobody DSS'd
+        self.assertTrue(bio["5"]["left"] and all("codex_new" in u for u in bio["5"]["left"]))
+        # the likeliest Stratum's colours logged in another region: new here, not anywhere
+        rec = json.loads(self.db.execute("SELECT record FROM own_bodies WHERE system=2 AND body_id=4").fetchone()[0])
+        g = ed_outrider.bio_guess(rec, None, ["Stratum"])[1][0]
+        log = lambda region, n: [self.db.execute(   # noqa: E731
+            "INSERT INTO codex (ts, entry_id, name, region, system) VALUES (?, ?, ?, ?, 99)", (f"2026-01-01T00:0{n}:00Z", 1 + i, v, region))
+            for i, v in enumerate(g.get("variants") or [g["best"]])]
+        log("Outer Arm", 5)
+        self.jump("2026-01-01T00:06:00Z", 3, 5)   # a new place: the list is worked out again
+        self.db.commit()
+        four = next(b for b in self.state.left_behind(100)["systems"][0]["bio"] if b["body"] == "4")
+        self.assertEqual(marks(four), (True, False))
+        log("Inner Orion Spur", 7)                # and in S2's own region: nothing new, without moving (the cache's key)
+        self.db.commit()
+        four = next(b for b in self.state.left_behind(100)["systems"][0]["bio"] if b["body"] == "4")
+        self.assertEqual((marks(four), marks(four["left"][0])), ((False, False), (False, False)))
+
 
 class Batch1Alerts(unittest.TestCase):
     """Second review, batch 1: alerts that repeated or said something false."""
@@ -889,6 +990,38 @@ class Batch1Alerts(unittest.TestCase):
                            DepartureTime="2026-01-06T00:15:00Z")
         self.carrier_event("CarrierJumpCancelled", "2026-01-06T00:01:00Z", CarrierID=99)
         self.assertIsNone(self.j.carrier["planned"])
+
+    def test_carrier_jump_made_keeps_its_departure(self):
+        """The Carrier tile's cooldown (2026-12-12): a booked jump made keeps its departure and destination in `jumped`,
+        whichever line says it went (the CarrierLocation at the departure, a CarrierJump aboard without one, the
+        server's settle); a jump that did not happen, or a login somewhere else, records none."""
+        self.carrier_event("CarrierStats", "2026-01-01T00:00:00Z", CarrierType="FleetCarrier", CarrierID=99,
+                           Name="OUT OF THE BLUE", Callsign="XYZ-123")
+        self.carrier_event("CarrierLocation", "2026-01-01T00:00:01Z", StarSystem="A", SystemAddress=10)
+        self.assertIsNone(self.j.carrier.get("jumped"))
+        book = lambda ts, system, id64, dep: self.carrier_event("CarrierJumpRequest", ts, SystemName=system,
+                                                                 SystemAddress=id64, DepartureTime=dep)
+        book("2026-01-02T01:00:00Z", "B", 20, "2026-01-02T01:15:00Z")
+        self.carrier_event("CarrierLocation", "2026-01-02T01:15:00Z", StarSystem="B", SystemAddress=20)
+        self.assertEqual(self.j.carrier["jumped"], {"departure": "2026-01-02T01:15:00Z", "system": "B"})
+        self.assertEqual(self.state.carrier_summary()["jumped"], {"departure": "2026-01-02T01:15:00Z", "system": "B"})
+        # aboard with no CarrierLocation first (before 2025): the CarrierJump a minute after the departure says it
+        book("2026-01-03T01:00:00Z", "C", 30, "2026-01-03T01:15:00Z")
+        self.j.handle({"event": "CarrierJump", "timestamp": "2026-01-03T01:16:00Z", "StarSystem": "C", "SystemAddress": 30,
+                       "StarPos": [5, 0, 0], "MarketID": 99, "Docked": True, "StationType": "FleetCarrier"})
+        self.assertEqual(self.j.carrier["jumped"], {"departure": "2026-01-03T01:15:00Z", "system": "C"})
+        # the game closed: the settle assumes it went
+        book("2026-01-04T01:00:00Z", "D", 40, "2026-01-04T01:15:00Z")
+        self.assertTrue(self.j.settle_carrier(ed_outrider.ts_seconds("2026-01-04T01:15:00Z") + 400))
+        self.assertEqual(self.j.carrier["jumped"], {"departure": "2026-01-04T01:15:00Z", "system": "D"})
+        # still here well after the departure: it did not go, the last jump made stays
+        book("2026-01-05T01:00:00Z", "E", 50, "2026-01-05T01:15:00Z")
+        self.carrier_event("CarrierLocation", "2026-01-05T02:00:00Z", StarSystem="D", SystemAddress=40)
+        self.assertEqual(self.j.carrier["jumped"]["system"], "D")
+        # a login that finds it somewhere the booking did not go (moved with no booking in these journals): no jump made
+        book("2026-01-06T01:00:00Z", "F", 60, "2026-01-06T01:15:00Z")
+        self.carrier_event("CarrierLocation", "2026-01-06T03:00:00Z", StarSystem="G", SystemAddress=70)
+        self.assertEqual(self.j.carrier["jumped"]["system"], "D")
 
     def test_on_foot_in_a_station_is_still_docked(self):   # F6
         self.j.handle({"event": "Docked", "timestamp": "2026-01-01T01:00:00Z", "StationName": "Port", "StationType": "Coriolis",
@@ -1700,6 +1833,20 @@ class BatchAIntegrity(unittest.TestCase):
         self.assertEqual([tuple(r) for r in self.db.execute("SELECT kind, estimate FROM sale_estimates")], [("carto", 31)])
         self.assertEqual(self.state.ledger()["trips"][0]["estimate"], 31)
 
+    def test_a_carrier_sale_is_estimated_at_the_carriers_price(self):
+        """Fable round 14: the estimate is a station's price since f75c21f, and a fleet carrier pays 75 % of it: the
+        ledger compares the sale with that, so a right estimate reads 0 %, not -25 %."""
+        now = ed_outrider.iso_ts(time.time() - 60)
+        live = os.path.join(self.tmp, "live")
+        dock = {"timestamp": ed_outrider.iso_ts(time.time() - 90), "event": "Docked", "StationName": "X9X-9XX",
+                "StationType": "FleetCarrier", "MarketID": 3700000001, "StarSystem": "S1", "SystemAddress": 1}
+        self.write(live, "Journal.2026-01-01T000000.01.log", [dock, self.page(now, 300_000_000, ["A"])])
+        self.j.scan_dir(live)
+        self.state.unsold_log = [(ed_outrider.iso_ts(time.time() - 120),
+                                  {"carto": {"estimated_payout": 400_000_000}, "bio": {"estimated_value": 0}})]
+        self.state.note_sale_estimates()
+        self.assertEqual(self.state.ledger()["trips"][0]["estimate"], 300_000_000)
+
     # ---- F15 / F49 / F16: sold or already-lost data is not lost again ----
     def star_and_record(self, ts, id64):
         self.j.handle(scan(ts, f"S{id64}", id64, 0, f"S{id64}", star=True)[2])
@@ -1947,9 +2094,9 @@ class BatchAIntegrity(unittest.TestCase):
         import re
         import types
         # every *_task the State keeps (complete review 2026-10-30: the carrier trip's plot, the Boxel view's asks, the
-        # colours' Retry and the screenshot converter were missed), but the backup's: finish_backup waits for those
+        # colours' Retry were missed), but the backup's and the screenshots': finish_backup and finish_shot wait for those
         src = inspect.getsource(ed_outrider.State)
-        names = set(re.findall(r"self\.(\w+_task)\s*=", src)) - {"backup_task", "backup_wait_task"}
+        names = set(re.findall(r"self\.(\w+_task)\s*=", src)) - {"backup_task", "backup_wait_task", "shots_task"}
         self.assertGreater(len(names), 20)
         for n in names:
             setattr(self.state, n, n)
@@ -2560,6 +2707,23 @@ class BatchBState(unittest.TestCase):
             left = {r["id"]: r for r in self.state.left_behind(100)["systems"]}
         self.assertEqual([(b["body"], b["genera"]) for b in left["1"]["bio"]], [("A 4", ["Bacterium"])])
 
+    def test_bio_pending_lists_each_species_value(self):
+        """Issue #31 (Zafford): the per-species minimum needs each species still to start, with its own bonus-free value
+        and codex marks (`left`); a run under way is not in it (it always counts)."""
+        voice_sampling_body(self)                                      # A 4: Stratum and Bacterium, no samples
+        cand = {c["genus"]: c["value"] for c in self.CANDS}
+        pending = lambda: next(p for p in self.state.leaving_summary(1)["bio_pending"] if p["body"] == "A 4")
+        with unittest.mock.patch.object(outrider.bio, "predict", return_value=self.CANDS):
+            b = pending()
+            self.assertEqual(sorted((u["genus"], u["value"]) for u in b["left"]),
+                             [("Bacterium", cand["Bacterium"]), ("Stratum", cand["Stratum"])])
+            self.assertEqual(b["potential"], sum(u["value"] for u in b["left"]))
+            self.assertTrue(all({"codex_new", "codex_galaxy"} <= set(u) for u in b["left"]))
+            voice_organic(self, "2026-01-01T00:04:00Z", "Log", "Bacterium Aurasus", "Bacterium")
+            self.db.commit()
+            b = pending()
+        self.assertEqual((b["partial"], [u["genus"] for u in b["left"]]), ({"Bacterium": 1}, ["Stratum"]))
+
     def test_a_run_under_way_with_no_signal_count_is_pending(self):
         """Complete review 2026-10-30: the leaving summary looked only at bodies with your own signal count or DSS, so a
         run under way on a body picked from Spansh's counts (no FSS, no DSS) was left out and the summary said clean."""
@@ -2596,6 +2760,62 @@ class BatchBState(unittest.TestCase):
             self.assertEqual(new_of(), {"A 4": False})
         with unittest.mock.patch.object(outrider.bio, "predict", return_value=cands("Green")):
             self.assertEqual(new_of(), {"A 4": False})
+
+    def test_body_bio_untouched_carry_codex_marks(self):
+        """Review round 13 D: the leaving / species-complete moments' `untouched` had no codex marks, so the page called a
+        cheap species new to your codex "small" and said "nothing worth staying for" while the plan still counted it.
+        They now carry the leaving summary's `left` marks."""
+        region = outrider.bio.region_name(0, 0, 0)
+        if not region:
+            self.skipTest("no bio_rules.json")
+        voice_sampling_body(self)
+        self.db.execute("INSERT INTO codex (ts, entry_id, name, region) VALUES ('t', 1, 'Bacterium Aurasus - Teal', ?)", (region,))
+        self.db.commit()
+        cands = [dict(self.CANDS[0], variants=["Stratum Tectonicas - Teal"]), dict(self.CANDS[1], variants=["Bacterium Aurasus - Teal"])]
+        with unittest.mock.patch.object(outrider.bio, "predict", return_value=cands):
+            marks = {u["genus"]: (u["codex_new"], u["codex_galaxy"]) for u in self.state.body_bio(1, 4)["untouched"]}
+            left = next(p for p in self.state.leaving_summary(1)["bio_pending"] if p["body"] == "A 4")["left"]
+        self.assertEqual(marks, {"Stratum": (True, True), "Bacterium": (False, False)})
+        self.assertEqual(marks, {u["genus"]: (u["codex_new"], u["codex_galaxy"]) for u in left})   # the plan's own marks
+
+    def test_a_possible_codex_find_before_the_dss_keeps_the_body(self):
+        """The author, 2026-12-13: C 5's one signal was Bacterium Vesicula (logged) or Fonticulua Campestris - Mauve (never
+        logged), Here marked the Fonticulua ✪, and the leaving check said "nothing worth staying for": it judged the
+        likeliest genus alone. The other genera the signals could be now mark the body (maybe_new / maybe_galaxy), so
+        while codex finds count it stays worth a DSS: the leaving summary, the overlay's order, Left behind, the voice."""
+        region = outrider.bio.region_name(0, 0, 0)
+        if not region:
+            self.skipTest("no bio_rules.json")
+        self.planet("2026-01-01T00:01:00Z", 1, 4, "A 4", Landable=True, PlanetClass="Rocky body", MassEM=0.2)
+        self.j.handle({"event": "FSSBodySignals", "timestamp": "2026-01-01T00:02:00Z", "SystemAddress": 1, "BodyName": "S1 A 4",
+                       "BodyID": 4, "Signals": [{"Type": ed_outrider.BIO, "Count": 1}]})
+        self.db.execute("INSERT INTO codex (ts, entry_id, name, region) VALUES ('t', 1, 'Stratum Tectonicas - Teal', ?)", (region,))
+        self.db.execute("INSERT OR REPLACE INTO own_systems (id64, name, body_count, all_found) VALUES (1, 'S1', 1, 1)")
+        self.db.commit()
+        # the likeliest (Stratum) logged in its colour; the other genus the one signal could be (Concha) never logged
+        cands = [dict(self.CANDS[0], variants=["Stratum Tectonicas - Teal"]), dict(self.CANDS[1], variants=["Concha Biconcavis - Red"])]
+        with unittest.mock.patch.object(outrider.bio, "predict", return_value=cands):
+            [pend] = self.state.leaving_summary(1)["bio_pending"]
+            self.assertEqual([u["genus"] for u in pend["left"]], ["Stratum"])   # the guess and its value: unchanged
+            self.assertEqual((pend["codex_new"], pend["codex_galaxy"], pend["maybe_new"], pend["maybe_galaxy"], pend["codex_names"]),
+                             (True, True, True, True, ["Concha Biconcavis - Red"]))
+            leaving = self.state.leaving_summary(1)
+        # the overlay's order (page.js worthLeavingFor's twin): kept over a bio minimum it does not reach, with the
+        # species minimum leaving the logged Stratum out; dropped once codex finds do not count
+        plan = lambda codex: [i["body"] for i in outrider.overlay.plan_items(leaving, 10**9, 10**9, codex=codex, species_min=10**9)]  # noqa: E731
+        self.assertEqual((plan(True), plan(False)), (["A 4"], []))
+        counted = outrider.overlay.bio_counting(pend, 10**9)
+        self.assertEqual((counted["left"], counted["codex_new"], counted["codex_galaxy"]), ([], True, True))
+        # Left behind (from another system) and the voice's answer
+        self.jump("2026-01-01T00:04:00Z", 2, 5)
+        self.db.commit()
+        with unittest.mock.patch.object(outrider.bio, "predict", return_value=cands):
+            [b] = self.state.left_behind(100)["systems"][0]["bio"]
+        self.assertEqual((b["maybe_new"], b["maybe_galaxy"], b["codex_new"], b["codex_galaxy"]), (True, True, True, True))
+        import outrider.ask as ask
+        kept = ask.species_worth({"body": "A 4", "up_to": 1, "species": [{"genus": "Stratum", "up_to": 1}],
+                                           "maybe_new_to_codex": True}, 10**9)
+        self.assertEqual((kept["species"], kept["new_to_codex"]), ([], True))
 
     def test_codex_marks_before_the_dss(self):
         """The author, 2026-10-24: the leaving line's ✪ counted a possible species new to the codex while the table and the
@@ -3483,6 +3703,7 @@ class JournalsRegistry(unittest.TestCase):
         "bio_sales_changed": "a flag set by handling, consumed after the commit",
         "materials_changed": "a flag set by handling, consumed after the commit",
         "cmdr_changed": "a flag set by handling, consumed after the commit",
+        "earnings_version": "a counter as commander_version",
         "commander_version": "a counter the Commander view's lines bump (the page's cue to ask again): a retry only bumps it more",
         "status_json": "the latest Status.json reading: live, re-read from the file, nothing in the database",
         "_newest": "the folder's newest journal, set at the top of each scan: the retry's scan sets it again",
@@ -3512,10 +3733,13 @@ class JournalsRegistry(unittest.TestCase):
         "commander_filter": "a setting: [journals] commander",
         "upload_mode": "what the scan lets the uploads hub do with what it reads: set by each scan_dir call",
         "pad_delay": "a setting: [speech] pad_delay",
+        "nsp_hold": "a setting: whether [screenshots] files a phenomenon shot (State.shots_step)",
     }
     # meta key -> why it is NOT cleared by RESET_JOURNAL_DATA
     KEPT_THROUGH_REREAD = {
         "recap_mark": "the latest recap said, live only: a re-read says none",
+        "commodity_categories": "learned from Market.json, which the game overwrites at the next market: no journal has them",
+        "mining_carried": "the latest relog whose hotspot mark was carried over: a re-read carries none again",
         "docking": "live-only: the pad a station gave you just now (#3), written for live lines only; a re-read writes "
                    "nothing to it",
         "docking_said": "live-only: grants counted this session for #12's green-lights cadence, live lines only",
@@ -3525,6 +3749,7 @@ class JournalsRegistry(unittest.TestCase):
         "next_stop": "live-only: the player's chosen next stop (stamp_next_stop keeps it through the re-read)",
         "plan_first": "live-only: the first stop picked where you are (S30); an arrival elsewhere after it clears it, "
                       "the re-read's older ones do not (stamp_next_stop)",
+        "docked_ship": "with docked: where your ship stands while a shuttle has taken you away from it",
         "docked": "kept so the docked state is not blank while the re-read runs: older Docked/Undocked lines leave it "
                   "(fresh()), but an older Docked at your carrier still sets the carrier's services",
         "last_event_ts": "only ever raised (written when a line is newer), so replayed older lines leave it right",
@@ -3656,3 +3881,155 @@ class TaskNames(unittest.TestCase):
         names = set(re.findall(r'watch_task\([^\n]*?, "([\w:]+)"\)', code)) | {f"upload:{s}" for s in ("eddn", "edsm", "inara", "edsm_bf")}
         self.assertGreater(len(names), 10)
         self.assertEqual(sorted(names - set(ed_outrider.State.TASK_NAMES)), [])
+
+
+class GalaxyPath(unittest.TestCase):
+    """Issue #30: the Map's Galaxy mode gets your whole path (State.galaxy_path, GET api/map/galaxy), then only the new
+    rows; a rebuilt table sends everything again."""
+
+    def setUp(self):
+        import types
+        self.db = ed_outrider.open_db(":memory:")
+        self.addCleanup(self.db.close)
+        self.state = ed_outrider.State(self.db, ed_outrider.Journals(self.db), types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+
+    def add(self, ts, id64, x, kind="FSDJump", verdict=None, ride=None):
+        self.db.execute("INSERT INTO jumps (ts, id64, name, x, y, z, kind, verdict, ride) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (ts, id64, f"S{id64}", x, None if x is None else -x / 2, None if x is None else x * 2, kind, verdict, ride))
+
+    def test_whole_path_then_new_rows(self):
+        big = 2 ** 60 + 1   # an id64 past 2^53 stays exact as a string
+        self.add("2026-01-01T00:02:00Z", 2, 20.0, verdict="new")
+        self.add("2026-01-01T00:01:00Z", big, 10.0, kind="Location")
+        self.add("2026-01-01T00:03:00Z", 3, None)   # no position (an old row): left out
+        self.add("2026-01-01T00:04:00Z", 4, 40.0, kind="CarrierJump", ride=1)
+        d = self.state.galaxy_path()
+        self.assertEqual(d["columns"], ["ts", "id", "name", "x", "y", "z", "kind", "verdict", "ride"])
+        self.assertEqual((d["from"], d["reset"], d["total"]), (0, True, 3))
+        self.assertEqual([r[1] for r in d["rows"]], [str(big), "2", "4"])    # oldest first
+        self.assertEqual(d["rows"][1], ["2026-01-01T00:02:00Z", "2", "S2", 20.0, -10.0, 40.0, "FSDJump", "new", 0])
+        self.assertEqual(d["rows"][2][6:], ["CarrierJump", None, 1])
+        self.add("2026-01-01T00:05:00Z", 5, 50.0)
+        d2 = self.state.galaxy_path(3, "2026-01-01T00:04:00Z")
+        self.assertEqual((d2["from"], d2["reset"], d2["total"], [r[1] for r in d2["rows"]]), (3, False, 4, ["5"]))
+        self.assertEqual(self.state.galaxy_path(4, "2026-01-01T00:05:00Z")["rows"], [])   # nothing new
+        # an arrival slotted in earlier (a late journal) or a rebuilt table: the page's last row moved, so all again
+        self.add("2026-01-01T00:00:30Z", 6, 5.0)
+        d3 = self.state.galaxy_path(4, "2026-01-01T00:05:00Z")
+        self.assertEqual((d3["from"], d3["reset"], len(d3["rows"])), (0, True, 5))
+        self.db.execute("DELETE FROM jumps")   # a re-read empties it: more rows asked for than there are
+        self.add("2026-02-01T00:00:00Z", 7, 1.0)
+        self.assertEqual(self.state.galaxy_path(5, "2026-01-01T00:05:00Z")["reset"], True)
+        self.assertEqual(self.state.galaxy_path("x", None)["from"], 0)   # junk asks for everything
+
+    def test_carrier_path(self):
+        """Your carrier's own path beside yours (2026-12-12): its booked jumps made, where it was found with no booking
+        in your journals, a stop with no position left out (and the length after it unknown), the measured burn, the
+        key that keeps it out of the reply while the page has it."""
+        cid = 99
+        self.state.journals.carrier = {"id": cid}
+        for id64, x in ((10, 0.0), (20, 300.0), (30, 600.0), (50, 900.0)):   # 40 has no position here
+            self.db.execute("INSERT INTO visits (id64, name, x, y, z) VALUES (?, ?, ?, 0, 0)", (id64, f"V{id64}", x))
+        n = 0
+
+        def ev(ts, event, **kw):
+            nonlocal n
+            n += 1
+            kw.setdefault("CarrierID", cid)
+            self.db.execute("INSERT INTO cargo_events VALUES (?, ?, ?, ?, ?)",
+                            (f"src{n}", ts, event, cid, json.dumps(dict(kw, event=event, timestamp=ts))))
+            self.state.journals.carrier_version += 1
+        ev("2026-01-01T00:00:00Z", "CarrierLocation", StarSystem="A", SystemAddress=10)
+        ev("2026-01-01T00:01:00Z", "CarrierStats", FuelLevel=1000, SpaceUsage={"TotalCapacity": 25000, "FreeSpace": 25000})
+        ev("2026-01-01T01:00:00Z", "CarrierJumpRequest", SystemName="B", SystemAddress=20, DepartureTime="2026-01-01T01:15:00Z")
+        ev("2026-01-01T01:15:00Z", "CarrierLocation", StarSystem="B", SystemAddress=20)
+        ev("2026-01-01T01:16:00Z", "CarrierJump", CarrierID=None, MarketID=cid, StarSystem="B", SystemAddress=20)   # aboard
+        ev("2026-01-01T01:30:00Z", "CarrierStats", FuelLevel=940, SpaceUsage={"TotalCapacity": 25000, "FreeSpace": 25000})
+        ev("2026-01-02T01:00:00Z", "CarrierJumpRequest", SystemName="C", SystemAddress=30, DepartureTime="2026-01-02T01:15:00Z")
+        ev("2026-01-02T01:02:00Z", "CarrierJumpCancelled")
+        ev("2026-01-02T03:00:00Z", "CarrierLocation", StarSystem="B", SystemAddress=20)   # a login: still there
+        ev("2026-01-03T01:00:00Z", "CarrierJumpRequest", SystemName="C", SystemAddress=30, DepartureTime="2026-01-03T01:15:00Z")
+        ev("2026-01-03T01:15:00Z", "CarrierLocation", StarSystem="C", SystemAddress=30)
+        ev("2026-01-04T01:00:00Z", "CarrierJumpRequest", SystemName="D", SystemAddress=40, DepartureTime="2026-01-04T01:15:00Z")
+        ev("2026-01-04T01:15:00Z", "CarrierLocation", StarSystem="D", SystemAddress=40)
+        ev("2026-01-05T01:00:00Z", "CarrierJumpRequest", SystemName="E", SystemAddress=50, DepartureTime="2026-01-05T01:15:00Z")
+        ev("2026-01-05T01:15:00Z", "CarrierLocation", StarSystem="E", SystemAddress=50)
+        ev("2026-01-09T00:00:00Z", "CarrierLocation", StarSystem="A", SystemAddress=10)   # moved with no booking here
+        ev("2026-01-09T00:00:01Z", "CarrierLocation", CarrierID=7, StarSystem="Q", SystemAddress=20)   # another carrier
+        d = self.state.galaxy_path()
+        car = d["carrier"]
+        self.assertEqual(car["columns"], ["ts", "id", "name", "x", "y", "z", "kind", "ly", "burned"])
+        self.assertEqual(car["missing"], 1)
+        self.assertEqual(car["rows"], [
+            ["2026-01-01T00:00:00Z", "10", "A", 0.0, 0.0, 0.0, "start", None, None],
+            ["2026-01-01T01:15:00Z", "20", "B", 300.0, 0.0, 0.0, "jump", 300.0, 60],   # measured: 1000 -> 940
+            ["2026-01-03T01:15:00Z", "30", "C", 600.0, 0.0, 0.0, "jump", 300.0, None],
+            ["2026-01-05T01:15:00Z", "50", "E", 900.0, 0.0, 0.0, "jump", None, None],   # after D, which has no position
+            ["2026-01-09T00:00:00Z", "10", "A", 0.0, 0.0, 0.0, "seen", None, None]])
+        # the page has it: none in the reply until the carrier's history changes
+        self.assertIsNone(self.state.galaxy_path(carrier_key=car["key"])["carrier"])
+        ev("2026-01-10T00:00:00Z", "CarrierJumpRequest", SystemName="B", SystemAddress=20, DepartureTime="2026-01-10T00:15:00Z")
+        self.assertEqual(len(self.state.galaxy_path(carrier_key=car["key"])["carrier"]["rows"]), 5)
+        # no carrier: an empty path
+        self.state.journals.carrier = None
+        self.assertEqual(self.state.galaxy_path()["carrier"]["rows"], [])
+
+    def test_carrier_path_review_13(self):
+        """Review round 13 M, N, O: a booked jump made but never sighted is a stop, and a length no carrier jumps is
+        unknown; a stop left out comes in once something places it (the key's row count tells the page); the key carries
+        the server's run, as carrier_version restarts with it."""
+        cid = 99
+        self.state.journals.carrier = {"id": cid}
+        for id64, x in ((10, 0.0), (20, 300.0), (30, 600.0), (60, 1800.0)):   # 40 has no position yet
+            self.db.execute("INSERT INTO visits (id64, name, x, y, z) VALUES (?, ?, ?, 0, 0)", (id64, f"V{id64}", x))
+        n = 0
+
+        def ev(ts, event, **kw):
+            nonlocal n
+            n += 1
+            kw.setdefault("CarrierID", cid)
+            self.db.execute("INSERT INTO cargo_events VALUES (?, ?, ?, ?, ?)",
+                            (f"src{n}", ts, event, cid, json.dumps(dict(kw, event=event, timestamp=ts))))
+            self.state.journals.carrier_version += 1
+        ev("2026-01-01T00:00:00Z", "CarrierLocation", StarSystem="A", SystemAddress=10)
+        # booked to B and made, never sighted there; then booked to C, ridden (CarrierJump)
+        ev("2026-01-01T01:00:00Z", "CarrierJumpRequest", SystemName="B", SystemAddress=20, DepartureTime="2026-01-01T01:15:00Z")
+        ev("2026-01-01T02:00:00Z", "CarrierJumpRequest", SystemName="C", SystemAddress=30, DepartureTime="2026-01-01T02:15:00Z")
+        ev("2026-01-01T02:16:00Z", "CarrierJump", CarrierID=None, MarketID=cid, StarSystem="C", SystemAddress=30)
+        # a journal gap: found 1,200 ly on with a booking (a move between missed), then booked to D (no position)
+        ev("2026-01-02T01:00:00Z", "CarrierJumpRequest", SystemName="F", SystemAddress=60, DepartureTime="2026-01-02T01:15:00Z")
+        ev("2026-01-02T01:15:00Z", "CarrierLocation", StarSystem="F", SystemAddress=60)
+        ev("2026-01-03T01:00:00Z", "CarrierJumpRequest", SystemName="D", SystemAddress=40, DepartureTime="2026-01-03T01:15:00Z")
+        ev("2026-01-03T01:15:00Z", "CarrierLocation", StarSystem="D", SystemAddress=40)
+        car = self.state.galaxy_path()["carrier"]
+        self.assertEqual([r[1:2] + r[6:8] for r in car["rows"]],
+                         [["10", "start", None], ["20", "jump", 300.0], ["30", "jump", 300.0], ["60", "jump", None]])
+        self.assertEqual(car["rows"][1][0], "2026-01-01T01:15:00Z")   # at B's departure
+        self.assertEqual(car["missing"], 1)
+        self.assertTrue(car["key"].startswith(f"{ed_outrider.RUN_ID}:{cid}:"))
+        self.assertIsNone(self.state.galaxy_path(carrier_key=car["key"])["carrier"])
+        # you go there: D is placed, and a page holding the old key gets the new path
+        self.db.execute("INSERT INTO visits (id64, name, x, y, z) VALUES (40, 'V40', 2100, 0, 0)")
+        new = self.state.galaxy_path(carrier_key=car["key"])["carrier"]
+        self.assertEqual((new["missing"], [r[1] for r in new["rows"]][-1], new["rows"][-1][7]), (0, "40", 300.0))
+        self.assertNotEqual(new["key"], car["key"])
+        # all placed: cached again, nothing new for that key
+        self.assertIsNone(self.state.galaxy_path(carrier_key=new["key"])["carrier"])
+
+    def test_endpoint(self):
+        import asyncio
+        from aiohttp.test_utils import TestClient, TestServer
+        self.add("2026-01-01T00:01:00Z", 1, 1.0)
+        self.add("2026-01-01T00:02:00Z", 2, 2.0)
+
+        async def go():
+            async with TestClient(TestServer(ed_outrider.make_app(self.state))) as c:
+                a = await (await c.get("/api/map/galaxy")).json()
+                b = await (await c.get("/api/map/galaxy?have=1&last=2026-01-01T00:01:00Z")).json()
+                bad = await (await c.get("/api/map/galaxy?have=abc")).json()
+                return a, b, bad
+        a, b, bad = asyncio.run(go())
+        self.assertEqual([r[1] for r in a["rows"]], ["1", "2"])
+        self.assertEqual(([r[1] for r in b["rows"]], b["from"]), (["2"], 1))
+        self.assertEqual(len(bad["rows"]), 2)
+        self.assertEqual(a["carrier"]["rows"], [])   # no carrier: the path is there, empty

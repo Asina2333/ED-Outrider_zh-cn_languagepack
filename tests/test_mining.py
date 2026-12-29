@@ -195,7 +195,7 @@ class Stints(unittest.TestCase):
         g = self.groups()[("4 B Ring", "alexandrite")]
         self.assertEqual((g["stints"], g["last_end"], g["open"]), (2, self.at(120), True))   # its last activity
         self.assertEqual(g["open_stint"], {"start": self.at(1000), "ship_id": 7, "tons": 1, "seconds": 30, "refined": {"platinum": 1}, "prospects": 2,
-                                           "cracked": 0})
+                                           "cracked": 0, "prospectors": 0})
         self.j.status_json = {"live": True, "flags": 0}
         self.assertEqual(self.state.mining_live()["system"], "9")
         self.leave(1100)
@@ -257,6 +257,277 @@ class Stints(unittest.TestCase):
         self.assertEqual(s["places"], [{"id64": "9", "system": "Sys", "body": "4 B Ring", "tons": 3},
                                        {"id64": "9", "system": "Sys", "body": "A 1", "tons": 1}])
 
+    HOT = {"System": 9, "Body": 18, "Name": "$SAA_RingHotspot:#type=$Platinum_name;;"}
+
+    def login(self, s):
+        self.j.handle({"event": "LoadGame", "timestamp": self.at(s), "Commander": "Tester", "Ship": "python", "ShipID": 7})
+
+    def test_the_hotspot_minerals_own_figures(self):
+        """The author, 2026-12-25: a hotspot is rated by its own mineral: its share in every rock not mined before, a rock
+        prospected twice in a trip counted once (at the journal's shares, not the rounded ones); a trip whose hotspot is
+        not known is a guess by what it refined the most, apart from the known ones."""
+        self.drop(0, dest=self.HOT)
+        self.j.handle({"event": "LaunchDrone", "timestamp": self.at(1), "Type": "Prospector"})
+        self.prospect(5, platinum=30.04)
+        self.prospect(6, platinum=30.01)               # the same to one decimal: another rock
+        self.prospect(7, platinum=30.04)               # prospected again
+        self.prospect(8, gold=20.0)
+        self.prospect(9, remaining=40.0, platinum=60.0)
+        self.refine(10, "platinum")
+        self.leave(20)
+        self.drop(0, ts="2020-01-01T00:00:00Z")
+        self.prospect(0, platinum=12.0, gold=5.0, ts="2020-01-01T00:01:00Z")
+        self.refine(0, "gold", ts="2020-01-01T00:05:00Z")
+        self.leave(0, ts="2020-01-01T00:10:00Z")
+        known, guess = self.groups()[("4 B Ring", "platinum")], self.groups()[("4 B Ring", None)]
+        self.assertEqual((known["mineral"], known["guess"], known["prospectors"], [t["rocks"] for t in known["trips"]]),
+                         ("platinum", None, 1, [[30.0, 30.0, 0]]))
+        self.assertEqual([p[1] for p in known["prospects"]], [1, 1, 0, 1, 0])
+        self.assertEqual((guess["mineral"], guess["guess"], [t["rocks"] for t in guess["trips"]]), ("gold", "gold", [[5.0]]))
+
+    def test_which_of_two_same_mineral_hotspots(self):
+        """The game names a ring's two Platinum hotspots alike: which one a trip was at is yours to say, with a note on
+        each; both kept through a journal re-read, and carried by a relog after a long break."""
+        self.j.handle({"event": "Loadout", "timestamp": self.at(1), "Ship": "python", "ShipID": 7, "ShipName": "Digger", "ShipIdent": "DG",
+                       "CargoCapacity": 128, "MaxJumpRange": 20.0, "Modules": [{"Slot": "S", "Item": "int_refinery_size4_class5"}]})
+        self.j.handle({"event": "SAASignalsFound", "timestamp": self.at(2), "SystemAddress": 9, "BodyName": "Sys 4 B Ring", "BodyID": 18,
+                       "Signals": [{"Type": "Platinum", "Count": 2}, {"Type": "Opal", "Count": 1}], "Genuses": []})
+        self.drop(10, dest=self.HOT)
+        self.refine(20, "platinum")
+        self.j.status_json = {"live": True, "flags": 0}
+        post = lambda **kw: self.state.mining_post(dict({"system": "9"}, **kw))   # noqa: E731
+        self.assertEqual(self.state.mining_hotspots()["spots"], {"9|Sys 4 B Ring": {"platinum": 2, "opal": 1}})
+        live = self.state.mining_live()
+        self.assertEqual((live["spots"], live["spot"], live["spot_notes"]), (2, None, {}))
+        before = self.j.mining_version
+        out, status = post(action="trip", start=self.at(10), hotspot="platinum", spot=2)
+        self.assertEqual((status, [(g["hotspot"], g["spot"]) for g in out["hotspots"]]), (200, [("platinum", 2)]))
+        self.assertGreater(self.j.mining_version, before)
+        out, status = post(action="note", ring="Sys 4 B Ring", hotspot="platinum", spot=2, note="  closest to\n the planet ")
+        self.assertEqual((status, out["hotspots"][0]["note"]), (200, "closest to the planet"))
+        live = self.state.mining_live()
+        self.assertEqual((live["spot"], live["spot_notes"]), (2, {"2": "closest to the planet"}))
+        self.assertEqual(live["ring_full"], "Sys 4 B Ring")   # what a note from Now is kept under
+        self.assertIn("4 B Ring · Platinum 2 ·", live["text"])
+        self.relog(1500)                                 # after a long break: a new trip, still there
+        self.refine(1600, "platinum")
+        self.assertEqual([(g["spot"], g["stints"]) for g in self.state.mining_hotspots()["hotspots"]], [(2, 2)])
+        self.db.executescript(ed_outrider.RESET_JOURNAL_DATA)
+        self.assertEqual([self.db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("mining_stints", "mining_marks", "mining_notes")], [0, 2, 1])
+
+    def test_a_lone_hotspots_note_reaches_now(self):
+        """A ring with one hotspot of the mineral (or never mapped): its note, under 0, is Now's too."""
+        self.j.handle({"event": "Loadout", "timestamp": self.at(1), "Ship": "python", "ShipID": 7, "ShipName": "Digger", "ShipIdent": "DG",
+                       "CargoCapacity": 128, "MaxJumpRange": 20.0, "Modules": [{"Slot": "S", "Item": "int_refinery_size4_class5"}]})
+        self.drop(10, dest=self.HOT)
+        self.refine(20, "platinum")
+        self.j.status_json = {"live": True, "flags": 0}
+        self.assertEqual(self.state.mining_live()["spot_notes"], {})
+        self.state.mining_post({"action": "note", "system": "9", "ring": "Sys 4 B Ring", "hotspot": "platinum", "spot": None, "note": "far side"})
+        self.assertEqual(self.state.mining_live()["spot_notes"], {"0": "far side"})
+
+    def test_your_word_is_checked_and_taken_back(self):
+        self.drop(0, dest=self.HOT)
+        self.refine(10, "platinum")
+        self.leave(20)
+        post = lambda **kw: self.state.mining_post(dict({"action": "trip", "system": "9", "start": self.at(0)}, **kw))   # noqa: E731
+        for bad, status in (({"hotspot": "gold"}, 400), ({"hotspot": "platinum", "spot": 0}, 400), ({"hotspot": "platinum", "spot": True}, 400),
+                            ({"hotspot": "", "spot": 1}, 400), ({"system": "x", "hotspot": ""}, 400), ({"system": "9" * 20, "hotspot": ""}, 400),
+                            ({"action": "drop"}, 400), ({"action": "note", "hotspot": "platinum", "ring": "Sys 4 B Ring"}, 400),
+                            ({"hotspot": "platinum", "start": "no"}, 404), ({"action": "note", "hotspot": "platinum", "ring": "X", "note": "a"}, 404)):
+            self.assertEqual(post(**bad)[1], status, bad)
+        self.assertEqual(post(hotspot="opal")[0]["hotspots"][0]["hotspot"], "opal")
+        self.assertEqual(post(hotspot="")[0]["hotspots"][0]["hotspot"], "")
+        self.assertEqual(post(hotspot=None)[0]["hotspots"][0]["hotspot"], "platinum")   # the live drop's again
+        note = {"action": "note", "ring": "Sys 4 B Ring", "hotspot": "platinum"}
+        self.assertEqual(len(post(**note, note="x" * 500)[0]["hotspots"][0]["note"]), 200)
+        self.assertIsNone(post(**note, note=" ")[0]["hotspots"][0]["note"])
+
+    def test_sessions_by_hotspot(self):
+        """Sessions: a login's rocks by hotspot, a row each; a trip that went on through a relog is split by login, its tons
+        not said there (they are the trip's, not the login's)."""
+        self.login(-5)
+        self.drop(0, dest=self.HOT)
+        self.prospect(5, platinum=30.0)
+        self.j.handle({"event": "LaunchDrone", "timestamp": self.at(6), "Type": "Prospector"})
+        self.refine(10, "platinum")
+        self.leave(20)
+        self.drop(30, dest=dict(self.HOT, Name="$SAA_RingHotspot:#type=$Painite_name;;"))
+        self.prospect(35, painite=10.0)
+        self.relog(40)                                   # LoadGame at 60
+        self.prospect(70, gold=50.0)
+        self.leave(80)
+        got = self.state.commander_sessions(now=ed_outrider.ts_seconds(self.at(100)))["sessions"]
+        rows = [[(h["ring"], h["hotspot"], h["tons"], h["prospected"], h["rocks"]) for h in s["mining"]["hotspots"]] for s in got]
+        self.assertEqual(got[1]["mining"]["hotspots"][0]["prospects"], [[{"platinum": 30.0}, 1]])   # every mineral: the page's hits
+        # a whole trip's what, time and limpets on its row (2026-12-25: they were blank); none for one split by a relog
+        figs = [[(h["refined"], h["seconds"], h["prospectors"]) for h in x["mining"]["hotspots"]] for x in got]
+        self.assertEqual(figs, [[(None, None, None)], [({"platinum": 1}, 10, 1), (None, None, None)]])
+        self.assertEqual(rows, [[("4 B Ring", "painite", None, 1, [0])],
+                                [("4 B Ring", "platinum", 1, 1, [30.0]), ("4 B Ring", "painite", None, 1, [10.0])]])
+
+    def crack(self, s):
+        self.j.handle({"event": "AsteroidCracked", "timestamp": self.at(s), "Body": "Sys 4 B Ring"})
+
+    def cores(self):
+        return [c for h in self.state.mining_hotspots()["hotspots"] for t in h["trips"] for c in t["cores"]]
+
+    def test_each_core_and_its_tons(self):
+        """2026-12-25: a trip keeps each core: a rock prospected twice is one core, the tons go to the core cracked last, one
+        left uncracked gives none, laser tons are nobody's; the hotspot's figures are not percentages of a mineral that no
+        rock ever lists; Now's line and the recap say them."""
+        self.jump(-50)
+        self.j.handle({"event": "Loadout", "timestamp": self.at(1), "Ship": "python", "ShipID": 7, "ShipName": "Digger",
+                       "ShipIdent": "DG", "CargoCapacity": 128, "MaxJumpRange": 20.0, "Modules": [{"Slot": "Slot01", "Item": "int_refinery_size4_class5"}]})
+        self.drop(2, dest=dict(self.HOT, Name="$SAA_RingHotspot:#type=$Rhodplumsite_name;;"))
+        self.j.status_json = {"live": True, "flags": 0}
+        text = lambda: self.state.mining_live(now=ed_outrider.ts_seconds(self.at(1000)))["text"]   # noqa: E731
+        self.prospect(5, gold=12.0)
+        self.assertNotIn("cores", text())
+        self.prospect(10, lode="Rhodplumsite", gold=12.5)
+        self.prospect(15, lode="Rhodplumsite", gold=12.5)        # the same rock again
+        self.assertIn(" · cores 1/2 (50 %)", text())
+        self.crack(60)
+        for i in range(12):
+            self.refine(70 + i, "rhodplumsite")
+        self.refine(85, "gold")
+        self.prospect(100, lode="Serendibite", gold=3.0)         # left alone
+        self.prospect(200, lode="Monazite", gold=7.0)
+        self.crack(260)
+        for i in range(10):
+            self.refine(270 + i, "monazite")
+        self.assertIn(" · cores 3/4 (75 %) · 2 cracked · 22 t · last Monazite 10 t", text())
+        with ed_outrider.overlay_language("zh-CN"):
+            self.assertIn(" · 深核 3/4 (75 %) · 已炸开 2 颗 · 22 t · 最近 Monazite 10 t", text())
+        self.assertIn(" · cores 3/4", text())
+        self.refine(900, "monazite")                             # long after: not the core's
+        self.assertEqual(self.cores(), [["rhodplumsite", 1, 12], ["serendibite", 0, 0], ["monazite", 1, 10]])
+        d = self.state.mining_hotspots()
+        self.assertEqual((d["hotspots"][0]["motherlodes"], d["hotspots"][0]["trips"][0]["rocks"]), (3, []))
+        self.assertTrue({"rhodplumsite", "opal"} <= set(d["core_only"]) and "platinum" not in d["core_only"])
+        self.assertEqual(d["names"]["serendibite"], "Serendibite")
+        self.leave(1000)
+        self.dock(1100)
+        self.assertEqual([(m["cracked"], m["core_tons"]) for m in self.j.moments if m["kind"] == "mining_recap"], [(2, 22)])
+
+    def test_a_core_put_right_by_its_tons(self):
+        """The journal never says which asteroid was cracked: the newest core found is taken, and the first ton of an
+        earlier one puts it right; one cracked unprospected is named by its first ton."""
+        self.drop(0)
+        self.prospect(5, lode="Opal", water=12.0)
+        self.prospect(10, lode="Alexandrite", water=9.0)
+        self.crack(60)
+        self.refine(70, "opal")
+        self.refine(71, "opal")
+        self.crack(100)
+        self.refine(110, "alexandrite")
+        self.crack(200)
+        self.refine(205, "water")                                # a laser's
+        self.refine(210, "lowtemperaturediamond")
+        self.assertEqual(self.cores(), [["opal", 1, 2], ["alexandrite", 1, 1], ["lowtemperaturediamond", 1, 1]])
+
+    def tons(self, s, mineral, n, every=10):
+        for i in range(n):
+            self.refine(s + i * every, mineral)
+
+    def test_laser_tons_after_a_core_of_the_same_mineral(self):
+        """Review 2026-12-25 #8: each laser ton kept the core going, 45 t and rising."""
+        self.drop(0)
+        self.prospect(1, lode="LowTemperatureDiamond", water=9.0)
+        self.crack(10)
+        self.tons(20, "lowtemperaturediamond", 15)
+        self.tons(700, "lowtemperaturediamond", 30, 120)
+        self.assertEqual(self.cores(), [["lowtemperaturediamond", 1, 15]])
+        self.prospect(5000, lode="LowTemperatureDiamond", water=8.0)
+        self.crack(5010)
+        self.tons(5020, "lowtemperaturediamond", 40, 5)          # lasering at once
+        self.assertEqual(self.cores()[1], ["lowtemperaturediamond", 1, 20])
+
+    def test_a_core_only_minerals_core_has_no_limit(self):
+        self.drop(0)
+        self.prospect(1, lode="Opal", water=9.0)
+        self.crack(10)
+        self.tons(200, "opal", 18, 60)                           # collected slowly
+        self.assertEqual(self.cores(), [["opal", 1, 18]])
+
+    def test_a_stray_laser_ton_does_not_keep_the_crack(self):
+        """#4, #9: a bromellite core skipped, an opal one cracked, one last bromellite ton off the lasers."""
+        self.drop(0)
+        self.prospect(1, lode="Bromellite", water=9.0)
+        self.prospect(50, lode="Opal", water=8.0)
+        self.crack(60)
+        self.tons(65, "bromellite", 1)
+        self.tons(80, "opal", 15)
+        self.assertEqual(self.cores(), [["bromellite", 0, 0], ["opal", 1, 15]])
+
+    def test_a_second_core_of_the_mineral_soon_after_the_first(self):
+        """#5: the first alexandrite core took the second's tons, and the monazite one's went to nobody."""
+        self.drop(0)
+        self.prospect(1, lode="Alexandrite", water=9.0)
+        self.crack(10)
+        self.tons(20, "alexandrite", 15)
+        self.prospect(180, lode="Alexandrite", water=8.0)
+        self.prospect(200, lode="Monazite", water=7.0)
+        self.crack(240)
+        self.tons(260, "alexandrite", 14)
+        self.crack(700)
+        self.tons(710, "monazite", 13)
+        self.assertEqual(self.cores(), [["alexandrite", 1, 15], ["alexandrite", 1, 14], ["monazite", 1, 13]])
+
+    def test_a_core_never_prospected_beside_a_skipped_one(self):
+        """#6: its tons were nobody's, and the skipped core read as cracked."""
+        self.drop(0)
+        self.prospect(1, lode="Bromellite", water=9.0)
+        self.crack(60)
+        self.tons(80, "monazite", 12)
+        self.assertEqual(self.cores(), [["bromellite", 0, 0], ["monazite", 1, 12]])
+        self.crack(400)                                          # the bromellite one after all, and a stray platinum ton
+        self.tons(410, "bromellite", 13)
+        self.crack(1200)
+        self.tons(1210, "platinum", 1)
+        self.tons(1230, "opal", 12)
+        self.assertEqual(self.cores(), [["bromellite", 1, 13], ["monazite", 1, 12], ["opal", 1, 12]])
+
+    def test_a_reread_carries_no_mark_again(self):
+        """#2: a re-read marked the trip after a relog by today's marks: one you took off came back."""
+        def play():
+            self.drop(0, dest=self.HOT)
+            self.refine(10, "platinum")
+            self.relog(1500)
+            self.refine(1600, "platinum")
+        marks = lambda: [r[0] for r in self.db.execute("SELECT start_ts FROM mining_marks")]   # noqa: E731
+        play()
+        first, second = [r[0] for r in self.db.execute("SELECT start_ts FROM mining_stints ORDER BY start_ts")]
+        self.assertEqual(self.state.mining_post({"action": "trip", "system": "9", "start": first, "hotspot": "platinum", "spot": 2})[1], 200)
+        self.db.executescript(ed_outrider.RESET_JOURNAL_DATA)
+        play()
+        self.assertEqual(marks(), [first])
+        self.assertEqual(len(self.db.execute("SELECT * FROM mining_stints").fetchall()), 2)
+
+    def test_a_mark_wakes_the_pages(self):
+        """#3: the tablet and the overlay kept the old one until something else changed."""
+        self.drop(0, dest=self.HOT)
+        start = self.db.execute("SELECT start_ts FROM mining_stints").fetchone()[0]
+        v = self.state.version
+        self.state.mining_post({"action": "trip", "system": "9", "start": "never", "hotspot": "platinum"})
+        self.assertEqual(self.state.version, v)
+        self.state.mining_post({"action": "trip", "system": "9", "start": start, "hotspot": "platinum", "spot": 1})
+        self.assertGreater(self.state.version, v)
+
+    def test_a_logins_own_cores(self):
+        """Sessions: a trip that went on through a relog gives each login the cores cracked in it."""
+        self.login(-5)
+        self.drop(0, dest=self.HOT)
+        self.prospect(5, lode="Opal", water=12.0)
+        self.crack(10)
+        self.refine(20, "opal")
+        self.relog(40)                                   # LoadGame at 60
+        self.prospect(70, lode="Alexandrite", water=8.0)
+        self.crack(75)
+        self.leave(80)
+        got = self.state.commander_sessions(now=ed_outrider.ts_seconds(self.at(100)))["sessions"]
+        self.assertEqual([[h["cores"] for h in s["mining"]["hotspots"]] for s in got], [[[["alexandrite", 1, 0]]], [[["opal", 1, 1]]]])
+
     def recaps(self):
         return [(m["ring"], m["tons"], m["seconds"], m["motherlodes"], m["stints"], m["top"], m["how"], m["system"])
                 for m in self.j.moments if m["kind"] == "mining_recap"]
@@ -282,6 +553,27 @@ class Stints(unittest.TestCase):
         self.dock(1100)
         self.assertEqual(len(self.recaps()), 1)
         self.j = ed_outrider.Journals(self.db)
+        self.j.handle({"event": "Undocked", "timestamp": self.at(1200), "StationName": "Hub", "StationType": "Coriolis", "MarketID": 5})
+        self.dock(1300)
+        self.assertEqual(self.recaps(), [])
+
+    def test_a_re_read_does_not_repeat_the_recap(self):
+        """Fable round 14: a re-read replays an old death, which moved the kept recap_mark back before the last recap,
+        so the next jump out said it again."""
+        self.jump(-50)
+        self.j.handle({"event": "Loadout", "timestamp": self.at(1), "Ship": "python", "ShipID": 7, "ShipName": "Digger",
+                       "ShipIdent": "DG", "CargoCapacity": 128, "MaxJumpRange": 20.0, "Modules": [{"Slot": "Slot01", "Item": "int_refinery_size4_class5"}]})
+        self.drop(2)
+        self.prospect(10, lode="Opal", water=12.0)
+        for i in range(22):
+            self.refine(100 + i * 40, "platinum")
+        self.leave(1000)
+        self.dock(1100)
+        self.assertEqual(len(self.recaps()), 1)
+        mark = self.j.recap_mark
+        self.j = ed_outrider.Journals(self.db)
+        self.j.handle({"event": "Died", "timestamp": "2021-01-01T00:00:00Z"})   # an old death, read again
+        self.assertEqual(self.j.recap_mark, mark)
         self.j.handle({"event": "Undocked", "timestamp": self.at(1200), "StationName": "Hub", "StationType": "Coriolis", "MarketID": 5})
         self.dock(1300)
         self.assertEqual(self.recaps(), [])
@@ -443,6 +735,14 @@ class Stints(unittest.TestCase):
             info = {"name": "Sys", "mining": m["text"]}
             texts = [r[0] for it in O.strip_panel(info, pal)["items"] for r in it.get("runs", [])]
             self.assertIn(m["text"], texts)
+            # the cores make it longer: rows of its own, never past the canvas
+            long = " · ".join(["⛏ 4 B Ring", "cores 12 found", "last Low Temperature Diamonds 18 t", "limpets 80 (+12 by synthesis)"] * 3)
+            p = O.strip_panel(dict(info, mining=long), pal)
+            rows = [it["runs"][0][0] for it in p["items"] if it.get("runs")][1:]
+            rows = [r for r in rows if r in long]
+            self.assertEqual(" · ".join(rows), long)
+            self.assertGreater(len(rows), 1)
+            self.assertTrue(all(O.text_width(r, "normal") <= O.CANVAS_W - 40 - O.PAD * 2 - 10 for r in rows))
 
     def test_synthesised_limpets_reach_the_hold(self):
         """Review 8: the strip says "(+N by synthesis)"; following it, the game writes Synthesis and a Cargo count only

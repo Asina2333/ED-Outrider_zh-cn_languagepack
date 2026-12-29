@@ -34,7 +34,18 @@ SAVED_GAMES_GUID = "{4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4}"   # FOLDERID_SavedGa
 
 def saved_games_dir():
     """Windows' Saved Games folder where it really is (a player can move it to another drive; the game writes there,
-    review 2026-10-23 S9-S35), or None: the known-folder call, else the registry's User Shell Folders. Read only."""
+    review 2026-10-23 S9-S35), or None."""
+    return known_folder(SAVED_GAMES_GUID, SAVED_GAMES_GUID)
+
+
+def pictures_dir():
+    """Windows' Pictures folder where it really is (OneDrive's folder backup moves it), or None."""
+    return known_folder("{33E28130-4E1E-4676-835A-98395C3BC3BB}", "My Pictures")
+
+
+def known_folder(guid, value):
+    """A Windows known folder's place, or None: the known-folder call (`guid`), else the registry's User Shell Folders
+    (`value`: its name there). Read only."""
     if os.name != "nt":
         return None
     try:   # SHGetKnownFolderPath(FOLDERID_SavedGames)
@@ -44,7 +55,7 @@ def saved_games_dir():
 
         class GUID(ctypes.Structure):
             _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD), ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
-        u = uuid.UUID(SAVED_GAMES_GUID)
+        u = uuid.UUID(guid)
         g = GUID(u.fields[0], u.fields[1], u.fields[2], (ctypes.c_ubyte * 8)(*u.bytes[8:]))
         out = ctypes.c_wchar_p()
         if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), 0, None, ctypes.byref(out)) == 0:
@@ -58,7 +69,7 @@ def saved_games_dir():
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
                             r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
-            return os.path.expandvars(winreg.QueryValueEx(k, SAVED_GAMES_GUID)[0])
+            return os.path.expandvars(winreg.QueryValueEx(k, value)[0])
     except Exception:  # noqa: BLE001
         return None
 
@@ -151,8 +162,8 @@ DEFAULT_DIRS = LIVE_DIRS + LEGACY_DIRS
 # Copyright 2021-2023 EDDiscovery development team, licensed under the Apache License, Version 2.0
 # (outrider/LICENSE-apache-2.0.txt). The formulas are the community's, from the Frontier forum; EDDiscovery's
 # is the reference implementation the community back-tests against.
-# Changed for ED Outrider: written as Python functions; the efficiency bonus is off by default
-# (efficiency_bonus), since it overshot real payouts by about 23%; the pre-3.3 branch is left out.
+# Changed for ED Outrider: written as Python functions; the honk's third is in every body's value; the pre-3.3
+# branch is left out.
 # --------------------------------------------------------------------------
 
 Q = 0.56591828
@@ -171,6 +182,11 @@ MAP_MULT_ALREADY_KNOWN = 3.3333333
 TERRAFORM_STATES = {"terraformable", "terraforming", "terraformed"}
 
 
+# What Universal Cartographics at a fleet carrier pays of a station's price, your own carrier included: the journal
+# records a sale there after the cut, BaseValue and Bonus both. The Bonus shows it exactly: 1,000 cr a body at a
+# station, and a multiple of 750 in 46 of the author's 47 sales at their own carrier and in all 3 at a DSSA carrier
+# (issue #28), in none of 8 at stations. Vista Genomics pays in full.
+CARRIER_UC_SHARE = 0.75
 FULL_SCAN_BONUS = 1000   # cr per body of a fully found, wholly undiscovered system (paid as the sale's Bonus)
 
 
@@ -214,21 +230,22 @@ def _odyssey_uplift(value: float, odyssey: bool) -> float:
     return value + (max(value * 0.3, 555.0) if odyssey else 0.0)
 
 
-def body_value(body: dict, mapped: bool, efficient: bool, odyssey: bool,
-               efficiency_bonus: bool = False) -> int:
-    """Estimated credits for selling this body's scan data.
+def body_value(body: dict, mapped: bool, efficient: bool, odyssey: bool) -> int:
+    """Estimated credits a station's Universal Cartographics pays for this body's data (a fleet carrier pays
+    CARRIER_UC_SHARE of it). The community's whole formula: the scan, a third of it again for the honk (at least
+    500 cr for a planet), and the map, 1.25x when done within the probe target (`efficient`; say True for a map
+    still to make, or one whose probes are not known).
 
-    efficiency_bonus applies the 1.25x reference multiplier for mapping within
-    the probe efficiency target. It is OFF by default: back-testing against this
-    account's own sale history showed it overshooting real payouts by ~23%,
-    while leaving it off lands within a few percent. See --calibrate.
+    The honk and the 1.25x were left out until 2026-12-20: the sales they were checked against were nearly all made
+    at the author's own carrier, whose 25 % cut is inside the journal's BaseValue, so they looked like too much.
     """
     star_type = body.get("StarType")
     planet_class = body.get("PlanetClass")
+    first = FIRST_DISCOVERY_MULT if body.get("first_discovered") else 1.0
 
     if star_type:
         base = star_base_value(star_type, body.get("StellarMass") or 1.0)
-        return int(base * FIRST_DISCOVERY_MULT) if body.get("first_discovered") else int(base)
+        return int((base + base / 3) * first)
 
     if not planet_class:
         # Belt clusters, barycentres and rings carry no cartographic value.
@@ -237,24 +254,19 @@ def body_value(body: dict, mapped: bool, efficient: bool, odyssey: bool,
     terraformable = (body.get("TerraformState") or "").lower() in TERRAFORM_STATES
     k = planet_k_value(planet_class, terraformable)
     base = planet_base_value(k, body.get("MassEM") or 1.0)
-
-    first_disc = body.get("first_discovered", False)
-    first_map = body.get("first_mapped", False)
+    honk = max(base / 3, 500.0)
 
     if not mapped:
-        return int(base * FIRST_DISCOVERY_MULT) if first_disc else int(base)
+        return int((base + honk) * first)
 
-    if first_disc and first_map:
-        value = _odyssey_uplift(base * MAP_MULT_FIRST_DISCOVERED_AND_MAPPED, odyssey)
-        value *= FIRST_DISCOVERY_MULT
-    elif first_map:
-        value = _odyssey_uplift(base * MAP_MULT_FIRST_MAPPED_ONLY, odyssey)
+    if body.get("first_mapped", False):
+        mult = MAP_MULT_FIRST_DISCOVERED_AND_MAPPED if body.get("first_discovered") else MAP_MULT_FIRST_MAPPED_ONLY
     else:
-        value = _odyssey_uplift(base * MAP_MULT_ALREADY_KNOWN, odyssey)
-
-    if efficient and efficiency_bonus:
+        mult, first = MAP_MULT_ALREADY_KNOWN, 1.0
+    value = _odyssey_uplift(base * mult, odyssey)
+    if efficient:
         value *= EFFICIENT_MAPPING_MULT
-    return int(value)
+    return int((value + honk) * first)
 
 # --------------------------------------------------------------------------
 # Vista Genomics species prices (post Update 14).
@@ -799,8 +811,7 @@ def analyse(events, args):
         body["first_discovered"] = body.get("WasDiscovered") is False
         body["first_mapped"] = body.get("WasMapped") is False
         is_mapped = key in mapped
-        value = body_value(body, is_mapped, mapped.get(key, False), odyssey,
-                           args.efficiency_bonus)
+        value = body_value(body, is_mapped, mapped.get(key, False), odyssey)
         explo_rows.append({
             "body": body.get("BodyName"),
             "system": body.get("StarSystem"),
@@ -819,8 +830,8 @@ def analyse(events, args):
         # Scan already paid: value the mapping alone (mapped value minus unmapped value).
         body["first_discovered"] = False
         body["first_mapped"] = body.get("WasMapped") is False
-        value = (body_value(body, True, mapped.get(key, False), odyssey, args.efficiency_bonus)
-                 - body_value(body, False, False, odyssey, args.efficiency_bonus))
+        value = (body_value(body, True, mapped.get(key, False), odyssey)
+                 - body_value(body, False, False, odyssey))
         explo_rows.append({
             "body": body.get("BodyName"), "system": body.get("StarSystem"),
             "type": body.get("StarType") or body.get("PlanetClass") or "belt/cluster",
@@ -890,7 +901,6 @@ def analyse(events, args):
         "commanders_seen": sorted(commanders),
         "commander_filter": args.commander,
         "odyssey": odyssey,
-        "efficiency_bonus": args.efficiency_bonus,
         "exploration": {
             "last_sold": last_explo_sell.isoformat() if last_explo_sell else None,
             "last_sale_earnings": sold_explo_total,
@@ -966,6 +976,8 @@ def report(result, args):
         print(f"  full-scan bonus: {cr(ex['full_scan_bonus'])}   ({ex['full_scan_systems']} system"
               f"{'' if ex['full_scan_systems'] == 1 else 's'} found complete, all undiscovered)")
     print(f"  ESTIMATED     : {cr(ex['estimated_value'] + ex.get('full_scan_bonus', 0))}")
+    print(f"  at a carrier  : {cr(round((ex['estimated_value'] + ex.get('full_scan_bonus', 0)) * CARRIER_UC_SHARE))}"
+          f"   (any fleet carrier, yours too, pays {CARRIER_UC_SHARE:.0%})")
     if ex["payout_ratio"] < 0.999:
         print(f"  after crew cut: {cr(ex['estimated_payout'])}   ({ex['payout_note']})")
     else:
@@ -1028,105 +1040,163 @@ def report(result, args):
 # Calibration: replay past sales and compare the estimate to what you were paid
 # --------------------------------------------------------------------------
 
-def sale_batches(events):
-    """A single 'sell all data' emits several MultiSellExplorationData events
-    (50 systems each). Group events that land within five minutes."""
-    batches = []
-    for ts, _cmdr, ev in events:
-        if ev.get("event") not in SELL_EXPLORATION:
-            continue
-        if batches and (ts - batches[-1][-1][0]).total_seconds() <= 300:
-            batches[-1].append((ts, ev))
-        else:
-            batches.append([(ts, ev)])
-    return batches
+SOLD_AT = ("station", "your carrier", "squadron carrier", "other carrier", "unknown")
 
 
-def calibrate(events, args):
-    """Replay each past sale: scan everything sold between the previous sale and
-    this one, value it, and compare against the BaseValue the game recorded.
+def sale_places(dirs):
+    """Where each sale was made, as a kind and never a name (players paste this output in public): returns
+    at(ts, commander) -> one of SOLD_AT. Read only for --calibrate: the estimate has no use for these lines."""
+    docks, own, squadron = {}, {}, {}   # by commander
+    for path in journal_files(dirs):
+        commander = None
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if not any(m in line for m in ('"Docked"', '"Commander"', '"LoadGame"', '"CarrierStats"',
+                                               '"CarrierLocation"', '"CarrierBuy"')):
+                    continue
+                try:
+                    ev = json.loads(line)
+                    ts = parse_ts(ev["timestamp"])
+                except (KeyError, ValueError):
+                    continue
+                name = ev.get("event")
+                if name in ("LoadGame", "Commander"):
+                    commander = ev.get("Name") or ev.get("Commander") or commander
+                elif name in ("CarrierStats", "CarrierLocation", "CarrierBuy"):
+                    mine = squadron if ev.get("CarrierType") == "SquadronCarrier" else own
+                    mine.setdefault(commander, set()).add(ev.get("CarrierID"))
+                elif name == "Docked" or (name in ("Location", "CarrierJump") and ev.get("Docked")):
+                    docks.setdefault(commander, []).append((ts, ev.get("StationType") or "", ev.get("MarketID") or 0))
+    for rows in docks.values():
+        rows.sort()
 
-    Only sales where every sold system is fully accounted for in the journals are
-    reported -- if you sold data gathered before your journals start, or before a
-    gap, the comparison is meaningless rather than wrong."""
-    import collections
+    def at(ts, commander):
+        last = None
+        for row in docks.get(commander, ()):
+            if row[0] > ts:
+                break
+            last = row
+        if not last:
+            return "unknown"
+        if last[1] != "FleetCarrier":
+            return "station"
+        if last[2] in own.get(commander, ()):
+            return "your carrier"
+        return "squadron carrier" if last[2] in squadron.get(commander, ()) else "other carrier"
+    return at
 
-    # the commander filter applies to the sales too, not only to the scans (Codex F8): another commander's sale in the
-    # same five minutes would be counted into this one's batch
-    mine = lambda cmdr: not (args.commander and cmdr and cmdr.lower() != args.commander.lower())
-    batches = sale_batches([e for e in events if mine(e[1])])
-    if len(batches) < 2:
-        print("Not enough past exploration sales in these journals to calibrate.")
+
+def sale_pages(events, args, at=None):
+    """Replay the journals: every page sold (a "sell all" writes one sale event per 50 systems) with what its systems'
+    scans are worth by the estimate. A system's scans are those since it was last sold or the ship was lost, so data
+    held back from an earlier sale is there too. "matched": how many of its systems have as many bodies scanned as
+    the game sold; only a page where all do can be compared."""
+    pages, aboard, mapped, who = [], {}, {}, None
+    for ts, cmdr, ev in events:
+        if args.commander and cmdr and cmdr.lower() != args.commander.lower():
+            continue   # the commander filter applies to the sales too, not only to the scans (Codex F8)
+        who = cmdr or who
+        scans, maps = aboard.setdefault(who, {}), mapped.setdefault(who, {})
+        name = ev.get("event")
+        if name == "Scan" and ev.get("StarSystem") and ev.get("ScanType") not in NAV_BEACON_SCANS:
+            bodies, key = scans.setdefault(ev["StarSystem"], {}), (ev.get("SystemAddress"), ev.get("BodyID"))
+            if key not in bodies or ev.get("ScanType") == "Detailed":
+                bodies[key] = ev
+        elif name == "SAAScanComplete":
+            probes, target = ev.get("ProbesUsed"), ev.get("EfficiencyTarget")
+            maps[(ev.get("SystemAddress"), ev.get("BodyID"))] = bool(probes and target and probes <= target)
+        elif name == "Resurrect" and is_ship_loss(ev.get("Option")) and not args.ignore_deaths:
+            scans.clear()
+            maps.clear()
+        elif name in SELL_EXPLORATION:
+            sold = ev.get("Discovered") or []
+            if any(not isinstance(d, dict) for d in sold):
+                continue   # a pre-3.3 SellExplorationData (body names, no per-system counts): nothing to account against
+            page = {"ts": ts, "commander": who, "at": at(ts, who) if at else "unknown", "base": ev.get("BaseValue") or 0,
+                    "full": (ev.get("BaseValue") or 0) + (ev.get("Bonus") or 0), "paid": ev.get("TotalEarnings") or 0,
+                    "systems": len(sold), "matched": 0, "bodies": 0, "new": 0, "mapped": 0, "est": 0}
+            for d in sold:
+                bodies = scans.pop(d.get("SystemName"), {})
+                page["matched"] += len(bodies) == d.get("NumBodies")
+                for key, body in bodies.items():
+                    done = maps.pop(key, None)
+                    body = dict(body, first_discovered=body.get("WasDiscovered") is False,
+                                first_mapped=body.get("WasMapped") is False)
+                    page["bodies"] += 1
+                    page["new"] += body["first_discovered"]
+                    page["mapped"] += done is not None
+                    page["est"] += body_value(body, done is not None, bool(done), not args.no_odyssey)
+            if "carrier" in page["at"]:   # BaseValue there is after the carrier's cut
+                page["est"] = round(page["est"] * CARRIER_UC_SHARE)
+            if page["base"] and sold:
+                pages.append(page)
+    return pages
+
+
+def calibrate(events, args, at=None):
+    """Replay each past sale and compare the estimate with the BaseValue the game recorded, page by page: one system
+    the journals do not fully account for (scanned before they start, or in a gap) leaves out its own page, not the
+    whole sale, and what is left out is listed (issue #28: a sale asked about was missing without a word)."""
+    pages = sale_pages(events, args, at)
+    if not pages:
+        print("No exploration sale in these journals to compare against.")
         return
+    total = lambda rows, k: sum(r[k] for r in rows)
+    ratio = lambda a, b: f"{a / b:.3f}" if b else "-"
+    sales = []   # a "sell all" is several pages seconds apart: one sale
+    for p in pages:
+        last = sales[-1][-1] if sales else None
+        if last and last["commander"] == p["commander"] and (p["ts"] - last["ts"]).total_seconds() <= 300:
+            sales[-1].append(p)
+        else:
+            sales.append([p])
+    good = [p for p in pages if p["matched"] == p["systems"]]
+    left = [p for p in pages if p["matched"] != p["systems"]]
 
+    head = (f"{'sale date':10}  {'sold at':16} {'pages':>5} {'systems':>7} {'bodies':>6} {'new':>5} {'mapped':>6} "
+            f"{'game base value':>15} {'estimate':>15} {'ratio':>6} {'paid':>6}")
     print()
-    print(f"{'sale date':12s} {'systems':>7s} {'bodies':>7s} {'mapped':>6s} "
-          f"{'game base value':>16s} {'estimate':>16s} {'ratio':>7s}")
-    print("-" * 76)
-
-    est_total = base_total = 0
-    for i in range(1, len(batches)):
-        prev_ts, end_ts = batches[i - 1][-1][0], batches[i][-1][0]
-        num_bodies, base = {}, 0
-        if any(not isinstance(d, dict) for _ts, ev in batches[i] for d in ev.get("Discovered") or []):
-            continue   # a pre-3.3 SellExplorationData (body names, no per-system counts): nothing to account against
-        for _ts, ev in batches[i]:
-            for d in ev.get("Discovered", []):
-                num_bodies[d["SystemName"]] = d["NumBodies"]
-            base += ev.get("BaseValue", 0)
-        if not base:
-            continue
-
-        bodies, mapped = {}, {}
-        for ts, cmdr, ev in events:
-            if not (prev_ts < ts <= end_ts):
-                continue
-            if args.commander and cmdr and cmdr.lower() != args.commander.lower():
-                continue
-            name = ev.get("event")
-            if name == "Scan" and ev.get("StarSystem") in num_bodies and ev.get("ScanType") not in NAV_BEACON_SCANS:
-                key = (ev.get("SystemAddress"), ev.get("BodyID"))
-                if key not in bodies or ev.get("ScanType") == "Detailed":
-                    bodies[key] = ev
-            elif name == "SAAScanComplete":
-                probes, target = ev.get("ProbesUsed"), ev.get("EfficiencyTarget")
-                mapped[(ev.get("SystemAddress"), ev.get("BodyID"))] = bool(
-                    probes and target and probes <= target)
-
-        # Skip sales we cannot fully account for.
-        counted = collections.Counter(b["StarSystem"] for b in bodies.values())
-        if any(counted[s] != n for s, n in num_bodies.items()):
-            continue
-
-        est = 0
-        for key, body in bodies.items():
-            body = dict(body)
-            body["first_discovered"] = body.get("WasDiscovered") is False
-            body["first_mapped"] = body.get("WasMapped") is False
-            est += body_value(body, key in mapped, mapped.get(key, False),
-                              not args.no_odyssey, args.efficiency_bonus)
-
-        est_total += est
-        base_total += base
-        print(f"{end_ts:%Y-%m-%d}   {len(num_bodies):7d} {len(bodies):7d} "
-              f"{sum(1 for k in bodies if k in mapped):6d} {base:>16,} {est:>16,} "
-              f"{est / base:>7.3f}")
-
-    print("-" * 76)
-    if base_total:
-        ratio = est_total / base_total
-        print(f"{'AGGREGATE':12s} {'':7s} {'':7s} {'':6s} {base_total:>16,} "
-              f"{est_total:>16,} {ratio:>7.3f}")
+    print(head)
+    print("-" * len(head))
+    for rows in sales:
+        ok = [p for p in rows if p["matched"] == p["systems"]]
+        if ok:
+            print(f"{ok[-1]['ts']:%Y-%m-%d}  {ok[-1]['at']:16} {f'{len(ok)}/{len(rows)}':>5} {total(ok, 'systems'):7d} "
+                  f"{total(ok, 'bodies'):6d} {total(ok, 'new'):5d} {total(ok, 'mapped'):6d} {total(ok, 'base'):>15,} "
+                  f"{total(ok, 'est'):>15,} {ratio(total(ok, 'est'), total(ok, 'base')):>6} "
+                  f"{ratio(total(ok, 'paid'), total(ok, 'full')):>6}")
+    print("-" * len(head))
+    print(f"estimate: at a carrier {CARRIER_UC_SHARE:.0%} of a station's price, which is what the journal records there.")
+    print("pages: compared / sold. new: bodies nobody had discovered. paid: what you got of base value + bonus.")
+    if good:
+        est, base = total(good, "est"), total(good, "base")
         print()
-        print(f"The estimator runs {abs(1 - ratio):.1%} "
-              f"{'high' if ratio > 1 else 'low'} against your own sale history.")
-        print("Multiply the exploration figure by "
-              f"{1 / ratio:.3f} if you want it de-biased.")
+        print(f"{'AGGREGATE':12s} {base:>16,} {est:>16,} {est / base:>7.3f}")
+        print(f"The estimator runs {abs(1 - est / base):.1%} {'high' if est > base else 'low'} against your own sale history.")
+        if est:
+            print(f"Multiply the exploration figure by {base / est:.3f} if you want it de-biased.")
+
+        share = lambda p: p["new"] / p["bodies"] if p["bodies"] else 0
+        for title, groups in (
+                ("By where you sold", [(w, [p for p in good if p["at"] == w]) for w in SOLD_AT]),
+                ("By how many of a page's bodies were new", [
+                    ("none", [p for p in good if not p["new"]]), ("under half", [p for p in good if 0 < share(p) < 0.5]),
+                    ("half to 90%", [p for p in good if 0.5 <= share(p) < 0.9]), ("90% and more", [p for p in good if share(p) >= 0.9])])):
+            print()
+            print(title)
+            for label, rows in groups:
+                if rows:
+                    print(f"  {label:16} {len(rows):4d} page{'s' if len(rows) != 1 else ' '} {total(rows, 'base'):>16,} "
+                          f"{total(rows, 'est'):>16,} {ratio(total(rows, 'est'), total(rows, 'base')):>7}")
     else:
-        print("No fully-accounted sale found to compare against.")
-    print()
-    print("Note: what you actually bank can be lower than the game's base value")
-    print("if you sell at a fleet carrier that charges a cut.")
+        print("No fully-accounted page found to compare against.")
+    if left:
+        print()
+        print(f"Left out: {len(left)} page{'s' if len(left) != 1 else ''} with systems whose bodies in these journals are not")
+        print("the ones the game sold (scanned before the journals start, or in a gap). Their ratio is only a guide.")
+        for p in left:
+            print(f"{p['ts']:%Y-%m-%d}  {p['at']:16} {str(p['matched']) + '/' + str(p['systems']) + ' systems':>15} match "
+                  f"{p['base']:>15,} {p['est']:>15,} {ratio(p['est'], p['base']):>6} {ratio(p['paid'], p['full']):>6}")
 
 
 NOTES = """\
@@ -1136,20 +1206,20 @@ Exploration uses the published value formula (the one EDDiscovery implements),
 fed with the real WasDiscovered / WasMapped / mass fields from your journal.
 Bodies you scanned before your last sale are excluded even if you flew past and
 re-scanned them. Run --calibrate to replay your own past sales and see how close
-the estimate lands; on the journals this was written against it comes out about
-1.4% high in aggregate.
+the estimate lands, page by page (50 systems) and by where you sold; on the
+journals this was written against it comes out within a few percent at stations
+and at the commander's own carrier. Sales of many cheap bodies pay more than it
+says.
 
-One deviation from the reference implementation: the 1.25x bonus for mapping
-inside the probe efficiency target is NOT applied by default. Including it
-overshot real recorded payouts by ~23% consistently across fifteen sales, while
-leaving it off lands within a few percent. --efficiency-bonus turns it back on,
-and --calibrate will show you the difference.
+The figures are a station's. Universal Cartographics at a fleet carrier, your own
+included, pays 75% of them, and the journal records the sale after that cut.
 
 Exobiology uses the post-Update-14 Vista Genomics price list, which matched
-every organic sale in these journals exactly. What the journal CANNOT tell you
-in advance is whether you are the first commander to log a species -- that pays
-5x and is only revealed in the sale event. So exobiology is given as a range,
-with a point estimate calibrated on how often your own sales earned that bonus.
+every organic sale in these journals exactly. A species pays 5x on a body nobody
+had set foot on: the body's scan says so (WasFootfalled), so each run is priced
+by it, and a populated system never pays it. Only a run whose body has no such
+scan is a guess, by how often your own sales earned the bonus. The range runs
+from no run paying it to every run paying it.
 
 Caveats
 -------
@@ -1177,8 +1247,6 @@ Caveats
   the totals will be too high because they count data you have already sold.
 * Selling cartographic data does not clear organic data or vice versa, so the
   two cut-off dates are tracked separately and will usually differ.
-* What you actually bank can be below the estimate if you sell at a fleet
-  carrier that charges a cut.
 """
 
 
@@ -1202,9 +1270,8 @@ def main(argv=None):
                    help="Assumed fraction of organic samples that earn the 5x first-footfall bonus, "
                         "for runs whose body's footfall is not in the journals (the rest are priced x5 or x1 "
                         "from the body's scan). Default: calibrated from your past sales.")
-    p.add_argument("--efficiency-bonus", action="store_true",
-                   help="Apply the 1.25x bonus for mapping inside the probe efficiency "
-                        "target. Off by default -- see --calibrate.")
+    p.add_argument("--efficiency-bonus", action="store_true", help=argparse.SUPPRESS)   # always in now; kept so that
+    #                                                          a command given to a player (issue #28) still runs
     p.add_argument("--calibrate", action="store_true",
                    help="Replay your past sales and report how close the estimator is.")
     p.add_argument("--no-odyssey", action="store_true",
@@ -1229,7 +1296,7 @@ def main(argv=None):
         return 2
 
     if args.calibrate:
-        calibrate(events, args)
+        calibrate(events, args, sale_places(dirs))
         return 0
 
     result = analyse(events, args)

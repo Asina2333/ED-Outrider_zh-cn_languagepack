@@ -30,9 +30,9 @@ Outrider must listen on your network for this: see
 - **Tap a row** in a table for all of its facts, including the columns too narrow to show. It offers Show in Here,
   Bookmark and, on a route's row, a bookmark or a Nearby row (game PC), **Target** (the galaxy map's destination
   marker).
-- **On the galaxy map** a tap on a system shows its card, with **Target** when auto-target works on the game PC, Copy
+- **On the Map** a tap on a system shows its card, with **Target** when auto-target works on the game PC, Copy
   name and **Plot route**.
-- **The maps by touch:** on the galaxy map one finger rotates, two fingers move it and a pinch zooms. On Plot Route's
+- **The maps by touch:** on the Map (Nearby or Galaxy) one finger rotates, two fingers move it and a pinch zooms. On Plot Route's
   map two fingers move and pinch.
 - **Target next** on Plot Route and every 🎯 (a route's systems, a boxel's) run at once, with no countdown, since
   tapping the tablet leaves the game focused. Outrider still brings the game to the front first where it can, and
@@ -51,7 +51,10 @@ power, and a board of lights that stays dark while all is well.
   switching one back on, so tap it when you have.
 - **Lights that stay lit until tapped:** Modules, heat after an overheat ("overheated 38 s · check modules"), Under
   attack (also out by itself after a quiet minute) and Canopy. **Clear** puts out every light that needs a tap.
-- **Danger with no known cause** says "check life support": the game writes nothing when you switch it off by hand.
+- **Danger with no known cause** says "check life support" in your ship: the game writes nothing when you switch it
+  off by hand. In the SRV, a fighter or on foot it says "in danger".
+- **Shields** down say "repaired, recharging" after the AFMU repaired the generator, and "generator off" when the
+  game listed it off (at login or outfitting): switch it on.
 - **It keeps the page:** a tablet showing Ship stays on it. Nothing switches its page but a tap.
 - The unsold and fuel warning levels are the PC's (Settings there), on every tablet.
 
@@ -63,7 +66,8 @@ power, and a board of lights that stays dark while all is well.
     Sight, Mining, Here);
   - at the bottom of the page, the streak, the session and as many of the spoken captions as fit.
 - **Text | 🪐 Map** beside the title flips to the system map: the system in 3D with the suggested order on it and its
-  stops listed beside it, and the headline card above it on one line. The tablet remembers which. On a body the
+  stops listed beside it, and the headline card above it on one line (with the Mining line under it while
+  you mine in a ring). The tablet remembers which. On a body the
   surface map comes first and the switch reads **Surface | 🪐 System**.
 - **On a planet** the tablet switches to Now when the surface map appears (the Now button says MAP), and back to your
   page when it goes. Now then gives the map the room: the body is the title, Next is the job on the body, and only
@@ -80,7 +84,7 @@ power, and a board of lights that stays dark while all is well.
 - **The voice stays on the PC,** unless you tick **Play alerts here** in the tablet's Settings. Then the tablet speaks
   (in Piper, from Outrider) and plays the alert sounds itself, whether or not a PC browser does too. That is just the
   thing with a Docker server and no browser open; turn one off if you hear both.
-- **Choose alerts…** under it picks which alerts the tablet says (🗣) and plays (🔊), apart from the PC's choices. It
+- **Choose alerts…** under it picks which alerts the tablet says (🗣) and plays (🔔), apart from the PC's choices. It
   uses the same groups and the same names as Settings → Alerts, and starts from what the PC saved as defaults for new
   browsers.
 
@@ -106,7 +110,9 @@ The Elite, Babylon 5 and Star Wars themes show their emblem in the free space un
 
 The rest of the tablet's Settings:
 
-- The theme, a dim switch and the theme's emblem.
+- The theme, **Text size** (80 % to 150 %, this tablet only), a dim switch and the theme's emblem. The pages take the
+  full size; the frame (the top strip, the page list, the game controls and the bottom bar) grows to 110 % at most, so
+  it stays on the screen.
 - **Show the game controls:** off, there is no rail on this tablet and the pages take its width (for a second
   tablet).
 - **Play alerts here** and **Choose alerts…** (see [Alerts and the voice](#-alerts-and-the-voice)).
@@ -147,6 +153,9 @@ presses that control's keyboard binding on the PC once. It is on the game PC onl
   - Hardpoints, landing gear and cargo scoop show N/A in supercruise, where they can't be used. The game even reports
     hardpoints deployed there after a jump.
   - A control with no keyboard binding says "bind a key": give it a second, keyboard binding in Elite's controls.
+  - Outrider presses keys by their place on a US keyboard. On a German or French one, a control bound to a letter that
+    is elsewhere (Y and Z; A, Q, W, Z and M) may press the wrong one: if it does nothing, bind another key. The control's hover on
+    the PC and the steps under Settings → Auto-target name such a binding.
 - **Only into the game:** the rail presses keys only while the game runs and its window is the one in front ("click
   into the game" otherwise).
   - On Linux that check needs `wmctrl` and `xprop` (`sudo apt install wmctrl x11-utils`). Without them a tap is
@@ -182,7 +191,7 @@ Any browser at `/tablet` works too, without the wake word and Ask, and with ever
 - **Icons:** Dark's icons and the icons on the Ship page's lights (every theme) are Lucide's (ISC licence, in
   `static/icons/`).
 - **A heading font of your own** goes in your git-ignored `data/` folder and is never shared:
-  `data/fonts/<theme>-display.ttf`: `lcars-display.ttf`, `elite-display.ttf` (a Eurostile-style face),
+  `data/fonts/<theme>-display.ttf`: `dark-display.ttf`, `lcars-display.ttf`, `elite-display.ttf` (a Eurostile-style face),
   `babylon5-display.ttf`, `narn-display.ttf`, `minbari-display.ttf`, `centauri-display.ttf`, `vorlon-display.ttf`,
   `shadow-display.ttf`, `sith-display.ttf` or `alliance-display.ttf`.
 

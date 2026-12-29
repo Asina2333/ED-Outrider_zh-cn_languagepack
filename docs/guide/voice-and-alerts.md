@@ -4,8 +4,11 @@
 
 ## 🔔 Alerts
 
-Alerts fire only for something out of the ordinary. Each can play a sound (🔊), show a desktop notification and be
+Alerts fire only for something out of the ordinary. Each can play a sound (🔔), show a desktop notification and be
 spoken (🗣), chosen per alert in **⚙ Settings → Alerts**. A few also put a card at the top of the page.
+
+Two buttons in the header switch them off as a whole: **🔔** the sounds (🔕 when off) and **🗣** the voice. Each leaves
+the other alone, so with 🔕 the voice still speaks.
 
 The table in ⚙ Settings → Alerts is in groups, and the sections below follow them in the same order. Each row gives
 the alert's name and when it fires, and a dotted line has more in its hover. Mining's alerts are switched in
@@ -16,8 +19,9 @@ Alerts panel can show alerts over the game too, for a few seconds each.
 
 - **Spoken but not notified unless you tick it:** the arrival briefing, the FSS debrief, leaving a body with sampling
   unfinished, each species completed, tank full, a high-gravity approach with a lot aboard, the Neutron Highway's next
-  stop, auto-target's result, the jump line, auto honk's result, and the Rhino's rigs (the co-pilot button's
-  confirmations, what a rig collected, rigs still marked out when you dock the Rhino). Also a planet mapped, surface
+  stop, auto-target's result, the jump line, auto honk's result, your carrier's jump stages (locked in, lockdown,
+  cooldown over), and the Rhino's rigs (the co-pilot button's
+  confirmations, what a rig collected, rigs still marked out when you dock the Rhino). Also surface
   pins and the mining alerts (rings to mine, limpets and the hold, the prospector call-out and the stint's best rock;
   their switches are in Settings → Mining).
 - **Notified:** discovery streaks (ten known systems in a row, or five undiscovered) are part of the arrival alert,
@@ -25,7 +29,8 @@ Alerts panel can show alerts over the game too, for a few seconds each.
 - **Not spoken until ticked:** scooping stopped early, supercharge and the body brief on approach. They repeat what the
   game or another alert already said.
 - **Off until ticked:** **jumponium** (see [What it says](#-what-it-says)), **Upload on hold** and **Carrier upkeep
-  low** (their cards come either way).
+  low** (their cards come either way), and a **planet mapped** (Settings → Voice → What the voice says → **Say when a
+  planet is mapped**).
 
 ### Jumps and arrivals
 
@@ -37,9 +42,12 @@ Alerts panel can show alerts over the game too, for a few seconds each.
 
 ### Exploring a system
 
-- **A valuable body**, the moment the FSS resolves it. A body someone else has already mapped is never pointed out (nor
+- **A valuable body**, the moment the FSS resolves it, with what it pays you scanned and mapped, your
+  first-discovery and first-mapped bonuses in. A body someone else has already mapped is never pointed out (nor
   warned about when you leave). The first one in a system gets one line instead: "Already mapped, but there are still
   valuable bodies to map if you want to jump on the train".
+- **Biology over your highlight level** as the FSS finds it, with what it could pay you: the first-footfall ×5 is in where
+  nobody had set foot. The level itself goes by the value without it, unless you tick **Count first footfall**.
 - **Leaving work behind:** leaving with mapping or bio over your levels undone, a first-discovered Earth-like, water,
   ammonia or terraformable world unmapped, or first-discovery scans lost with a ship still to redo.
 - **The FSS debrief, a planet mapped and jumponium:** what they say is under [What it says](#-what-it-says).
@@ -57,7 +65,9 @@ profane ones included: the co-pilot likes new things.
   - else, as you arrive, your own record of sites you have not dropped at ("... Two still to visit.");
   - else, once the FSS lists them, that listing ("three notable stellar phenomena, all in rings").
 
-  It is quiet once you have dropped at every site. A system Canonn knows nothing of is no proof there is nothing there.
+  Canonn's line is quiet once you have logged every entry it reports there, even with every site dropped at (an entry
+  you missed is still named); the other two once you have dropped at every site. A system Canonn knows nothing of is
+  no proof there is nothing there.
 - **A rare star** resolved by the arrival's own scan or the FSS ("a black hole, the main star", "a Wolf-Rayet star at
   B"). Rare means black holes, Wolf-Rayet, carbon, MS- and S-type, O-type and Herbig Ae/Be stars, supergiants, the rarer
   white dwarfs and exotic stars. Neutron stars and ordinary giants are too common to count.
@@ -76,7 +86,12 @@ profane ones included: the co-pilot likes new things.
 ### Exobiology and the surface
 
 - **Sampling:** leaving a body with sampling unfinished and each species completed are spoken (see
-  [What it says](#-what-it-says)).
+  [What it says](#-what-it-says)). When the species you just finished was the last one worth sampling and only small
+  ones are left, it says so and that there is nothing worth staying for. Small means under your per-species minimum,
+  or that everything left on the body together is under the bio minimum;
+  with that off, each is under the bio minimum and together they still are (with Count first footfall ticked, judged
+  with the body's ×5). While codex finds count, a species new to
+  your codex is never small: "Stratum Tectonicas complete, 19.2M credits. Only 2 small ones left here. Nothing worth staying for."
 - **The wrong suit** (under **Exobiology unfinished**): stepping out on a body you scanned that still has biology to
   sample, in a suit other than the Artemis (the only one with a Genetic Sampler). "Maverick suit on A 3: no Genetic
   Sampler. Two genera left to sample." Once a visit to the body.
@@ -169,15 +184,20 @@ Walking about a station counts as docked.
 
 - **Your carrier** arriving somewhere new or leaving without you. A carrier jump booked just before you quit shows as
   "not yet confirmed" until your next login.
+- **Carrier jump stages:** a booked jump locked in (10 minutes before its departure, too late to cancel), its
+  lockdown (3 minutes 20 before, said only while you are docked aboard: away, the departure warning says it) and its
+  cooldown over (5 minutes after the departure, when it can jump again). Each is said once, by the Quartermaster, for
+  your carrier and, from an officer's journal, your squadron's. On a carrier trip the trip's own line says the
+  cooldown is over. Spoken only; tick its notification column for a notification too.
 - **Carrier upkeep low:** your carrier's upkeep under 4 weeks. Its balance is counted down a week at a time from its
   last stats; nothing while it is being decommissioned. The card at the top of the page comes always; the notification
   and a spoken line (the Quartermaster) only once you tick its row, **Carrier upkeep low**.
 - **The game's start and exit:** see Greeting and goodbye under [What it says](#-what-it-says).
 - **Players' chat:** other players' messages read aloud (see [Chat read aloud](#-chat-read-aloud)).
-- **Uploads failing:** an upload (EDDN, EDSM, Inara) failing for 15 minutes with messages waiting, and sending again.
+- **Uploads failing:** an upload (EDDN, EDSM, Inara, EDDB2) failing for 15 minutes with messages waiting, and sending again.
   A card at the top of the page and a notification, never spoken (see [Uploads](uploads.md#status)).
 - **Upload on hold:** an upload going on hold until you act (a key refused or not saved, a kind of EDDN message
-  refused). The card at the top of the page comes always; the notification and a spoken line (Comms) only once you tick
+  refused, a version EDDB2 no longer takes). The card at the top of the page comes always; the notification and a spoken line (Comms) only once you tick
   its row, **Upload on hold**.
 
 ### Ring mining
@@ -193,12 +213,13 @@ table (grouped Ring mining and Rhino mining), not under Alerts.
   - Hover a type (or tap it on a touch screen) for a table of what lasers and cores give in that ring (laser counting
     abrasion blasting and sub-surface deposits; from the Elite Dangerous Wiki).
 - **Your record at a hotspot** (under **Rings to mine** in Settings → Mining): dropping out of supercruise at a hotspot
-  you have mined before, in a mining ship, the Mining Officer says it: "⛏ Alexandrite hotspot · you, 3 stints · 38 t/h ·
-  41 % hits · last here 1 h 20 min ago". That is your best ship's tons an hour and the hit rate against the call-out's
-  minerals. Nothing at a hotspot new to you.
+  you have mined before, in a mining ship, the Mining Officer says it: "⛏ Platinum hotspot · you, 3 stints · 38 t/h ·
+  41 % hits · found 53 % · 15 % per rock · last here 1 h 20 min ago". That is your best ship's tons an hour, the hit rate
+  against the call-out's minerals, how many rocks had platinum and its share over them all. Where you cracked cores it has
+  "5.6 cores/h, 16 t each" too, and no hit rate if only cores give the mineral. Nothing at a hotspot new to you.
 - **A mining recap** (under **Rings to mine** in Settings → Mining): when you jump away or dock after mining in a
   system, the ring you mined since arriving, 20 tons at least: "4 B Ring: 86 tons in an hour and ten, 74 an hour,
-  3 motherlodes."
+  3 motherlodes." With cores cracked it says what they gave: "144 tons in 2 hours, 72 an hour, 9 cores, 16 tons a core."
   - Never at each ring exit, so hopping between hotspots says nothing. None after a death, or in a ship with no mining
     kit.
   - Its card adds the best untouched rock prospected, in the mineral you refined most ("best rock: Platinum 38 %";
@@ -214,7 +235,9 @@ table (grouped Ring mining and Rhino mining), not under Alerts.
 - **While mining in a ring** (a mining ship, in normal space): Now and the overlay's system strip show the mining line.
   It holds the ring and hotspot, tons an hour, the hold and what it holds, limpets and minutes to full. Under 10
   limpets, it adds how many more your materials could make: "limpets 4 (+12 by synthesis)". With minerals ticked for
-  the call-out, it shows this stint's hits ("hits 3/8"), on Now only. The Mining Officer says, once a stint:
+  the call-out, it shows this stint's hits ("hits 3/8"), on Now only. Once you have found a core it has the cores too:
+  "cores 3/25 (12 %) · 2 cracked · 31 t · last Alexandrite 18 t" (and no hits at a hotspot only cores
+  give). The Mining Officer says, once a stint:
   - **limpets low**, at the number in Settings → Mining (5 to start), with "You can synthesise 12 more" when you can;
   - **hold nearly full** (about 5 minutes at your rate);
   - **hold full**, then where to sell the most you carry (the Sell lookup): the best price within 100 ly. Out in the
@@ -252,11 +275,13 @@ what a new browser starts with.
 | Setting | Default | What it does |
 |---|---|---|
 | Exobiology | 10M | A body only counts as unfinished bio if one body could pay over this. |
+| Skip a species worth under | off (0) | A species not started that is worth less is left out of what a body could pay, Now's next stop, the suggested order and the leaving warnings. Never one new to your codex while codex finds count. |
 | Unsold data | 50M / 250M | When the header turns amber and red, or as a multiple of your rebuy (none for a ship bought with Arx: its hull has no credit value). |
-| Body highlights | 500k / 10M | Here's row turns green (scan + map) or its bio violet (species) over these. Bonuses left out. |
+| Body highlights | 500k / 10M | Here's row turns green (scan + map) or its bio violet (species) over these. Bonuses left out, but for the first-footfall ×5 with **Count first footfall** ticked. |
 | Approach warning | 2 g | Gravity at which orbital cruise at a landable body warns you, with data over the amber level. |
+| Count first footfall | off | Both Exobiology levels above judge a species with its ×5 on a body nobody had set foot on when you scanned it (👣×5): with a 10M minimum, a 7.8M species there counts as 39M. The call-out for biology found in the FSS and Here's violet highlight judge a body by it too. Only what counts changes, not the values shown. The PC's tick reaches the tablets, the overlay and the voice. |
 | Max with bonuses | on | Whether Here's Max column counts first-discovery, mapping and footfall bonuses. |
-| Codex finds count | on | A body whose likeliest species is new to your codex in this region (✦) is worth stopping for, whatever its value. On an Exomastery route, the arrival line adds the species new to your codex there ("two would be new to your codex: the best, Frutexa Flammasis") and Next counts them ("3 species to sample there, 2 new ✦"). |
+| Codex finds count | on | A body whose likeliest species is new to your codex in this region (✦) is worth stopping for, whatever its value. Before the DSS, a body whose signals could be such a species (Here lists it beside the likeliest, marked ✦ or ✪) counts too, so a DSS settles it: in Now's next stops, the leaving warnings, Left behind, the overlay and the voice's "what did I leave behind" (which says "new to your codex"), and such a species is never skipped by the per-species minimum. The PC's tick reaches the tablets, the overlay and the voice. On an Exomastery route, the arrival line adds the species new to your codex there ("two would be new to your codex: the best, Frutexa Flammasis") and Next counts them ("3 species to sample there, 2 new ✦"). |
 | Discovery streak | 10 / 5 | Known or undiscovered systems in a row for a spoken line (0 turns it off). |
 | Suggested order | 100k/min | Credits per minute of the supercruise a stop adds to the order (its detour) under which Here marks "skip?". |
 | Fuel alerts under N jumps | off | Warns once when jumps left at your pace fall under N; also sets the top-up level. |
@@ -487,7 +512,7 @@ sentence ends.
 | Science Officer | target verdicts, arrivals, the honk, briefings, the FSS, mapped planets, high-g approaches, bio bodies ahead, leaving with work left, codex, phenomena, green gas giants, rare stars, surface sites, signals, curiosities, geology codex pictures |
 | Exobiologist | valuable bodies, sampling, Exomastery routes, plant codex pictures |
 | Chief Engineer | fuel, tank full, scooping stopped, jumponium, hull and heat, modules left off after a repair (life support is Tactical's while Danger lines always in Tactical's voice is on), the suit running low |
-| Quartermaster | sales, unsold data, your carrier, its upkeep and its trips, losses |
+| Quartermaster | sales, unsold data, your carrier, its jump stages, its upkeep and its trips, losses |
 | Comms Officer | the game's start and exit, someone scanning your firsts, an upload on hold, docking pads and refusals, a bounty on you (Tactical's while Danger lines always in Tactical's voice is on), other players' chat (see [Chat read aloud](#-chat-read-aloud)) |
 | Tactical | every danger line (while Danger lines always in Tactical's voice is on) |
 | Mining Officer | the Rhino's rigs, rings to mine, limpets and the hold (nearly full, full, where to sell), the prospector call-out and motherlodes, the stint's best rock |
@@ -699,7 +724,8 @@ cut short, dropped or silent, and why. **copy** puts it on the clipboard.
 - **👎** beside a line means you never hear that wording again, in any browser.
 - **"3 lines banned · review / undo"** above the list lets you take a ban back.
 - **Bans live in** `data/speech_banned.json` (beside your own copy when `speech_file` names one), so editing
-  `speech.json` never loses them.
+  `speech.json` never loses them. If you edit `speech_banned.json` by hand and it can't be read, Settings says so, the bans read
+  before stay, and 👎 is refused until it is mended.
 - The last line of a list can't be banned, so no alert ever goes quiet.
 
 ## 🎙 Ask Outrider by voice
@@ -720,7 +746,7 @@ at start).
 - **next stop** of whichever route you follow: the Highway, Road to Riches, Exomastery, a world, sweep or trade route,
   the one plotted last. Else your next stop, else the route plotted in the game. A route at its last stop says so, or
   gives way to the other one you follow.
-- **what's left here.**
+- **what's left here**, by the same levels as Now's suggested order.
 - **nearest unvisited.**
 - **nearest scoopable star:** the nearest known one from you, and whether it is within one jump. The star you are at
   comes first, when it scoops; most unreported stars can be scooped too.
@@ -735,8 +761,9 @@ at start).
 - **how far today:** jumps, light years, first discoveries, maps and samples since midnight; "how far this session" for
   the latest session.
 - **this body:** the body you are on, fly near or have targeted: its type, gravity, value, biology and geology.
-- **left behind:** the nearest one or two systems within 100 ly with work over your `body_highlight_level` and
-  `bio_min`.
+- **left behind:** the nearest one or two systems within 100 ly with work over your `body_highlight_level` and your
+  bio minimums (as the PC's page set them; species under the per-species minimum left out; with Count first footfall,
+  judged with each body's ×5).
 - **bookmark this system** (any words after it are its note: "bookmark this system ringed water world") and **remove
   the bookmark**.
 - **say that again:** the last line, again, in the window that speaks.

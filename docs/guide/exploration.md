@@ -34,6 +34,8 @@ green gas giants and exploring a boxel system by system.
 - the colours you have found out of those it comes in (**3 / 12**). Anemones, brain trees and the like are their own
   one colour.
 
+These are most themes' colours. The Elite theme, in the picture below, draws sold, logged and the ✓ all in cyan.
+
 ### A species' colours and map
 
 Click a species to drop its colours down under it, each with what gives it ("Teal: M stars", or a material on the
@@ -155,6 +157,21 @@ not promises. Where they show, and how a finished species looks, is under [Here]
   can differ.
 - **Showing less:** ⚙ Settings → Display can leave out of Here's bio column the species you have finished and the
   bodies with few signals, and show each species' colour word in that colour ("Red" in red; this device).
+- **What is worth stopping for:** ⚙ Settings → Worth stopping for has two levels, both before the first-footfall bonus
+  unless you tick **Count first footfall**.
+  The **bio minimum** (10M by default) is what a body's species left to sample must add up to. **Skip a species worth
+  under** (off by default) leaves the cheaper species out first: they are not counted in what a body could pay, Now's
+  next stop and the suggested order do not name them, and a body is done once only they are left. A species you have
+  started, one the rules cannot price, or one new to your codex (when codex finds count) is never skipped; the leaving
+  warnings do not name the skipped ones, and Here and the surface map's legend mark them **small**. Before the DSS, a
+  body whose signals could be a species new to your codex (✦ or ✪ beside it on Here) is kept too while codex finds
+  count, whatever the two levels. The overlay, the voice's answers and the tablets follow the two levels and **Codex
+  finds count** set on the PC's page, so Left behind and the voice's "what did I leave behind" keep a codex find too.
+- **Count first footfall** (off by default): both levels then judge a species with its ×5 on a body nobody had set
+  foot on when you scanned it (👣×5 on Here and the overlay), so with a 10M minimum a 7.8M Frutexa there counts as
+  39M and is kept. The ×5 is known from your FSS or autoscan of the body, before the DSS. Only what counts changes:
+  the values shown stay as they were. A body you have not scanned yourself counts ×1, and a populated system pays no
+  ×5. The overlay, the voice's answers and the tablets follow the PC's choice.
 
 <a id="-star-and-planet-types-new-to-your-codex"></a>
 
@@ -179,13 +196,15 @@ beacon's data does not count.
 
 - **The mark:** a landable body with geological signals and volcanism gets **✦** (✪: anywhere) when its volcanism
   could show a geological feature not in your codex for the region.
-- **The tooltip names the new ones,** since one volcanism can show one of a few features. Rocky magma, for one, can
-  show a sulphur dioxide fumarole or gas vent, a silicate magma lava spout, and now and then a silicate vapour gas
-  vent. The approach card says them too.
+- **The tooltip names the new ones,** since one volcanism can show any of a few features. Rocky magma on a rocky body,
+  for one, can show a sulphur dioxide fumarole or gas vent, a silicate magma lava spout or a silicate vapour gas vent;
+  on a metal-rich body, the same but for the lava spout. The approach card says them too.
 - **Every kind:** the body's hover card and its details panel (a 🪨 section) list every kind its volcanism allows, the
-  new ones marked ✪ or ✦.
-- **Your codex's geology** is its lines in your journals (a scan logs none). Combinations never seen on EDDN (water or
-  CO2 features on a rocky body, anything on a rocky ice body) get no mark.
+  new ones marked ✪ or ✦. With none new, the details panel says "(all in your codex in this region)", so no marks
+  reads as checked; for a body outside the system you are in, only ✪ is judged and it says "somewhere".
+- **Your codex's geology** is its lines in your journals (a scan logs none). The kinds come from what players' scans
+  logged on EDDN on bodies of the same volcanism and type (about 20,000 bodies); a combination never seen there (water
+  geysers or CO2 on a rocky body, silicate magma or helium volcanism) gets no mark.
 
 ### Good to know
 
@@ -231,7 +250,7 @@ journal's own figures for: your scans, and Spansh's records of other people's.
 ## 📦 Boxel exploration
 
 A procedural system name says which cube of space (a **boxel**) it is in and what kind of stars that cube makes: in
-`Drojau TF-H c13-5` the **c** is the mass code (a 40 ly cube of K and M stars, some G) and **5** the system's number.
+`Drojau TF-H c13-5` the **c** is the mass code (a 40 ly cube whose main stars are mostly K, some G) and **5** the system's number.
 A boxel's systems are numbered 0, 1, 2… without gaps, so you can visit them in order.
 
 ### The Boxel list
@@ -250,7 +269,7 @@ on the Nearby tab; one choice for both.
   auto-target](plot-route.md#-targeting-and-auto-target).
 
 <p align="center">
-  <img src="../images/boxel.png" alt="Nearby in Boxel mode: the boxel you are in by number, visited ones with your scans, one Spansh knows, the rest to try, Next with its target button" width="900">
+  <img src="../images/boxel.png" alt="Nearby in Boxel mode: a finished boxel, its systems by number with your scans, and the nearest boxels of each kind with what they tend to hold" width="900">
 </p>
 
 ### The end of a boxel
@@ -284,6 +303,18 @@ on the Nearby tab; one choice for both.
 - **Boxels nearby** lists the nearest boxels of each mass code in sectors you have been to, with each one's highest
   known number, what each kind tends to hold, and your own figures for it ("from your 852 d systems: 41% with
   biology…"). **Explore this boxel** keeps one.
+  - **Each kind's heading** names its main stars, measured from about 3.15 million systems players fully scanned and
+    reported on EDDN, June to December 2026.
+  - **What each mass code holds** (folded, at the end; shown even with no boxel nearby to list) says what each kind
+    is good for: the share of systems with biology and what it has 1.3× as often as the average or more ("d: … more
+    Earth-likes 1.8×, terraformables 1.7×, water worlds 1.6×…"). Below, the whole table: biology, geology,
+    Earth-likes, water and ammonia worlds, high metal content, terraformables, metal-rich bodies, gas giants with
+    life, ring types, black holes, neutron stars, white dwarfs, Wolf-Rayets and anemones, per mass code. Bold is 1.3×
+    the average or more, dim half or less; hover a figure for your own share.
+  - **In short:** c has the most systems with biology, d the most planets worth scanning (Earth-likes, water worlds,
+    terraformables, high metal content) and the most species where there is life, e the most metallic rings, f and
+    g the black holes, h the Wolf-Rayets. These are systems players visited, not the galaxy; black holes and
+    neutron stars are much rarer far from the galactic centre.
 - **Sector map** draws the sector you are in as a grid of one mass code's boxels (b to h: a's 128 × 128 a layer is
   too many), one Y layer at a time.
   - **Layers:** yours first, ▲ ▼ for the others, the layers holding your visits listed beside them.

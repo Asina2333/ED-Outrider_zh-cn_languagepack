@@ -313,10 +313,42 @@ class ChecklistServer(unittest.TestCase):
                          (200, "logged"))
         names, species = ed_outrider.codex_species(self.db, "Inner Orion Spur")
         self.assertTrue({"roseum brain tree", "bacterium acies", "amphora plant"} <= species, species)
-        # in English, as codex_en names the row (round 10 B3): the species alone, as "Rot" cannot be told without a variant code
-        self.assertEqual(ed_outrider.codex_species_seen(self.db, 1)[2], {"Bacterium": ("Bacterium Acies", "Bacterium Acies")})
+        # in English, as codex_en names the row (round 10 B3): the species alone, as "Rot" cannot be told without a variant
+        # code; with the entry's code, which finds the body's codex row in the game's words (review round 13 W)
+        self.assertEqual(ed_outrider.codex_species_seen(self.db, 1)[2],
+                         {"Bacterium": ("Bacterium Acies", "Bacterium Acies", "$Codex_Ent_Bacterial_04_Name;")})
+        [x] = ed_outrider.with_codex_species([{"genus": "Bacterium", "best": "Bacterium Aurasus", "value": 1}],
+                                             ed_outrider.codex_species_seen(self.db, 1)[2])
+        self.assertEqual((x["best"], x["variant"], x["variant_code"], x["seen"]),
+                         ("Bacterium Acies", "Bacterium Acies", "$Codex_Ent_Bacterial_04_Name;", True))
         self.assertEqual(self.db.execute("SELECT species FROM bio_tags").fetchone()[0], "$Codex_Ent_Vents_Name;")
         self.assertIn(1400102, ed_outrider.codex_types_logged(self.db, {}).get("Inner Orion Spur", []))
+
+    def test_a_localised_codex_entry_reaches_here(self):
+        """Fable round 14: round 13 W's variant_code was dropped by system_detail's bio_guess, so the page matched the
+        body's codex row by its English name only, and a German game listed the species twice on Here."""
+        import time
+        now = time.time()
+        at = lambda s: ed_outrider.iso_ts(now - 60 + s)   # noqa: E731
+        name = "Near Sol"
+        self.j.handle({"event": "FSDJump", "timestamp": at(0), "StarSystem": name, "SystemAddress": 9, "StarPos": [0, 0, 0],
+                       "StarClass": "K"})
+        self.j.handle({"event": "Scan", "timestamp": at(5), "ScanType": "Detailed", "StarSystem": name, "SystemAddress": 9,
+                       "BodyID": 4, "BodyName": name + " B 3", "PlanetClass": "Icy body", "Atmosphere": "thin neon atmosphere",
+                       "AtmosphereType": "Neon", "Landable": True, "SurfaceGravity": 2.0, "SurfaceTemperature": 30.0,
+                       "SurfacePressure": 500.0, "Volcanism": "", "DistanceFromArrivalLS": 900.0, "WasDiscovered": True,
+                       "WasMapped": False})
+        self.j.handle({"event": "SAASignalsFound", "timestamp": at(7), "BodyName": name + " B 3", "BodyID": 4,
+                       "SystemAddress": 9, "Signals": [{"Type": "$SAA_SignalType_Biological;", "Count": 1}],
+                       "Genuses": [{"Genus": "$Codex_Ent_Bacterial_Genus_Name;", "Genus_Localised": "Bacterium"}]})
+        self.j.handle({"event": "CodexEntry", "timestamp": at(8), "EntryID": 2310403, "Name": "$Codex_Ent_Bacterial_04_K_Name;",
+                       "Name_Localised": "Bacterium Acies - Limonengrün", "Category": "$Codex_Category_Biology;",
+                       "Region": "$Codex_RegionName_18;", "System": name, "SystemAddress": 9, "BodyID": 4,
+                       "IsNewEntry": True})
+        self.db.commit()
+        b = next(b for b in self.state.system_detail(9)["bodies"] if b["name"] == "B 3")
+        self.assertEqual(b["bio_guess"][0]["variant_code"], b["codex"][0]["code"])
+        self.assertEqual(b["codex"][0]["code"], "$Codex_Ent_Bacterial_04_K_Name;")
 
     def test_checklist(self):
         if not outrider.bio.colours_available():   # the colours' states below need ExploData's tables (downloaded)

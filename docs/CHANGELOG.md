@@ -2,6 +2,11 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-29 · 简体中文开发版 2026.12.26.1
+
+- 合入上游 v2026.12.26（851fbaa）。日志解析版本由 76 升至 82，保留按连接隔离的图鉴缓存、独立 VR 窗口和 Fork 更新源。
+- 桌面与平板补充银河航迹、航母阶段、采样门槛、星系分组、深核采矿、EDDB2 和路线操作的简体中文显示。OBS 提示读取浏览器语言，游戏内面板沿用独立语言设置。
+
 ## 2026-12-10 · 简体中文版第二版（v2026.11.15.2）
 
 - 扩充桌面和平板的界面词条、日志摘要和材料装备词表，加入自动锁定宏速查表汉化。
@@ -15,6 +20,1196 @@ Newest first, one entry per commit.
 - 首版覆盖总览、未出售数据、探索工具、常用设置及部分图鉴、历史和工程页面。高级说明和部分动态提示仍有英文。
 - 星系、舰船和生物等游戏专名使用来源名称。语音、游戏内覆盖层和 Android 原生界面尚未汉化。
 - 从本仓库发布页下载源码包，网页更新检查也使用本仓库的发布记录。
+
+## 2026-12-26 · Version 2026.12.26: Boxing Day Release
+- **Release:** `__version__` 2026.12.26; whats-new.md's section for it (the hotspot record, core mining, EDDB2, Count
+  first footfall, the page, fixes). The first start re-reads the journals once (PARSER_VERSION 77 -> 82), after a backup.
+
+## 2026-12-25 · Auto-target pastes the name on a keyboard that is not a US one (issue #37)
+- **`autotarget_entry` is "auto" by default:** typed on a US or UK layout (or an unknown one), pasted on any other. A
+  German keyboard typed "Synuefae ADßV c5ß0" for "Synuefae AD-V c5-0" (Nugman).
+- **"type"**, the old default that written config files hold, is read as "auto"; **"always_type"** always types.
+- **The box** says which one is used now. A pasted name that finds nothing is pasted again, not typed, on such a layout,
+  and a typed one that fails there says why.
+- **The layout** is read again for each run, from the desktop's own setting under Wayland (XWayland can say "us"
+  whatever it is), and on Windows by the keyboard rather than the language.
+
+## 2026-12-25 · Review round 16, batch 4: nine pictures retaken
+- **Overview** (both sizes), **Nearby** and **Boxel** with the key for the icons; **Cargo** and **Materials** with the
+  carrier's Category column; **Plot Route** (Highway, trade) with Cancel plot; **CMDR** with what the data aboard is worth.
+- All have the 🔔 and the Data tile's two columns; its upload counts are examples.
+
+## 2026-12-25 · Review round 16, batch 3: the guides catch up with core mining
+- **Core mining** in the README, the voice, Now and overlay guides; the examples no longer give a core-only mineral
+  laser figures.
+- **Install:** the server's playback is Linux only; how to go back to an older version (#1: 2026.12.20 cannot write to
+  this one's `mining_stints`).
+- **Carrier cargo:** what a click on Stock does. **For developers:** `outrider/mining.py`, the hotspots POST, Market.json's
+  `Category`, `SECURITY_KINDS`, what is not yet tried in game.
+
+## 2026-12-25 · Review round 16, batch 2: the hotspot record in other windows, small page fixes
+- **Sessions' Hotspots** (#14) follow a mark or note made in another window.
+- **Here** (#15): a ring's trips with no known hotspot are one line, not one for each mineral.
+- **The carrier's cargo** (#16): Stock keeps its ▾ until you sort by another heading.
+- **The example config** (#11): `bio_min_footfall` covers the violet highlight and the FSS bio call-out too.
+- **Tests:** page_unit.
+
+## 2026-12-25 · Review round 16, batch 1: a core's tons, and your word on a hotspot
+- **Laser tons counted as the core's** (#8) for as long as you mined on, where lasers give its mineral too: such a core now
+  stops 10 minutes after the crack, or at 20 t.
+- **Tons to the wrong core, or none** (#4, #5, #6): a stray laser ton, two cores close together, or one never prospected
+  beside one you skipped. The right core's own tons now put it right. The author's 49 cores (762 t) read as before.
+- **A re-read brought back a hotspot mark you had taken off** (#2): a relog carries it over once (meta `mining_carried`).
+- **A 1 | 2 mark or a note** reaches the other windows, the tablet and the overlay at once (#3).
+- PARSER_VERSION 82: needs a restart; the journals are read again.
+- **Tests:** test_mining, test_state.
+
+## 2026-12-25 · The carrier's cargo: a Category column, sorted by its headings
+- **Materials → Cargo** (the author, from the game's own carrier screen): Commodity, Category and Stock headings sort the
+  carrier's list like the other tables; the choice is kept. Needs a restart.
+- **Categories** are Outrider's own table (`outrider.cargo.CATEGORY_WORDS`); rare goods and newer ones are learned from every
+  Market.json (meta `commodity_categories`). EDCD's list only checked it (no licence).
+- **Tests:** test_cargo, page_unit.
+
+## 2026-12-25 · A core run has the figures a laser run has
+- **Hotspots** (the author's first core run): a hotspot only cores give sorted last of all by per rock, so it seemed missing.
+  Its Found, Avg and Per rock are now its cores': "8/71 · 11 %", "16 t", "1.7 t"; it sorts after the well-known laser ones.
+- **Sessions:** "71 · cores 8/71 (11 %) · avg 16 t · 5.6/h". A session's row for each hotspot, laser too, has what it gave,
+  t/h, limpets and time, which were blank.
+- **Now's line:** "cores 3/25 (12 %) · 2 cracked". Needs a restart.
+- **Tests:** test_mining, page_unit.
+
+## 2026-12-25 · Core mining is tracked: each core, and hotspots rated by their cores
+- **Each core is kept** (the author; everything so far was for laser mining): its mineral, whether you cracked it, what it
+  gave. A rock prospected twice is one core.
+- **Hotspots:** a Cores column and sort, "7.1/h · 9 × 16 t" (cracked an hour, how many, tons each), in the trips too; also
+  in Here, the body card, Search and the record said at the drop. A mineral only cores give has no found, average or per
+  rock: they always read 0.
+- **Now's mining line** (and the overlay's): "cores 3 found · 2 cracked · 31 t · last Alexandrite 18 t".
+- **Sessions:** "5 cores (3 cracked, 45 t, 15 each)". **The recap:** "9 cores, 16 tons a core".
+- PARSER_VERSION 81: needs a restart; the journals are read again.
+- A test that failed now and then: a new database could get a closed one's codex (`_CODEX_EN`, kept by `id(db)`).
+- **Tests:** test_mining, test_review15, page_unit.
+
+## 2026-12-25 · Now's mining line stays with the system map up on a tablet
+- **The bug** (the author): no mining line on the tablet's Now. With Text | 🪐 Map on Map (a narrow window too) only the
+  headline stayed above the map; the Mining row does now too, while you mine in a ring (`nowMiningRow`).
+- **A hotspot's note on Now** (the author): only CMDR → Sessions could write one, and Now had it in a hover, which a tablet
+  lacks. "“far side” ✎" on the line, a field while you write (`mineNoteHtml`); `mining_live` sends `ring_full`, and the
+  note of a ring's only hotspot. Android's Back closes the keyboard without leaving the field: the page growing back
+  saves it. The tablet's 1 | 2 are a finger's size, and the chosen one is lit. Needs a restart.
+- **Tests:** test_mining, page_unit, the smoke's system_map block.
+
+## 2026-12-25 · Credits to the next Explorer rank right after a promotion; what a carrier pays for the data aboard
+- **The bug** (the author): 140.2M to Elite IV before a sale, 167.3M after 104.2M of it. The rate was measured from the
+  promotion, whose own sale page also pays for part of the new rank. Never now: `rank_span` takes logins' readings only.
+- **Until the rank has its own two readings:** your rate in the rank before (`rank_track`'s `prev`, both past Elite,
+  uncertain), then the wiki's 320M. PARSER_VERSION 80: needs a restart; the journals are read again.
+- **The Unsold tile:** "🗺 160.0M (120.0M 🚢) · 🧬 100.0M": cartographics at a fleet carrier (75 %); exobiology is paid in full.
+- **CMDR's Exploration row:** "aboard 160.0M (120.0M 🚢)"; the hover says how much of the way to the next rank each is.
+- **Tests:** test_commander (`test_promotion_page_is_no_measure`), page_unit.
+
+## 2026-12-25 · A mining session's line says its hit rate
+- **Sessions' Prospected** (the author): "Platinum 52/99 (53 %) · avg 29 % · hits 25 %", per hotspot; nothing with no
+  call-out mineral ticked. A session's hotspots carry `prospects` (every mineral). Needs a restart.
+- **Tests:** test_mining, page_unit.
+
+## 2026-12-25 · The Hotspots table's Hits hover says what a hit is
+- "25 of 99 rocks not mined before" read as if 25 had not been mined (the author): it now says they met your call-out.
+- **Tests:** the smoke's mining block.
+
+## 2026-12-25 · The hotspot record, by its own mineral
+- **Why:** which hotspot is worth going back to (the author). The game's High / Medium / Low content is engineering
+  materials: of his 101 rocks, "High" had the least platinum. It is no longer shown.
+- **Figures:** the hotspot's mineral in the rocks not mined before: found, avg (of those with it), per rock (over all,
+  `rockStats`), dimmed under 30 rocks. A rock prospected twice in a trip counts once (`outrider/mining.py` `rocks`).
+- **Which hotspot:** `mining_marks` (your word on a trip: mineral, and `spot` among a ring's same-mineral ones, which the
+  game names alike), `mining_notes`: both live-only. POST `/api/mining/hotspots` {action: trip | note}. Now's line has
+  "Platinum: 1 2"; a relog after a long break keeps the mark. An unknown hotspot is grouped by the mineral refined the
+  most, a guess, and left out of Here's and Search's figures.
+- **CMDR → Sessions:** a row per hotspot in a session with several. Hotspots: Found, Avg, Per rock (the first sort),
+  t/limpet; ▸ opens the note, the graph by rock number (`rocksChartHtml`) and a line per trip.
+- **Here's rings, the body panel, Search's hits** carry the figures; on a hit only while they do not wrap (`fitHotRecs`).
+- PARSER_VERSION 79: a prospect keeps its time and two decimals. Needs a restart; the journals are read again.
+- **Tests:** test_mining, test_pages, page_unit, the smoke's mining blocks.
+
+## 2026-12-24 · Where I am: the system's security and your standing (#35); the Copperhead's name (#36)
+- **Why:** Kurbo26 keeps the overlay off and wanted the strip's security and standing on the page; the Copperhead read
+  "mediumsmuggler01".
+- **Where I am:** in a populated system a line under the name, "High Security · Allied with Mother Gaia" (`standHtml`), the
+  level words coloured. The security's colour goes by `standing.kind`, from the journal's symbol (`SECURITY_KINDS`), as the
+  words follow the game's language. Every Criminal level is red: since 4.5 a criminal faction polices its system
+  (Enforcers), and a higher level is more tightly run. `level` is the overlay's `rep_level`, added for the page only.
+- **The Copperhead** (`mediumsmuggler01`): its name, and its medium pad (Frontier's ship page) for the nearest place to
+  dock. No picture yet: Almanac has none. Needs a restart, then a jump or a login for the security's colour.
+- **Tests:** test_overlay, page_unit, test_pages, test_earnings_data.
+
+## 2026-12-24 · Here's violet highlight follows Count first footfall
+- **Why:** the call-out does (below), by the same level: a body was called out and not violet (the author).
+- **The change:** with it on, a body's bio turns violet when its value with the first-footfall ×5 reaches the level
+  (`hotClasses`), in Here's table and the schematic. The green highlight stays bonus-free.
+- **Tests:** page_unit.
+
+## 2026-12-24 · The bio call-out follows Count first footfall
+- **Why:** a 7.8M Frutexa that pays 38.9M was never called out in the FSS: the 10M level judged it without the ×5 (the author).
+- **The change:** with Count first footfall on, the call-out's level judges the body with its ×5. Off, as before. Here's violet
+  highlight still goes by the value without it.
+- **Tests:** the smoke block `find_value`.
+
+## 2026-12-24 · The bio call-out says its value with the first-footfall ×5
+- **Why:** as the valuable planet's below: "Biology on B 7, worth up to 12.0M" on a body that pays 60.0M (the author).
+- **The change:** the bio moment carries `factor`; the voice, the card and the toast say the value with it, the card also
+  without. Which bodies are called out is unchanged. Needs a restart.
+- **Tests:** test_state, the smoke block `find_value`.
+
+## 2026-12-24 · A valuable planet's call-out says its value with your bonuses
+- **Why:** the voice said 591k for a water world that Here showed at 1.7M (the author): it left out the first-discovery and
+  first-mapped bonuses, which every other mapping line gives.
+- **The change:** the scan moment carries `bonus_value`; the voice says it, the card adds the value without bonuses.
+  Which planets are called out is unchanged. Needs a restart.
+- **Tests:** test_state (`test_moments_priced`), the smoke block `find_value`.
+
+## 2026-12-24 · Leaving a body: what is left must reach the bio minimum too
+- **Why:** "Left 2 c unfinished: Bacterium untouched, up to 5.0M" with a 10M bio minimum (the author). With a species
+  minimum set (2M, first footfall counted) the alert judged by that alone, while Here called the body done.
+- **The change:** the leaving-a-body warning and the species-complete line judge what is left on the body by both levels, as
+  Here does (`bioSmallHere`). A run under way, a codex find, an unpriced species and an unidentified signal still count.
+- **Tests:** page_unit (the author's body, and each exception); issue #31's test expected the old answer for a 6M species.
+
+## 2026-12-24 · A bell for the alert sounds
+- **Why:** the header's sound button showed 🔇 when off, which reads as "no audio at all", while Piper still spoke (the
+  author). The page also uses 🔇 for the browser holding back all audio, the voice included.
+- **The change:** the button is 🔔 / 🔕 and its hover says that the voice is 🗣. The tablet's alert choices, the Settings
+  hovers and the guide use 🔔 too. What it switches is unchanged.
+- **Tests:** the smoke block `sound_bell`.
+
+## 2026-12-23 · A key for Nearby's icons
+- **Why:** nothing on the page said what Nearby's icons mean but their hovers (the author's ask).
+- **The change:** a key under the list, in Boxel mode under the boxel's systems and above Boxels nearby. As Here's, it
+  names only the icons shown; a narrow table's short marks (✓, —, 🗺) are in it only while the table is narrow. It stays in view
+  while the list scrolls, but not on a page that scrolls as a whole.
+- **Tests:** the smoke block `nearby_icon_key`; looked at in a browser at 1600, 1000 and 420 px and on the tablet page.
+
+## 2026-12-23 · Auto-target says that a system is the target already
+- **Why:** a 🎯, Target next or the co-pilot button on the system targeted already said so in the console only: it looked as
+  if it did nothing (the author).
+- **The change:** a run you asked for answers with a message on the page, a card and a spoken line in its personality (moment `autotarget` what
+  `already`, speech key `autotarget_already`, 15 lines a list, 300 in all). At once: no countdown, no window brought
+  forward, no waiting out the arrival's danger flag (`State.autotarget_already`). Still silent after a supercharge or a
+  boxel's jump, where nobody asked.
+- **Tests:** test_highway (`test_a_target_asked_for_that_is_set_already_is_said`), the smoke block of batch 25.
+
+## 2026-12-23 · Cancel plot under the route's list
+- **Why:** the only way to drop a route or an EDDB2 flight plan was Clear route, in the plot form that is folded while a
+  route is followed (the author's ask).
+- **The change:** Plot Route has **Cancel plot** under the list of the route shown, of either kind. `clearRoute` serves
+  both buttons: a second click within 4 s, on the same button and route. Cancel plot never touches a plot under way for the
+  other kind. A clear that failed is a toast while the form is folded. Its hover says that EDDB2 keeps its plan.
+- **Tests:** page_smoke (`plot_route_clear_during_a_survey_plot`, the Highway's and Road to Riches' blocks), page_unit.
+
+## 2026-12-23 · The Data tile's uploads in two columns
+- **Why:** with EDDB2 the tile had four upload lines and was the tallest (the author's ask).
+- **The change:** `#uploadLine` puts them two by two; one with more to say than fits half the tile (refused, held) takes a
+  line of its own. What waits reads "1,234 ⏳2" in place of "1,234 sent · 2 waiting", so the tile keeps its height at a jump.
+- **Tests:** the smoke block `uploads_in_the_data_tile`; the layout looked at in a browser at 1280, 1600 and 1920 px.
+  The smoke block `eddb2_settings` holds the payloads (one between two clicks failed it once).
+
+## 2026-12-23 · Whole-codebase review, batch 11: EDDB2
+- **Why:** twelve bugs and nine wrong or missing doc lines on this branch.
+  - A plan stopped on the site cancelled the route you were plotting; one loading while Spansh was slow replaced a route of
+    yours that came in meanwhile. A slow Spansh held a plan up for a minute per stop.
+  - A plan loaded on its first hop pointed back at the start. One offered kept its first copy's progress.
+  - A plan look that failed half-way was not repeated while the live link was open.
+  - The version hold went with Try again or a new key, and Outrider asked on. A removed key left its hold and card.
+  - A last jump could be reported after the docking that followed it. A link closed at once was reopened every 1-2 s; a site
+    that did not answer was called "no ping for 45 s". The Log's "not sent" box never came with EDDB2 as the only upload.
+- **The change:** `eddb2_coords` asks all at once, `COORDS_S` at most, and the slot is judged again after it.
+  `plan_progress` is None before the first stop. `clear_key_hold` leaves the version hold, which only `eddb2_check` lifts.
+  `request` sorts by the lines' own times. The guides name EDDB2 wherever they list the uploads.
+- **Tests:** test_eddb2 (the `review 2026-12-23` tests) and tests/page_unit.js. The smoke test's `holdPayloads` holds an
+  answer whose headers came just before it too (the route pane's block failed once). Still untried against eddb2.io.
+
+## 2026-12-23 · Whole-codebase review, batch 10: docs and a picture
+- **Why:** ten false statements from the same review.
+- **The change:** the README's Linux step enters the folder it cloned. The guides no longer say that a planet mapped is spoken
+  by default, or that a small surface map is always on the other tabs; Dark's own heading font is listed; the checklist
+  picture's cyan is explained, and the Overview picture's text says what it shows. DESIGN_NOTES no longer says that the honk
+  value is left out or that body positions cannot be known. AGENT_GUIDE names five more short line lists. boxel.png was
+  retaken: it called an ordinary boxel a hand-made sector.
+
+## 2026-12-23 · Whole-codebase review, batch 9: the other tabs, Settings and the tablet
+- **Why:** sixteen bugs from the same review.
+  - **Left behind:** with a per-species minimum, a body with a run under way lost that run's worth (the voice's answer too).
+  - **Bio/Geo:** a region with no phenomena reported read "·  complete". An open species kept its old dots after a sample or a sale.
+  - **History, Bio's runs and the Log:** "everything" stopped at ten years, so the first journals and EDSM's older sessions
+    were missing.
+  - **CMDR:** Earnings read all your history again at every bounty and limpet (0.7 s each at 40,000 jumps, and Outrider waits
+    for it). Profile's credits to the next rank stood still after a data sale. The Hotspots table never took its short form.
+  - **Settings:** an import that dropped a level left the overlay, the voice and tablets on the old one. The restore command
+    stayed on the second-newest zip after a new backup. Server settings left open kept the old commander.
+  - **Tablet:** a link in Plot Route opened the PC's whole Settings.
+  - **Start-up:** "could not start" had a running bar and "opens by itself" under it.
+  - **Words:** how often your firsts are checked, honked systems left alone, the update steps of a Docker git checkout. A toast
+    could be hidden by the one before it.
+- **The change:** `since_days` and `EVERYTHING_DAYS`. The payload's `earnings_version` (`EARNINGS_EVENTS`): the tons refined in
+  Earnings follow at the next sale, jump or Refresh.
+- **Tests:** page_unit (batch 9), test_review15 (OtherTabs), page_smoke (the starting page).
+
+## 2026-12-23 · Whole-codebase review, batch 8: Here, Now, Nearby and the maps
+- **Why:** nineteen bugs from the same review.
+  - **Here:** jumping into a system you were viewing left it "viewing · 0.00 ly away", without its to-do line or the Overview's
+    surface map. A system found by name kept the distance of the moment you looked it up. The body panel lost a half-typed pin
+    at each refresh, and said "PristineResources".
+  - **Now:** a body you skipped, or one someone else had mapped, read "under your threshold". On a body, the next genus could
+    be one under your per-species minimum. A tablet with its clock off the PC's never showed the arrival card. Two quick
+    clicks on a control left Now.
+  - **Surface map:** a far marker's distance and bearing were a flat map's (12° off near a pole), unlike the pin line's beside it.
+    📍 on a site pinned it again each time. "-12,45.67" and "12.34 South" were read as other places.
+  - **Nearby:** Boxel and the route pane asked the server (and Spansh) on every view, in every window; one that failed stayed on
+    "loading…". A bookmark removed stayed in the sweep.
+  - **Maps:** a next stop outside the radius was not called that; retries piled up while Spansh was down; a failed Galaxy update
+    was never tried again. Path "everything" was the last 5,000 jumps, and says so.
+- **The change:** `surfLocal` uses the server's great-circle formulas. The payload's `arrival` and `docking` carry `age_s`
+  (`aged`), timed on the page's own clock. `destVerdict` knows `skipped` and `mapped`. `pinTyped` / `pinRetype` keep the typed pin.
+- **Tests:** page_unit (batch 8), test_review15 (Page).
+
+## 2026-12-23 · Whole-codebase review, batch 7: the server's figures and lists
+- **Why:** seventeen bugs from the same review.
+  - **Search:** "Unscanned bio signals" online left out a system you had only passed through. Each search left a copy of
+    your codex in memory.
+  - **On a surface:** with a rig distance of 200 m or less, the warning came once and never again. A mining location locked
+    while already landed got its marker at your ship. "Pin here" was "arrived" at once and never guided you back.
+  - **Nearby around a chosen centre:** the overlay's Now lost what this system is worth, the header its bookmark star, and
+    🔍 nearby its visited marks. "Giving up until you move" was not true there.
+  - **Money:** History made one trip of sales at several docks within an hour. "Sell lookup" and "Sell all" charged your
+    mined tons at the bought ones' price. The mining strip said "hold full" with a ton free.
+  - **Screenshots:** stopping Outrider during a conversion lost the shot's record. A phenomenon's picture filed over five
+    minutes after it was taken was never announced.
+  - **Small:** "unsold 0.0M cr" on OBS below 50,000 cr; Brain Trees by their full names in the checklist; `outrider.unsold` printed
+    a carrier's price with fractions, and its help said a ×5 can't be known.
+- **The change:** `local_records` takes the search's own records. `note_location` remembers what was targeted at touchdown.
+  `State._pins_at`. `ledger` merges sales at one stop only (`same_stop`). `cargo.profit_of`. `finish_shot` waits for the
+  shot being converted, as `finish_backup` does.
+- **Tests:** test_review15 (Figures, Leash, PinHere, Around, NearlyFull, ShotsAtTheEnd), test_values, test_state.
+
+## 2026-12-23 · Whole-codebase review, batch 6: the EDSM and Inara uploads
+- **Why:** nine bugs from the same review.
+  - **Fill gaps in EDSM's flight log** left out what Outrider itself had dropped unsent (played with no key saved for that
+    commander), and said there was nothing to send: the very gap it is for.
+  - **A key for the one playing:** with `[journals] commander` set and another commander playing, their uploads waited for a key,
+    and Settings had no row to type it in.
+  - **The flight log import** took one commander's log only, and one that found nothing left no control at all. The commander
+    picked went back to the first one when the box was redrawn. One lost connection of a kind Outrider did not know (Windows'
+    "semaphore timeout") stopped an import of hours.
+  - **Inara** was told an Apex shuttle is your ship, and a login on foot named the suit. Two commanders in one journal folder:
+    the second one without Odyssey got the first one's ship locker. Its key check read a warning (other names match too) as
+    a refusal.
+  - **iPad:** with the keyboard still up, Check and Preview showed no answer.
+- **The change:** `edsm_backfill_preview` skips only what reached EDSM or still waits. `State.keyless_commanders`.
+  `edsm_import`'s `imported` list. `not_a_ship` moved to `outrider/core.py`, used by `inara.track` too. `health.classify` names
+  every aiohttp connection failure; `readclient.transient` also passes a secure connection cut short.
+- **Tests:** test_review15 (Uploads, BackfillGaps, ImportEach), page_unit, page_smoke.
+
+## 2026-12-23 · Whole-codebase review, batch 5: the voice and the spoken answers
+- **Why:** thirty bugs from the same review.
+  - **How words are said:** a system code's A was read "uh" ("Byoomao uh uh ay"); a carrier's callsign K7B-T3M was "K7
+    billion-T3 million"; "1 bodies"; a small moon's gravity "0 g".
+  - **Your files:** a typo in `data/pronounce.json` or `data/speech_banned.json` dropped every word or ban without a word,
+    and the next save wrote over the file. One made in speech.json while Outrider runs cleared the banner.
+  - **"What's left here"** left out lost scans to redo, and judged biology and mapping by other rules than the page. It
+    and "this body" waited for Spansh for up to a minute.
+  - **"Nearest ...":** "none within 25 light years" was said while the list was still loading; Nearby locked on your own
+    system counted as elsewhere; "station or carrier" looked at stations only; "nearest station" named your own carrier.
+  - "Unsold" said "nothing" before the first estimate. "Unhush" with no hush running was not answered aloud. The
+    `body_detail` tool gave an empty record for a full name with a system id.
+  - **Alerts:** the jumponium line sent with the FSD charge was always cut off. A jump that left the tank low at a star you
+    cannot scoop gave two fuel alerts. A commander's first codex entry was never announced. A mining recap named no price
+    on a second trip to the same system. A long chatter dialogue lost its last line. "The map stayed open" was said for any
+    panel. "Back in contact" was sent while Piper was still loading, so it was never heard.
+  - **Settings:** speaker boxes showed person #0 for a voice with another one kept; a crew member's ▶ and "Audition: by
+    crew" said danger lines it never says; "Audition: crew lines" ran at the voice lab's speed. A leftover "Play on this
+    PC" on a server away from the game PC hid the "allow audio" pill.
+- **The change:** `tts.code_letters` runs after `pronounce.apply`. `ask.whats_left` uses `overlay.plan_items` with the page's
+  levels. The tools send `quick=1` to `/api/body` and `/api/system`, which wait for Spansh `QUICK_WAIT_S` at most.
+  `Table.error()` and `SpeechLines.bans_error` say what is wrong with a file, and nothing is written over it.
+- **Tests:** test_review15 (Voice), page_unit, page_smoke.
+
+## 2026-12-23 · Whole-codebase review, batch 4: the overlay, keys, auto-target, Windows, the launchers
+- **Why:** fourteen bugs from the same review.
+  - On a second monitor with a scaled desktop, the overlay's panels were drawn on the first one. Without `xwininfo`, a
+    game on the monitor at 0,0 was taken to be on the primary one beside it.
+  - "Switch the overlay off and on to try again" did nothing when done within two seconds.
+  - Auto-target took the target from before the run for a wrong one it had picked: a paste that came out empty was not
+    typed, and the old target was named as wrong. After a real wrong target, the route's own check said it again.
+  - The Auto-target box said ✓ for US Dvorak and for "us,de". `python3 -m outrider.target --show` ended in a traceback on
+    a bad `autotarget_*` value. A key bound to a letter that a German or French keyboard has elsewhere was not mentioned.
+  - The ship panel said "illegalcargo", the control rail "you are not in the foot now".
+  - On Windows, the Startup entry was written in UTF-8, which cmd.exe does not read (a folder with an accented letter was
+    not found), and a Pictures folder moved by OneDrive was not found.
+  - The launchers' `--help` printed the overlay step's help first. The clipboard hint was silent on GNOME with only
+    `wl-copy`, which takes the focus from the game.
+- **The change:** a Qt screen's origin is native pixels everywhere; `OverlayRunner.forget`; `_dest0` in the Targeter;
+  `keyboard_layout` names variants; `checked_config`; `honk.layout_note` (a warning only: which key such a keyboard's
+  .binds file means is not confirmed); `unsold.known_folder`; `service.cmd_bytes`.
+- **Tests:** test_review15 (Desktop), test_highway, test_server_mode. Not tried on a scaled second monitor, on Windows, or
+  with another keyboard layout.
+
+## 2026-12-23 · Whole-codebase review, batch 3: Plot Route and carrier trips
+- **Why:** twelve bugs from the same review.
+  - "Plot route" on another tab, and "Plot here" in the Nearest finder, sent Plot Route's form as it was last filled:
+    another ship's, without the cargo aboard, or empty when the tab was never opened.
+  - The trade form's Station, Capital and Hold were filled once per page load, and the Carrier plotter's depot, hold and
+    cargo in use once: hours later they were still the first ones.
+  - "← destination" offered the system targeted when the tab was opened.
+  - A survey plot you stopped ended in "Could not plot the route: cancelled." The carrier's 🛣 plotted a route that stayed
+    hidden behind a Road to Riches route.
+  - A carrier trip's line said "jumping" for five minutes, and one plotted during a cooldown had no cooldown and never
+    said it was over. Re-plotted from typed figures, the trip was planned for an empty carrier.
+  - Back at the start of a loop of over a hundred stops, its list and the Map showed only stops already flown.
+  - A body on a very eccentric orbit (0.8 or more) could be placed far from where it is, in the suggested order.
+- **The change:** one rule for the plot forms: a field you typed in stays, any other follows the journal
+  (`followJournal`), and a plot from another tab waits for the figures as they are now (`plotWhenFresh`). The payload has
+  `game_target`. `kepler` mirrors a negative mean anomaly.
+- **Tests:** test_review15 (Routes), page_unit.
+
+## 2026-12-23 · Whole-codebase review, batch 2: reading the journals
+- **Why:** sixteen bugs from the same review.
+  - A body first scanned before the game wrote `WasFootfalled` never got its first footfall bonus, however often it was
+    scanned again.
+  - A journal re-read counted the trades of an earlier visit towards a trade route's stop at the same station.
+  - With a mining stint open, every older stint (a legacy folder read later) was thrown away.
+  - A Loadout written in outfitting left the live jump range short by the Guardian booster's light years.
+  - Changing the commander filter kept the other commander's dock. With the game just started (only a Fileheader
+    written), the other commander's NavRoute.json and Cargo.json were taken as yours.
+  - Riding a shuttle back to the station your ship stands at left you "not docked". A shuttle's or another commander's
+    fuel and cargo were taken for your ship's.
+  - The SRV left on foot was forgotten once you had been in your ship. A login on foot in the plain flight suit named a
+    ship "Flight Suit". One system sold on its own was not the last sale. An outpost's or a carrier's pad used up the
+    first "with the green lights". The oldest journals' EngineerCraft took no materials.
+  - The Log: a recalled ship's landing said "?, ?", a codex entry at a stellar phenomenon was shown as the phenomenon, and
+    a search with an accented letter missed its capital.
+- **The change:** `own_firsts` takes `WasFootfalled` from the first scan that says it. `trade_progress` guards on the
+  stop's arrival and the last line counted. `mining_stints.open` = 2 is an older folder's stint. The live Loadout goes
+  through `fleet_figures`. `forget_last_played`, `docked_ship` and `vehicle_parked` are new. PARSER_VERSION 78: every
+  journal is read once more at the first start.
+- **Tests:** test_review15 (Reading).
+
+## 2026-12-23 · Whole-codebase review, batch 1: security, config and startup
+- **Why:** eleven bugs from the review of the whole code on 2026-12-23 (round 15).
+  - A device that may open Settings could set the backup folder to `static`, which the page serves, and download a
+    backup with every key in it. The same went for the database's place.
+  - Changing only the AI's address, or the MCP bridge's, sent the stored key or password to the new one.
+  - A sign-in with a password no text can hold answered 500 and was not counted as a wrong one.
+  - `[server] radius` saved in Settings did nothing once a radius had been picked on the page.
+  - An import file with a broken header line answered 500, as did the unsold export with no journals.
+  - With `[server] host` set to one address, the MCP bridge found nothing on 127.0.0.1 unless the overlay ran.
+  - `--db=~/...` gave the service and the restore command another database.
+  - A database without the right to write to it was called damaged, with a restore command.
+  - Started without a console (pythonw), Outrider ended at once. A terminal opened from a systemd desktop lost its times.
+- **The change:** `served_folder` refuses `[server] db` and `backup_dir` inside `static/` or `data/fonts/`, in Settings
+  and in the file (then the default is used, with a line saying so), and `/static/` never answers for a backup, a
+  database, a log or a config file. `SECRET_ADDRESSES`: a new address needs its secret
+  typed again in the same save. A saved radius clears the page's older pick. `listen_loopback` runs with or without
+  the overlay. `db_open_words` tells a file Outrider may not use from a damaged one. `to_systemd_journal` compares the
+  stream JOURNAL_STREAM names.
+- **Tests:** test_review15 (Config, Startup).
+
+## 2026-12-22 · EDDB2: a Fable review against its API, plugin and site
+- **Why:** nine agents read the integration against the API spec 1.2.0, EDDB2's EDMC plugin 1.3.1 and the site's pages.
+  - Settings said Location sends "the system, and the station while docked"; the whole journal line goes.
+  - `X-Eddb2-EDDN: 0` still went with every request when the matching was switched off in the config file.
+  - A loop flight plan loaded part-way was placed at its start: the last sale never counted, the route never finished.
+  - A stop without a station was said and shown as "None in Sol".
+  - Outrider started over an hour after the last jump, a kind switched on, or another account's key: EDDB2 was not told
+    where you are until the next jump.
+  - A key answered 401 was asked with every minute, and left Outrider stepped back for good.
+  - A cleared plan was not offered (a 304), a deleted one stayed, a failed look was not taken again with the live link
+    open; links that worked still added to the reconnect wait; an unanswered version check stopped the status.
+  - The twin-ID warning stayed after the ID was typed in EDMC, an ID typed in capitals stayed "not saved", a tooltip named
+    Spansh's prices, a route replotted within 10 s of a clear could go empty.
+- **The change:** the lines still go whole, as EDDB2 asks (the author's choice), and Settings, the guide and the config
+  comments say what that includes. `eddb2_refused` holds on any 401; `resync_due` tells EDDB2 where you are at the first
+  status (nothing the catch-up queued twice); `eddb2_resync(kinds)` on a switch; `plan_progress` places a loaded plan;
+  `etag_for`, `plan_wait` and the 404 settle the plan's look; a new commander ID is stored before it is sent; copies take
+  letters of any alphabet, as EDDB2's plugin does; the step-back line says how to choose Outrider instead.
+- **Tests:** test_eddb2 (each of these) and the smoke block `eddb2_settings`. Still untried against eddb2.io.
+
+## 2026-12-22 · EDDB2: its maintainer's review, API 1.2.0
+- **Why:** Denoik (EDDB2) answered our questions and reviewed the branch; a Fable check of both found two more.
+  - The mark of a route sent to EDDN cleared the plotted route just reported; those of jumps and dockings undocked you,
+    and said where you were with Location switched off.
+  - With Outrider chosen on EDDB2 (new in API 1.2.0) and its EDMC plugin running, nobody's reports were used.
+  - `X-Eddb2-EDDN: 0` went with every request while the matching was off, deleting other programs' waiting matches.
+  - Switched on or back mid-session, Outrider sent a made-up Location: EDDB2 could list the commander twice.
+  - Rows waiting out a hold still went after their switch was turned off.
+  - Marks went almost one a request, for messages too late to be found too, and some named no system. A batch near the
+    limit grew by a tenth on its way out. A route file later than 30 s left the route empty.
+- **The change:** `mark` skips `NO_MARK` and names the system; `eddb2_mark` skips late ones and lets them wait for
+  company. `yield_to` follows `source`; `used_instead` and the answers' `used` are said in Settings, and where you are goes
+  again once Outrider's reports are used. The 0 goes once per commander ID (meta `eddb2_matching`, live-only). `track`
+  keeps the game's own last position lines for `eddb2_resync`. `allowed` checks each row against the switches when it
+  is sent. `encode` sends the compact text. Settings asks for the plugin's commander ID when it is on the account. The
+  uploads guide, DESIGN_NOTES and AGENT_GUIDE follow. Still untried against eddb2.io.
+- **Tests:** test_eddb2 (each of these) and the smoke block `eddb2_settings` (another program chosen, the ID to share).
+
+## 2026-12-22 · Fable round 14, batch 6: EDDB2
+- **Why:** the EDDB2 findings of the Fable sweep of 2026-12-22.
+  - The active flight plan was never asked for while the live link was open: a plan made, or stopped, while Outrider
+    was off stayed missing, or stayed as the trade route, for the whole session.
+  - An offered plan edited on the site kept its first copy: the card's words and Load it loaded the old stops.
+  - The ETag decided, not the player: a plan you cleared came back at the next restart or progress; Flight plans or
+    EDDB2 off and on lost the offer until the plan changed; a failed look at an ended plan kept its route.
+  - EDDB2 switched on as the only upload sent no position or ship until the next jump and Loadout.
+  - At start Outrider sent the last hour and showed connected ~5 s before asking whether EDDB2's own plugin reports.
+  - A 426 said the on-hold card and moment up to three times in three wordings.
+  - Checked and left: a skipped stop stays a row (EDDB2's API: "Not visited; a later stop was reached", progress).
+- **The change:** `eddb2_live_once` asks for the plan when the link opens. `eddb2_offer_differs` replaces an offer
+  that changed. The ETag is kept only once the plan was dealt with (`"unsure"` when the ended plan could not be read)
+  and forgotten on the switches; a cleared or finished plan is remembered (meta `eddb2_dismissed`) and offered.
+  `uploads_prime` primes the uploads' session for `eddb2_resync`. `eddb2_waiting` holds reports and the link until the
+  first status (at most `FIRST_STATUS_S`), asked in the version check's round; a plugin found then has the queued
+  reports dropped. `upload_report` leaves a version hold to `eddb2_unsupported`, which rewords its card without a new
+  moment. DESIGN_NOTES, the uploads guide and AGENT_GUIDE's live-only list follow.
+- **Tests:** test_eddb2 (the plan when the link opens, an edited offer, a cleared plan offered, judged anew, switched
+  on alone, waiting for the first status, the check and status in one round, one version hold; a skipped stop is
+  progress; the fixture writes lines as the game does).
+
+## 2026-12-22 · EDDB2 checked against its released API docs
+- **Why:** EDDB2 published its API docs (eddb2.io/docs/api, OpenAPI 1.1.0). Everything matched but two details.
+- **The change:** the commander name goes only when it is at most 64 bytes, EDDB2's limit (`CMDR_MAX_BYTES`): a
+  longer one is left out rather than cut to 64 characters, which a non-ASCII name could still overrun and get the
+  batch refused. The live link refused with a 429 (EDDB2's five links an account) waits the answer's Retry-After
+  (`outrider.eddb2.live_wait`) instead of the backoff. Nothing stored changes.
+
+## 2026-12-22 · EDDB2: reports, live link and flight plans
+- **Why:** EDDB2's maintainer opened a plugin API (v1.1.0) and asked for more apps to report to the site. A goodwill
+  client: what it gives over EDDN is private to your EDDB2 account (its trade form and flight plans from where you
+  are, "Your EDDN messages", the site's copy buttons).
+- **The change:** a fourth upload, EDDB2 (Settings → Uploads, `[eddb2]`, off by default), with `outrider/eddb2.py`
+  (pure) and `State.eddb2_*`. One key per account (meta `eddb2_account`, live-only), a random 16-hex ID per
+  commander. It reports position, the ship and the plotted route (each its own switch; ship names off), marks the
+  EDDN messages Outrider really sent (off by default), steps back while EDDB2's own EDMC or EDDiscovery plugin is
+  connected, and holds a live link: copies from the site to the game PC's clipboard (off by default), and flight plans
+  loaded into the survey slot as a trade route (an offer with Load when your own route is there; a plan stopped on
+  the site clears it). Decisions in DESIGN_NOTES "EDDB2: reports, live link and flight plans". Tests
+  `tests/test_eddb2.py` and the smoke block `eddb2_settings`; verify points the client offline. Nothing stored
+  changes shape (no PARSER_VERSION bump); untried against eddb2.io.
+
+## 2026-12-22 · Fable round 14, batch 5: the carrier path, boxels, the overlay on a second monitor, /obs signed out
+- **Why:** six bugs from the Fable sweep of 2026-12-22.
+  - A carrier's path put a booked jump that was never sighted after a later sighting elsewhere, so the Galaxy map drew
+    its legs out of order and measured the next jump from the wrong place.
+  - A boxel row's 🎯 stuck on "in N s" / "targeting…" when a second 🎯 was refused during the run.
+  - Mass code h's line said "nothing above average" over a table with Wolf-Rayets and black holes far above it.
+  - The boxel table's "yours" figures read every own body again on each fetch, on the server's event loop.
+  - The overlay's missing-xwininfo warning fired for a game on the second monitor of a scaled desktop (#33's fix
+    multiplied the monitor's origin as well as its size).
+  - /obs signed out (a [server] password, the session ended or never began) stayed a blank source with nothing to
+    sign in to.
+- **The change:** cargo.py's `carrier_path` and `carrier_burns` settle a booking that was not seen before the next
+  sighting. page.js's `hwyAutoStart` leaves a running 🎯 as it is when a second is refused. boxel_codes.py's
+  `kind_line` names black holes, neutron stars and Wolf-Rayets when nothing in BEST is above average.
+  `State.boxel_code_stats` is kept until your bodies, signals or visits change. overlay_window.py's new
+  `native_monitors` multiplies only a screen's size. obs.js reloads on a 401, which Outrider sends to its sign-in.
+  Left as it was: the overlay's placement on such a monitor, which cannot be tried here.
+- **Tests:** test_cargo (a booking settled before the next sighting), test_boxel_codes (code h's line), test_boxel
+  (the stats kept, then fetched again after a jump), test_overlay_window (the second monitor's origin), page_smoke
+  (the 🎯 kept on a refusal; /obs reloads when signed out).
+
+## 2026-12-22 · Fable round 14, batch 4: the Ship page and the crew audition
+- **Why:** six bugs from the Fable sweep of 2026-12-22.
+  - The oxygen countdown restarted from the payload's figure on every redraw (tapping to Ship), up to ~45 s too much.
+  - The Danger light said "check life support" in the SRV, a fighter or on foot.
+  - Two modules of one kind and different sizes were named twice in the Modules light and the spoken reminder.
+  - The Ship card's Modules figure kept the last Loadout's after an AFMU's repair or a Repair all.
+  - A shield generator a Loadout listed off read "down · repaired, recharging" for as long as it stayed off.
+  - Audition: crew lines still played a line naming the member who says it under another role (#25's rule).
+- **The change:** page.js stamps a payload's arrival (`data.got_at`) and `oxygenNow` counts from it. panel.py's
+  danger light says "in danger" outside the ship, and `State.panel` takes the alarm's flag in the ship only, as
+  module_watch does. The module words are deduplicated (`State.panel`, `module_watch`). `Journals.note_repair` keeps
+  each ship's repairs since its Loadout, which `State.ship_fit` applies. `Journals.modules_listed` marks a module a
+  Loadout listed off: the Shields light says "down · generator off" for it. labLine's "only" uses crewLineOk.
+  tablet.md says the Danger and Shields words.
+- **Tests:** test_panel (danger outside the ship, the generator listed off, a name once, the lowest module after a
+  repair), page_smoke (the oxygen 40 s after its payload; the audition under #25's rule).
+
+## 2026-12-22 · Fable round 14, batch 3: phenomena
+- **Why:** five bugs from the Fable sweep of 2026-12-22.
+  - A screenshot at a stellar phenomenon before any scan was held until you left the site, even with codex folders
+    off: no picture, no clipboard copy for the whole visit, and lost on a restart there.
+  - The arrival's 15 s Canonn ask kept its timeout as Canonn failing, so a geology body's pins showed "Canonn could not
+    be reached" for 5 minutes without their own 45 s ask.
+  - Now's "Reported by Canonn" line did not appear when the answer landed after Here's first fetch.
+  - Settings and the guide said the phenomena alert goes quiet once every site is dropped at; Canonn's line names an
+    entry still unlogged even then.
+  - A phenomenon shot's description said "(None m away)", Here's shot list "null m".
+- **The change:** `Journals.note_screenshot` holds only while `nsp_hold` (State.shots_step: codex folders, or
+  {subject} in the name), and `release_nsp_held` lets the held shots go at the visit's first entry. `_canonn_ask` does
+  not keep a timeout from a wait shorter than CANONN_SITES_TIMEOUT. `nsp_report` moves scan_version when Canonn
+  reports something. The alert's words (page.js ALERT_DETAILS, voice-and-alerts.md, DESIGN_NOTES) say what Canonn's
+  line does. screenshots.metadata and Here's shot list leave out a distance there is none of.
+- **Tests:** test_phenomena (held for the first entry, only when filing needs it), test_nsp_alert (scan_version, the
+  short wait not kept), test_screenshots (a phenomenon's subject).
+
+## 2026-12-22 · Fable round 14, batch 2: bio levels, species names, Here
+- **Why:** six bugs from the Fable sweep of 2026-12-22.
+  - Left behind priced each species of a DSS'd body at its genus's best species anywhere (Bacterium 8.4M), where Now
+    and the leaving warning price the body's likeliest (1M), so the species minimum skipped it in one and not the other;
+    a run under way there was not protected as `started`.
+  - Round 13 W's codex code never reached the page (`system_detail`'s bio_guess dropped `variant_code`), so a game not
+    in English still listed a composition-scanned species twice on Here.
+  - Ten places cut a species name at its first space: the legend's "likely Brain Tree" for Roseum Brain Tree.
+  - The overlay's Bio signals panel read a body not DSS'd "under" though a genus its signals could be is new to your
+    codex.
+  - Here's "small" marks were not redrawn when the bio levels changed (here or from another device).
+  - The guide (now.md, views.md) said "small" is judged before the ×5 even with Count first footfall; DESIGN_NOTES
+    still listed the run-elsewhere reminder as not following the switch.
+- **The change:** `State.left_behind` prices a DSS'd species from the body's guess and lists its runs as `started`;
+  `system_detail` sends `variant_code`; page.js uses `shortSpecies` everywhere; overlay.py `bio_blocks` reads the
+  options' codex marks; page.js `hereLevelsKey` joins Here's redraw check. Docs as above.
+- **Tests:** test_state (Left behind's pricing and `started`), test_checklist (a German codex entry through
+  `system_detail`), test_overlay (a codex find before the DSS), page_unit (no first-word cut left), page_smoke (Here
+  redraws on a level change).
+
+## 2026-12-22 · Fable round 14, batch 1: uploads, carrier sales, the launcher, the recap, the voucher
+- **Why:** five bugs from the Fable sweep of 2026-12-22 (eac5aca..d2ff471).
+  - A greyed-out upload switch (EDMC sending that service) stayed greyed after EDMC's upload was switched off: the
+    minute's lease check never sent the page a new payload, and the greyed box cannot be clicked.
+  - Since the cartographic estimate became a station's price (2026-12-20), History's ledger read about −25 % for
+    every sale at a fleet carrier, and Now's This session "~N found" dropped by a quarter of what was sold there.
+  - `scripts/python_check.py --ok` passed a Python older than 3.11 that has Piper installed, so the Linux launcher
+    took it and stopped instead of trying the newer Pythons after it.
+  - A journal re-read moved the mining recap's kept mark back to the last death, so the last recap could be said again.
+  - The codex voucher was spoken in the browser's grouping ("50.000 cr" said "50 credits" in a German browser).
+- **The change:** `State.refresh_leases` bumps the payload when a service's start block or conflict changes
+  (`lease_view`). `Journals.add_earnings` keeps `sold` beside `earned`: a carrier's cartographic payout at a station's
+  price (`carto_station_price`), which This session's found adds; `State.ledger` compares a carrier sale with
+  75 % of an estimate made since `ESTIMATE_STATION_PRICE_TS` (older estimates were fitted to carrier sales). The
+  system's own Piper counts only for a Python too new for pip's (`too_new`). A death moves `recap_mark` only forward.
+  page.js `codexWhat` gives the spoken voucher en-US grouping. Nothing stored changes shape.
+- **Tests:** test_inara (the switch frees itself), test_pages (found after a carrier sale), test_state (the ledger's
+  carrier estimate), test_server_mode (an old Python with Piper), test_mining (a re-read's old death), page_unit (the
+  spoken voucher under a dot-grouping locale).
+
+## 2026-12-21 · The In progress elsewhere reminder follows Count first footfall
+- **Why:** a leftover from #34. The reminder that a sample run is unfinished on another body shows at 1 of 3 only
+  when the run is worth your species level, and it judged a value with the first-footfall ×5 already in, so a 2M
+  species on a ×5 body showed against a 5M level with Count first footfall off, while every other level judged it
+  at 2M.
+- **The change:** `State.run_elsewhere` sends the species' own `value` and the body's `factor` apart, the way the run
+  on this body already did; page.js `elsewhereText` multiplies by `ffFactor(e.factor)`. 2 of 3 always shows, as
+  before; the overlay's line (2 of 3 only) is unchanged. Nothing stored changes.
+- **Tests:** page_unit (the reminder at 1 of 3 with the switch off and on, on a ×5 and a ×1 body), test_values
+  (`run_elsewhere`'s value and factor).
+
+## 2026-12-21 · Count first footfall in the bio levels (issue #34)
+- **Why:** Zafford asked for the bio levels to count the first-footfall ×5: a Frutexa worth 7.78M pays 38.9M on a
+  body nobody had set foot on, and a 10M minimum skipped it. Both levels judged the bonus-free value only (Max
+  includes bonuses changes Here's Max figure, not the levels).
+- **The change:** Settings → Worth stopping for gains **Count first footfall** (off by default; `[defaults]
+  bio_min_footfall`, browser `bioFootfallCounts`, shared with the tablets, the overlay and the voice like the
+  minimums: `State.bio_footfall`). On, a species' value or a body's sum is multiplied by the body's factor (5 where
+  your Scan said `WasFootfalled` false outside a populated system) before either level judges it: page.js `ffFactor`
+  in bioCounting, worthLeavingFor, speciesIsSmall, bioSmall / bioDoneKey and leftWorth; overlay.py `ff_factor` in
+  bio_counting, plan_items and bio_blocks; ask.left_behind. The values shown stay bonus-free. /api/left carries each
+  bio body's `factor`, the left_behind tool `first_footfall_x5`. Docs: exploration.md, overlay.md,
+  voice-and-alerts.md, settings.md, DESIGN_NOTES. Nothing stored changes, no re-read.
+- **Tests:** page_unit (the switch off and on for the body minimum, the per-species minimum, "small", the
+  species-complete line and Left behind; the config's default; shared), test_overlay (the plan, bio_counting,
+  bio_blocks), test_ask and test_mcp (left_behind), test_panel (set_levels, bio_footfall, the overlay panels and the
+  voice given it), test_config (bio_min_footfall read and written), test_state (/api/left's factor).
+
+## 2026-12-21 · An upload switch EDMC holds says why, greyed out
+- **Why:** a Reddit player who runs EDMC could not tick EDDN in Settings → Uploads: the box flipped back unticked,
+  and the reason ("EDMC on this PC is sending to EDDN: switch its EDDN off first") went only to the note at the box's
+  foot, under the EDSM and Inara accounts, often out of view. The line under the switch said "off". They asked for a
+  word saying why, not a pop-up.
+- **The change:** `State.upload_start_block` holds check_upload_start's two refusals (another Outrider's live lease,
+  EDMC on this PC sending the service) and writes nothing, so `uploads_summary` gives each switched-off service its
+  `start_block` words at every payload. The page shows them under the switch in place of "off" and greys it out; a
+  switch that is on stays one to switch off (its held line says the same). EDMC switched off or closed frees it
+  within a minute. uploads.md says so. Nothing stored changes, no re-read.
+- **Tests:** test_inara (EDMC sending EDDN: the words for EDDN, none for EDSM, none once EDMC closes; none for a
+  service switched on), test_uploads (another Outrider's lease), page_smoke uploads_settings (the words shown, the
+  switch greyed, the others not, one switched on not).
+
+## 2026-12-20 · The overlay's xwininfo warning counts native pixels, the launcher names your package manager (#33)
+- **Why:** checking the two #33 commits found three slips. The missing-xwininfo warning compared wmctrl's rectangle
+  (native pixels) with Qt's monitors (logical ones), so on a scaled desktop a rightly placed window could look to be
+  off every screen and be warned about. The launcher's note for a missing wmctrl gave the apt command to everyone,
+  Arch players included. And the overlay guide quoted the window's log line as `overlay window: overlay: game
+  window …`, but the window's own "overlay: " is dropped on the way to Show log (`overlay window: game window …`).
+- **The change:** the X11 tracker takes `native_monitor_provider` (the overlay window's screens times their scale,
+  as `screen_of` counts them) for that warning's check alone; the rest of the placing is as before.
+  `overlay_runner.window_tools_hint` gives the command for the package manager found (`WINDOW_TOOLS`: apt, dnf,
+  pacman, zypper; words with none), with xwininfo in it. overlay.md quotes the line as Show log has it. AGENT_GUIDE's
+  overlay_tracking and overlay_runner rows follow. Nothing stored changes, no re-read.
+- **Tests:** test_overlay_window (a 200 % desktop not warned about, the doubled place still warned), test_overlay
+  (the launcher's command per package manager; the guide's quote is the line as passed on).
+
+## 2026-12-21 · Say when a missing xwininfo puts the overlay in the wrong place (#33)
+- **Why:** the player's log line (KDE Plasma on Wayland, CachyOS, three monitors) said wmctrl put Elite's window at
+  0,2350 3440x1440 on a monitor at 0,1175, and had no xwininfo rectangle. wmctrl adds a window's place in its parent
+  to its place on the desktop: under KWin on Wayland the parent is the desktop itself, so the place doubles off the
+  top-left monitor (GNOME frames the window, so the sum stays right). xwininfo's absolute place corrects it, and
+  xwininfo is a package of its own on Arch (`xorg-xwininfo`), so it was likely not installed. The overlay sat 1175
+  pixels too low, with only its top strip on the screen and the panels held there.
+- **The change:** the X11 tracker notes a missing xwininfo (`xwininfo_missing`) and `choice` ends ", xwininfo not
+  installed" (or ", no rectangle from xwininfo" when it gave nothing). A warning, once, with the packages to install,
+  only when xwininfo is missing and wmctrl's window then has its centre on no monitor: most players (one monitor, or
+  GNOME) never need xwininfo and are not told to install it. The launcher's check is as before. install.md and
+  overlay.md give the Arch and Fedora packages. Nothing stored changes, no re-read.
+- **Tests:** test_overlay_window (the player's rectangles: wmctrl's alone, said in the line and warned once; on a
+  screen, no warning; with xwininfo, its place).
+
+## 2026-12-20 · The overlay logs which window it follows (#33)
+- **Why:** a KDE Plasma player (CachyOS) could not drag the panels above a strip at the bottom of the screen, and they
+  were drawn small: the overlay had laid them out in a game window it found that short, and nothing in the log said
+  which window it followed or how big.
+- **The change:** the X11 tracker keeps `choice` (`overlay_tracking.describe_choice`: the window taken, its title,
+  wmctrl's and xwininfo's rectangles, every other window whose title matched; wmctrl's list is now read to the end
+  past the window in front, which still wins). The overlay window logs it with the rectangle the panels are laid out
+  in and the screen's scale (`overlay_window.window_note`), as "overlay: …" in Show log, each time it changes.
+  The overlay guide's Good to know says where to find it. Nothing stored changes, no re-read.
+- **Tests:** test_overlay_window (the choice with every match, `describe_choice`, `window_note`).
+
+## 2026-12-20 · Version 2026.12.20: Bugfixes for Xmas
+- **Release:** `__version__` 2026.12.20; whats-new.md's section for it (auto-target in normal space, /obs, the surface
+  map's compass, the estimate, geology, boxels, fixes). No re-read (PARSER_VERSION, CACHE_VERSION and API_VERSION as in 2026.12.12).
+
+## 2026-12-20 · The docs sweep before 2026.12.20
+- **Seven read-only auditors, two checkers** over every guide, the contributors' notes, the example config and the
+  pictures: 43 points confirmed, none refuted. Fixed: /obs and `boxel_codes.py` in for-developers, install and
+  AGENT_GUIDE; codex finds before the DSS in now, views, exploration and the example config; which theme the pictures
+  are in; the example config's Settings names, personalities and swearing styles; the mining-limpets hint (it named a
+  collector controller, which does not count); DESIGN_NOTES on /obs, the species before the DSS and `MAP_TAP_S`.
+- **Pictures retaken:** surface and tablet (the compass's degrees and spokes), boxel (the measured headings), cmdr
+  (Exploration's credits to the next rank), here (the new values). The others differ only in the header tiles.
+
+## 2026-12-20 · The cartographic estimate: the honk, the efficiency bonus and every carrier's 75 %
+- **Found with `--calibrate` by place (the author's 57 pages, Hiner399's sales, #28):** stations paid a third more than
+  the estimate, the author's own carrier what it said. The journal's `Bonus` is a multiple of 750 at carriers, the
+  author's own too (46 of 47; DSSA 3 of 3; stations 0 of 8), not 1,000: every carrier takes 25 %, inside `BaseValue`.
+  The formula had been fitted to carrier sales, so the honk's third and the 1.25x for an efficient map were missing.
+- **The change:** `unsold.body_value` has both; `efficiency_bonus` gone (the `--efficiency-bonus` flag is accepted and
+  does nothing). `CARRIER_UC_SHARE` moved to outrider.unsold, for every carrier: `uc_share`, the page's "sell here"
+  (`sellableHere`, docked and undocking), `--calibrate`, and a line in the command line's report. The "mapped" call-out
+  has the efficiency bonus only when it landed. Now: stations 1.008 times what the game paid, the carrier 1.040.
+- **Seen on the page:** body values and the figure aboard are about a third higher, and more bodies pass the green-row
+  and leaving-warning level (`body_highlight_level`, unchanged at 500,000). Nothing stored changes, no re-read.
+- **Tests:** test_values (the honk against a real sale, the efficiency bonus, the carrier's cut in `--calibrate`),
+  test_sellers (your own carrier), test_speech (over and within the probe target), page_unit (`sellableHere`).
+
+## 2026-12-20 · --calibrate goes page by page, and says where you sold
+- **The report (Hiner399, #28):** the output asked for had no row for the DSSA sale it was asked about. A sale was
+  dropped without a word when one system's body count differed, and scans were looked for only since the sale before.
+- **The change:** `unsold.sale_pages` replays the journals once, each system's scans since it was last sold or the ship
+  was lost, and each sale event (a page, 50 systems) is compared on its own. `calibrate` lists the pages left out with
+  how many systems match, adds new bodies and the share paid, and sums up by place and by how many bodies were new.
+  `sale_places` gives the place as a kind only (station, your / squadron / other carrier): no names, as players paste
+  it in public. `sale_batches` gone.
+- **Found with it (the author's 57 pages, not acted on yet):** on pages over 5M with 80 % or more new bodies, stations
+  paid 1.33 times the estimate (median of 5, 1.24 to 1.35), the author's own carrier 0.97 (median of 22, 0.84 to 1.01).
+  See DESIGN_NOTES, UC at a carrier.
+- **Tests:** test_values (page by page, held-back data and ship loss, the place and no names), test_sweep (an old sale).
+
+## 2026-12-20 · Auto-target: the galaxy map's key is held longer
+- **The report (the author):** auto-target failed at step 1 ("the galaxy map did not open") in normal space and worked
+  in supercruise. By the log and the journals, on game 4.5.0.2: 0 of 7 in normal space, 11 of 11 in supercruise; the
+  same keys pressed by hand opened the map in normal space. Before 4.5 it nearly always worked there.
+- **The change:** `target.MAP_TAP_S` (0.15 s, was `TAP_S`'s 0.05) and `MAP_GAP_S` (0.05 s between its modifiers, was
+  0.03) for the presses that open and close the map, the closing one on the way out of a failed run included. Every
+  other key is as before. Tried in game the same day (the author, 4.5.0.2, normal space): 🎯 on the page and the
+  co-pilot button both targeted. Which of the two timings did it, and why supercruise took the short press, is unknown.
+- **Tests:** test_highway `test_map_key_held_long_enough_for_normal_space`.
+- **Docs:** DESIGN_NOTES (the press).
+
+## 2026-12-17 · /obs in a browser tab says what it is for
+- **The ask (the author):** /obs opened in a browser with the game not running was a white page.
+- **The change:** obs.js `obsHint`: outside OBS (no `window.obsstudio`, which OBS's Browser Source sets) and with
+  nothing drawn, a note says the page is for an OBS Browser Source and why it is empty (Outrider not answering, the
+  overlay off, the game not running; Show test panels shows them). Inside OBS the page stays clear.
+- **Tests:** page_smoke `obs_page` (hidden with panels, each reason's words, never with `obsstudio`).
+- **Docs:** overlay.md, AGENT_GUIDE.
+
+## 2026-12-17 · The overlay on a stream: /obs for an OBS Browser Source (issue #32)
+- **The ask (Zafford, #32):** show the overlay's panels on an OBS stream without Display Capture. Game Capture's
+  "Capture third-party overlays" takes only what is drawn inside the game, and Window Capture lists no tool window
+  (OBS's `check_window_valid` skips `WS_EX_TOOLWINDOW`), which the overlay window is on Windows.
+- **The change:** `GET /obs` (`load_obs_page`, in the real app and the starting app): static/obs.html with
+  static/obs.js inlined. `obsSvg` draws `GET /api/overlay`'s panels as SVG as `overlay_window.paint` and `paint_frame`
+  do (every item kind, the four frame styles, `panel_rect` and `effective_scale` with its 9 px floor), at the source's
+  size. It asks once a second with `since`, clears the panels after 5 s without an answer, and reloads when Outrider
+  answers again. Nothing runs while no source has it open; a browser's GET never counts as the overlay window.
+  Checked against `overlay_window.render_png` on the test panels in three themes (Chromium): the same picture.
+- **Tests:** test_obs_page (both apps, only `</script` escaped, a browser's poll is not the window), page_smoke
+  `obs_page` (placement and scale per corner, the text floor, every item and frame, an unchanged answer kept, cleared,
+  reloaded); verify checks obs.js's syntax.
+- **Docs:** overlay.md (On a stream (OBS)), README, AGENT_GUIDE, for-developers.
+
+## 2026-12-14 · Here: a body not DSS'd names the species each genus could be
+- **The ask (the author):** on Smojooe OR-N d6-18, every species on 6 was logged, yet 7 and 7 a showed the same
+  names as possible codex entries. 6 has thin ammonia, 7 and 7 a thin CO2: Aleoida Coronamus, Osseus Fractus,
+  Cactoida Cortexum... not the Laminiae, Spiralis, Lapis just logged, and their predicted colours were never logged
+  (the ✪ was right). The not-DSS'd list showed the genus alone: "show the species name instead of just the genus".
+- **The change:** page.js `optionName`: each option is the genus and its species' epithets, muted, the likeliest
+  first, past three "+N" (the hover keeps the full list); a species named whole ("Roseum Brain Tree") stays whole.
+- **Tests:** page_smoke `batch_3_page` noDss (real-shaped options: epithets, best, five species, a brain tree).
+- **Docs:** views.md (Bio and the body panel).
+
+## 2026-12-13 · Boxels nearby: each code's line in the table's fold, the table on its own
+- **The ask (the author):** move each mass code's line into the foldable table, the headings back to short; and show
+  the table even when no nearby boxels are listed.
+- **The change:** `outrider.boxel_codes.main_line` (main stars, few systems said) is the heading's `KINDS`;
+  `kind_line` drops the stars and goes in the table's `line`, listed above the table in the fold (`.bxlines`).
+  `boxel_nearby` sends the `table` without a position too, and the page draws the fold on its own when no boxel is
+  listed.
+- **Tests:** test_boxel_codes `test_lines`/`test_table`, test_boxel (no position: the table), page_smoke
+  `boxel_table` (the lines, the table alone).
+- **Docs:** exploration.md, AGENT_GUIDE, DESIGN_NOTES.
+
+## 2026-12-13 · Boxels nearby: what each mass code holds, measured
+- **The ask (the author):** which boxel to explore when looking for certain things: biology, high metal content,
+  Earth-likes, water worlds, terraformables, metallic rings, geology, phenomena, black holes, "pretty much anything and
+  everything that an explorer might be interested in", from EDDN rather than the author's journals alone.
+- **The data:** the EDDN Validator's boxel report, 2026-06-10 to 2026-12-13 UTC: 3,151,597 procedurally named systems
+  whose star and planet scans reached the honk's body count, counted per system. Inline in the new pure
+  `outrider/boxel_codes.py` (`DATA`, `ITEMS`, `lift`, `kind_line`, `table`). f's phenomena come from one sector
+  (Wepaa) and are left out.
+- **The change:** `outrider.boxel.KINDS` is now `kind_line` per code (main stars, biology, what is 1.3× the average or
+  more in at least 1 % of systems, in an explorer's order, few systems said) instead of the lore it replaced, which the
+  data contradicted (Wolf-Rayets are h only, f's main stars are black holes). Boxels nearby gains a folded table, What
+  each mass code holds (page `boxelTableHtml`, store `bxTabOpen`): items down, codes across, bold at 1.3× or more, dim
+  at half or less, your own share in a cell's title. `State.boxel_code_stats` adds high metal content to your line and
+  `has` (your systems with at least one, in the table's keys, `BOXEL_OWN_KINDS`); `boxel_nearby` sends the `table`.
+- **Tests:** test_boxel_codes (the data's shape and headline, the lines, the table), test_boxel
+  `test_your_figures_per_code`, page_smoke `boxel_table`.
+- **Docs:** exploration.md, AGENT_GUIDE, DESIGN_NOTES.
+
+## 2026-12-13 · A body's geology says when every kind is in your codex
+- **The ask (the author):** show potential new codex entries for a body's geology, region and overall, in its details.
+  The 🪨 section already marked them (✪ / ✦); Smojooe DJ-B c13-21 B 2 showed none because all four kinds are logged in
+  Inner Orion Spur (checked on a scratch database from the author's journals), and an empty mark set read as missing.
+- **The change:** `geoCandidatesHtml(b, region, allNote)`: the details panel passes `allNote`, and with no kind new it
+  ends the list with "(all in your codex in this region)" ("already" for one kind; without a region, outside your own
+  system, "somewhere; the region is checked only in your own system"). Nothing when your codex has no body types to
+  compare with; the body's hover card is unchanged.
+- **Tests:** page_smoke `geology_kinds` (region, no region, one kind, the hover card, an empty codex).
+- **Docs:** exploration.md, AGENT_GUIDE.
+
+## 2026-12-13 · Fix: a possible codex find before the DSS keeps the body
+- **The bug (the author):** "nothing worth staying for", while Here marked ✪ Mauve on C 5 and C 6: each had one signal,
+  Bacterium Vesicula (logged) or Fonticulua Campestris - Mauve (never logged) at the same value, and the leaving check
+  judged the guessed genus alone. Checked on a scratch database from the author's journals. `maybe_groups` gives the
+  other genera the rules allow (Here's options); the leaving summary and Left behind add `maybe_new` / `maybe_galaxy`
+  to a body without a DSS and count them in its `codex_new` / `codex_galaxy` and `codex_names` ("(if it is there)").
+  `left` and the potential keep the guesses alone, so values are unchanged; the four rules that recount the marks from
+  `left` (page.js `bioCounting`, `leftWorth`, overlay `bio_counting`, ask `species_worth` through tools'
+  `maybe_new_to_codex`) keep them. Region-new (✦) and never-logged (✪) both count (the author's choice), and only while
+  Codex finds count is on (its Settings line says so). The FSS's codex line still waits for a sure one.
+- **Tests:** test_state `test_a_possible_codex_find_before_the_dss_keeps_the_body` (the leaving summary, the overlay's
+  order on and off, Left behind, the voice's species_worth), page_unit (bioCounting, worthLeavingFor, leftWorth).
+- **Docs:** voice-and-alerts.md (Codex finds count), DESIGN_NOTES, the Settings line.
+
+## 2026-12-13 · The geology table rebuilt from 40,330 EDDN entries
+- **The ask (the author):** can geology be predicted as species are, then: update the table with the EDDN scan, and
+  check GeoPredictor for more, not taking it as gospel. The EDDN Validator's scan: every sender's geology codex entries
+  2026-06-13 to 2026-12-13, 40,330 distinct (body, entry) on 19,862 bodies, joined to 18,962 scans (the first table had
+  284 on 81). `outrider/codex_geo.py` is now one `TABLE` keyed on (volcanism, class), each set's shares in a comment:
+  metal-rich bodies lose the lava spouts (Iron Magma under metallic magma, Silicate Magma under rocky magma and
+  silicate vapour: none on 733, 272 and 418 bodies), rocky ice bodies get their own sets (the Sulphur Dioxide and
+  Silicate Vapour Ice Fumaroles, the Water and Carbon Dioxide Gas Vents), water magma on a rocky body the Water
+  Fumarole, Geyser and Gas Vent; `material` keeps water magma and water geysers apart. Six new entries named, all 22
+  EDDN carried. The size (minor, major) never changed a set. GeoPredictor (MIT, no code taken) agrees on every set; its
+  size-only rules for rocky ice bodies are contradicted (a plain Sulphur Dioxide Fumarole on minor metallic magma: none
+  of 43 bodies; minor or no-size water magma with the Ice Fumarole alone: the Ice Geyser on 30 of 36, 24 major) or
+  rest on 2 bodies (minor rocky magma without the lava spout): not taken. The author's own 15 bodies with geology all
+  fit the new table. Computed live (Here's card, the FSS's codex line): no re-read, no cache bump.
+- **Tests:** test_codex_geo `test_the_rebuilt_table` (metal-rich without lava spouts, rocky ice, water magma on rocky,
+  Spansh's class names, the size changing nothing), the left-out list updated, all 22 entries named.
+- **Docs:** DESIGN_NOTES (Geology ✦), exploration.md, AGENT_GUIDE.
+
+## 2026-12-13 · Fix: a boxel row's 🎯 stuck on "targeting…" after the run
+- **The bug (the author):** 🎯 on a boxel row targeted the system, but the row kept saying "targeting…", and still did
+  after a co-pilot run targeted another. The countdown's ticks redrew every 🎯 (the boxel's list among them), but the
+  run's end, seen in a render, did not, and render redraws the boxel's list only for a new pin or records.
+  `hwyRunRedraw` is the one list of places, used by the ticks and, through `hwyRunEnded` after the render, by a run
+  that ends (done, failed, or superseded by another run).
+- **Tests:** page_smoke `aim_end` (the boxel's list redrawn when the run is done, and when a newer run supersedes it).
+
+## 2026-12-13 · Fix: Here's 📷 beside a geology formation
+- **The bug (the author):** shots of a Water Ice Geyser and a Water Ice Fumarole were filed under Geology and the
+  checklist showed them, but Here's codex lines on the body had no 📷: `system_detail` asked `own_pic_check` for a
+  plant's entry only. `State.geo_pic_check` (by the entry id, so any game language: geo_codex.json's group and name,
+  the folder a shot of it is filed in; the surface list only) marks a formation's row; the page already draws its 📷.
+- **Tests:** test_screenshots `test_here_marks_a_geology_formation_you_have_a_picture_of`.
+- **Docs:** views.md (Here's 📷), AGENT_GUIDE, the page's legend line.
+
+## 2026-12-13 · Spokes on the surface map's compass
+- **The ask (the author):** dim lines from the centre to the 0/90/180/270 marks, dimmer ones to the 45° marks.
+  `surfaceGrid` draws them turned with the map, each ending at its tick's inner end, in place of the crosshair fixed to
+  the screen (along your heading and across it: both together were twelve lines from the centre; the arrow still
+  shows your heading). Every map size; the overlay's radar keeps its crosshair.
+- **Tests:** page_smoke explorer ideas `grid` (the eight spokes, their dimness and ends with the heading east).
+- **Docs:** now.md (Heading, compass and zoom); the What's new draft.
+
+## 2026-12-13 · Degrees on the surface map's compass
+- **The ask (the author):** the HUD's 0 looks like the map's north and 270 its west: does that hold, and can the map
+  show degrees? It holds: Status.json's `Heading` is the HUD's figure, clockwise from the body's north, and the map
+  already turns by it, which is why the HUD's 0 and 270 sat at the map's N and W. `surfaceGrid` now writes
+  30, 60, 120 ... 330 between the letters, fainter and smaller, on a rim of `SURF_DEG_MIN_R` (100 px) or more; the
+  small maps and the overlay's radar keep the letters only (the HUD's compass is right beside the overlay).
+- **Tests:** page_smoke explorer ideas `grid` (the eight figures turned with the heading, none on a narrow map).
+- **Docs:** now.md (Heading, compass and zoom); What's new's lines wait in a draft until the release.
+
+## 2026-12-12 · The security words for Law & Disorder's levels
+- **The ask (the author):** do the security levels still work with 4.5? The strip shows the game's own
+  `SystemSecurity_Localised`, so yes; `SECURITY_WORDS` (only for a line without it) gains the three criminal symbols
+  (`$GALAXY_MAP_SECURITY_low/medium/high_criminal;`, names from EDCD's FDevIDs) and the anarchy symbol reads
+  "Un-policed", as the game now writes it. Checked against EDDN's traffic since 4.5 (582,629 jump/location/dock
+  messages, all senders): the criminal symbols only with `$government_Anarchy;`, always populated with a faction;
+  the anarchy symbol only with `$government_None;`; no other new key or government. The author's 4.5 journals: no
+  new event names; ShipTargeted gains Power, SquadronID, GlobalBounty, GlobalFine and LegalStatus "Lawless",
+  Statistics gains Crime and Smuggling counters, none of them read.
+- **Tests:** test_overlay `test_standing_from_the_journal` (the three levels, the game's words first, "Un-policed").
+- **Docs:** JOURNAL_REFERENCE (FSDJump row), overlay.md, What's new (Fixes).
+
+## 2026-12-12 · CMDR tab: credits to the next Exploration and Exobiology rank, measured from your sales
+- **The ask (the author):** how much data is still to sell for the next rank, exploration especially. Checked first
+  on the author's journals: Explorer's Progress moves with exploration sales' TotalEarnings (bonus in) since the
+  promotion, 3.14M per % in Elite II, no login more than 3.0M off; Exobiologist's Elite band 45.5M per %, the
+  table's 45.4M; Statistics' Exploration_Profits lags Progress; Promotion comes before the sale that earns it, at the
+  same second. No new figures from Frontier (searched 2026-12-12); the fan wiki's ~320M a step past Elite.
+- **Journals:** `commander.rank_track` keeps each login's Progress since the last promotion for `RANK_SALES`'
+  careers in meta commander's `rank_track` (a Rank that differs starts over); PARSER_VERSION 77, so the history is
+  read at the first start.
+- **The figure:** `rank_rows` takes exobiology's confirmed table step first, then your own rate (`rank_rate`: the
+  sales between the earliest login reading 5 % or more back and the newest, per %; the promotion's reading only
+  without one), then the table's uncertain steps, then exploration past Elite's 320M a step (uncertain); less what
+  was sold since the newest reading (the login's %). Each row's `basis`; the page's hover (`cmRankHow`) says which.
+  On the author's data: Explorer Elite II, about 37M to Elite III.
+- **Tests:** test_commander (`test_credits_to_the_next_rank_measured_from_your_sales`, `test_rank_track`,
+  `test_rank_rate`), page_unit (the hover); each fails without the change.
+- **Docs:** views.md's CMDR ranks, What's new (Selling, and the re-read note), DESIGN_NOTES, AGENT_GUIDE.
+
+## 2026-12-12 · Fix: codex finds kept in Left behind and the voice's answer; Codex finds count shared
+- **The bug (the docs sweep):** the voice's "what did I leave behind" (`ask.species_worth`) dropped a species new to
+  your codex under the per-species minimum, and the page's Left behind list (`leftWorth`, the Map's work left) did
+  too, though Settings and the guide promise a codex find is never skipped; neither kept a codex find under the bio
+  minimum, as the leaving warnings do. `/api/left` carried no codex marks to judge by.
+- **Server:** `State.left_behind` marks each species left and each bio body `codex_new` / `codex_galaxy` (the
+  likeliest species and colour, a composition scan's species, as the leaving summary; DSS'd bodies keep their genus
+  price), its cache keyed on the codex too. `codexNewCounts` joins `SHARED_LEVELS` (`set_levels`, a bool or null);
+  `State.codex_counts` (else `[defaults] codex_interesting`) feeds the overlay's three panels and the voice's limits.
+- **Voice:** `tools.left_behind` passes `new_to_codex`; `ask.left_behind` keeps such species and bodies while codex
+  finds count and says "(new to your codex)".
+- **Page:** `leftWorth` keeps them, `leftCodexMark` marks the row ✦ / ✪; `codexNewCounts` follows the PC on a tablet.
+  On the author's data: 20 bodies within 100 ly with a likely codex find under 10M, left out before; no cost (0.14 s).
+- **Tests:** test_state (the marks, the cache), test_panel (shared, the overlay given it), test_ask, test_mcp,
+  page_unit (Left behind); each fails without the fix.
+- **DESIGN_NOTES:** the fix is on "Not yet tried in a live game".
+
+## 2026-12-12 · The docs sweep and screenshots for 2026.12.12
+- **Guide:** README's At a glance gains "Your whole path" (the Galaxy map); views.md's Map intro names its two modes,
+  the Galaxy section has a picture, the Carrier tile says "jumped to X?" and that the stages are spoken; the UC 75%
+  wording is "another player's carrier" everywhere (your squadron's is not marked); Now's Next and the tablet's Text
+  size (the frame capped at 110 %); voice-and-alerts: the exact "nothing worth staying for" rule, the jump stages in
+  the spoken-only list and the Quartermaster's row, the per-species minimum in the Levels table; cargo-and-trading: the
+  stages, the Galaxy carrier path, DSSA carriers and UC 75%; plot-route: the trip line's stages, the finder's rows
+  carry no UC mark; install: the system-Piper line in the troubleshooting table.
+- **Developer docs:** AGENT_GUIDE (ask.py's limits, DSSA / `uc_share`, `#hwyForm` novalidate, `mapMode`/`mapGalaxy`,
+  `--system`, `scan_orbit`, the EDDiscovery Apache-2.0 port), for-developers, JOURNAL_REFERENCE (the stage times,
+  one booking at a time, Rhino rigs still unlogged in 4.5.0.0), DESIGN_NOTES' not yet tried (DSSA / UC 75%, #27).
+- **Page:** Settings' Codex finds count hint names the brightest star (it still said the parent star).
+- **Screenshots:** overview, overview-27in, here, surface, tablet, map retaken; galaxy.png new.
+
+## 2026-12-12 · Not yet tried: the carrier jump stages
+- **DESIGN_NOTES:** "Not yet tried in a live game" lists the carrier jump stages (tile and row `carrierjump`, synthetic
+  events only); the galaxy map, the per-species minimum and the species legend / Here changes were tried by the author.
+
+## 2026-12-12 · Version 2026.12.12: The Galaxy Map Release
+- **Release:** `__version__` 2026.12.12; whats-new.md's coming-release section named "2026.12.12 · 12 December 2026 ·
+  The Galaxy Map Release" and grouped under headings (galaxy, carrier, exobiology, selling, the page, fixes). No
+  re-read (PARSER_VERSION 76 and CACHE_VERSION 20 as in 2026.11.15); API_VERSION 1.
+
+## 2026-12-12 · Fix: the legend and Here's species in other languages and names (review round 13 Q, R, S, T, U, V, W, #33)
+- Q: a tag was priced by its localised name, so a German game's Tagged row had no value and no "small" (and the genus
+  "Bakterium"). bio_tags_here finds the species by its code first (`species_of_entry`).
+- R: the legend's facts moved into `.lg-dt` left the "never wrap mid-way" rule: page.css adds `.lg-dt > .unk`.
+- S: the Overview's surface legend waited a payload for the body's data: loadOnBody redraws the map when it lands.
+- T: Here's key lost its "?" (the guess items are `.sp.guess` now).
+- U: a composition scan's item read only its epithet in a compact table: its genus now.
+- V: a species not named "Genus Epithet" read "Brain Trees Brain Tree?": `shortSpecies` / `guessName` keep it whole
+  ("Roseum Brain Tree?").
+- W: a composition scan's codex row was matched by its English name only, so in another language (or without the
+  colour tables) the entry showed twice and the item lost its marks. codex_species_seen sends the entry's code
+  (`variant_code`), and Here matches by it too (`seenCx`).
+- #33: reported species and "N more signals" ran together after the genus lines: a `<br>` between them again.
+- Tests: test_values `test_tag_priced_in_another_language`, test_tablet `test_review_13_css`, test_checklist (the code
+  in codex_species_seen and with_codex_species), page unit "round 13 S" and "round 13 V", smoke "batch 3 page"
+  `review13` (T, U, V, W, #33). Each failed without its fix. Docs: AGENT_GUIDE.
+
+## 2026-12-12 · Fix: Galaxy and the carrier's path kept up to date (review round 13 H, J, K, L, M, N, O, P)
+- H: a jump made while Galaxy was open never got its discovery verdict (the row is sent before its star's scan sets
+  it, and nothing sent it again): "by discovery" drew it grey, its card said nothing. `gxKey` adds the newest arrival's
+  verdict (the streak's); `gxHave` asks again from the last rows (up to 5) still without one.
+- P: a booked carrier jump confirmed at the next login (moved_ts unchanged) was never fetched: `gxKey` adds `assumed`.
+- J: Galaxy drew with no regions until something else redrew: loadRegions redraws it.
+- K: Galaxy -> Nearby with no Nearby data yet left the galaxy picture and legend up: drawMap clears them (`mapBlank`).
+- L: zoomed in, a leg with an end towards the camera vanished: `gxSeg` cuts it at the near limit (your path, the
+  carrier's, the dashed line to its marker).
+- M: a booked carrier jump made but never sighted was dropped (the next booking overwrote it), so the path ran A to C
+  as one "900 ly" jump; carrier_burns could take two jumps for one. `outrider.cargo.booking_made` counts it in both;
+  galaxy_carrier gives no length over a carrier's longest jump.
+- N, O: galaxy_carrier's cache kept a stop left out after something placed it, and its key (`cid:carrier_version`)
+  repeated across restarts. The key is now `RUN_ID:cid:carrier_version:rows`, and nothing is cached while a stop is
+  left out.
+- Tests: page unit "round 13 H, P", "round 13 J", "round 13 K, L"; test_state `test_carrier_path_review_13`; test_cargo
+  `test_what_is_not_a_sample` (the unsighted jump, and a re-booking before the departure making no stop). Each failed
+  without its fix. Docs: DESIGN_NOTES (Galaxy), AGENT_GUIDE.
+
+## 2026-12-12 · Fix: text size on the tablet's frame and the Local Map's labels (review round 13 F, G, X, Y)
+- F, G, Y: at 125-150 % the tablet's strip lost its link pill and then Unsold off the right edge, the footer pushed
+  Settings (the only way back to the size) off the screen, and the nav's right-aligned labels lost their first letters.
+  tablet.css caps the frame's text at 110 % (`--tb-frame-scale`, set back as `--text-scale` in the head, nav, rail and
+  footer, so the themes' own sizes follow); the pages keep the full size. The strip's title gives way last and the link
+  pill keeps its dot; the footer's other buttons end in "…", Settings never shrinks; the nav's labels are
+  `<span class="tb-l">` with an ellipsis, using 8 px of the button's padding first (Dark and Babylon 5's groups, set at
+  the start, take it at the end).
+- X: the Local Map's labels scaled their font but kept a 15 px plate, an 11 px baseline and 16 px nudge steps; now
+  `mapLabelBox()` derives them from `tpx(12)` (the same at 100 %).
+- Tests: smoke "now tidy browser" `frameA9` / `frameA11` (Chromium, Elite at 150 % with Ask: the dot, Unsold, Settings
+  on screen, no label cut at its start, the frame at 110 %; failed without the fix), page unit "round 13 X". Docs:
+  DESIGN_NOTES (text size), views.md, whats-new.md, AGENT_GUIDE.
+
+## 2026-12-12 · Fix: the per-species minimum's sums and its "nothing worth staying for" (review round 13 B, C, D, E, #9)
+- B: the overlay's Bio panel judged a body against bio_min by the counting species' sum alone when a species minimum
+  was set. Before the DSS the open signals' guesses are in `bio_options`, not that list, so the body read "under"
+  whatever it could pay. Now it takes what the body could pay (bonus-free) less its small species.
+- C: bioCounting / overlay.bio_counting set a body's potential to the sum of the species it kept, which dropped a run
+  under way (the runs are not in `left`). Now the server's potential less the skipped species' values.
+- #9: the same sum turned a body the rules cannot price (potential null, nothing in `left`) into 0, and it dropped out
+  of the plan. It stays null ("value unknown").
+- D: the leaving and species-complete moments' `untouched` had no codex marks. A cheap species new to your codex was
+  "small" there, and the voice said "nothing worth staying for" while the plan still counted it. body_bio now gives
+  each one codex_new / codex_galaxy (the leaving summary's marks); page.js `bioSmall` is the one rule.
+- E: with the species minimum off, each species is judged against the body minimum. 7M and 6M left read as two
+  small ones and "nothing worth staying for", while Now kept the 13M body. `bioDoneKey` says bio_done_enough only
+  when they add up to less than the body minimum.
+- Tests: page unit "round 13 C, #9, D, E", test_overlay `test_species_minimum_before_the_dss` and two more cases in
+  `test_species_minimum_in_the_plan`, test_state `test_body_bio_untouched_carry_codex_marks`; each failed without its fix.
+
+## 2026-12-12 · Fix: a reload on Map > Galaxy left the page dead (review round 13 A)
+The author hit it; Fable round 13 found the cause. The load-time `setMapMode(mapMode, false)` drew the map when the
+saved view was Map: in Galaxy mode drawGalaxy read `const RG` (and gxShowSync the carrier markers' consts) before
+their declarations, a ReferenceError that stopped page.js there, so no payload was ever asked for, on every reload.
+- setMapMode draws only on a click (`save`); at load the first render draws the map, as for every other view.
+- tests/page_load.js `loadPage(options, mods, storage)` presets localStorage. Tests: page unit "a reload on Map >
+  Galaxy loads the whole page" (failed without the fix with the same ReferenceError); checked in Chromium too.
+
+## 2026-12-12 · Docs: today's species work brought together
+- whats-new.md: the surface legend's and Here's changes as two bullets. DESIGN_NOTES: "Shown, not hidden" under the
+  per-species minimum, and "One way to write a species". AGENT_GUIDE: the legend's and Here's helpers (`lgDt`,
+  `legendCodexHtml`, `sampleValue`, `speciesIsSmall`, `cxIcons`, `smCls`). views.md / now.md: a stale example, the
+  Unscanned rows' codex mark, a wrapped paragraph.
+
+## 2026-12-12 · Here: "small" species as on the map
+The author: Here's Bio column did not mark the species under the per-species minimum as the map's legend does.
+- Each item (finished, under way, a composition scan's, a guess) is `.small` when `speciesIsSmall` (a guess with its
+  codex_new / codex_galaxy_new), with `speciesSmallHtml`'s "small" after its value; page.css dims the name and the
+  colour's word and sets them in italics, over a highlighted row's colour.
+- Tests: smoke "batch_3_page" (`dssSmall`). Docs: views.md, whats-new.md.
+
+## 2026-12-12 · Here: each item in the map legend's order
+The author preferred the map legend's placement: the name, 📷, then the codex mark, then the samples.
+- Here's Bio items: name, `clCam` 📷, `cxIcons` (📖 with ✦ a new entry or 💰 a voucher, no space: the legend's), then
+  the samples ("2/3", ✓ when done, "lost ✗"), then the value; a guess's ✦ / ✪ before its "0/3"; a codex line with no
+  run the same ("Name 📷 📖✦"). No leading 📖 any more.
+- Tests: smoke "batch_3_page" (`runOne`, `dssLines`, `doneTick`, `finished`). Docs: views.md, whats-new.md.
+
+## 2026-12-12 · Here: one line per genus, A to Z
+The author asked, after a DSS, for the species one per line in the manner of the finished ones, alphabetically.
+- rowHtml collects each genus' item (`lines`), sorts them by genus and writes each in a `.bl` block; what follows (the
+  reported, the signals not identified) needs no `<br>` then (`lined`).
+- Not started: "Genus Species? 0/3 ✪ Colour value" (`.sp.guess`, the species muted, the guess list in its title); under
+  way: the species with its codex entry from this body merged ("📖 Stratum Paleas - Green 2/3 6.8M", as a finished
+  one), no longer the codex line apart.
+- Tests: smoke "batch_3_page" (`dssLines`, `runOne`; failed without the change); `hereWrap`'s codex line is one with
+  no run now; "S20" finds each species by name (A to Z now); "own runs, find nearby" reads the guess title on its
+  item, the colony distance on its first line. Docs: views.md, whats-new.md.
+
+## 2026-12-12 · Here: a finished species' ✓ after its name
+The author asked for a ✓ where the "#/3" goes on a fully sampled species.
+- A finished species' item: "📖 Name ✓ ✦ 36.3M" (📖 leads when the body's codex has it, else nothing; the ✓ that led
+  an item with no codex entry moved after the name too).
+- Tests: smoke "batch_3_page" (`doneTick`, with and without a codex entry; failed without the change). Docs: views.md,
+  whats-new.md.
+
+## 2026-12-12 · Here: a tagged species is one item
+The author's Here row showed "Bacterium 0/3" and "📖 Bacterium Aurasus - Teal 5.0M" on two lines and asked why
+Bacterium was there twice: one genus, its count and its composition scan's codex entry, two items that wrapped apart.
+- `guessTxt(x, n)`: a `seen` guess for a genus with no samples takes the count ("📖 Bacterium Aurasus - Teal 0/3 ✦
+  5.0M", the colony distance in its title) and the separate "Bacterium 0/3" goes, as a finished species is one item.
+- Tests: smoke "batch_3_page" (`seenOne`, failed without the fix: 2 items). Docs: whats-new.md.
+
+## 2026-12-12 · The surface legend: a tagged species' value and "small"
+The author tagged a small Bacterium: its Tagged row had no value, no "small" and a full-brightness name.
+- `bio_tags_here` gives each tag its species' `value` (×1, `outrider.bio.species_value`); the page's `sampleValue`
+  takes the body's organics entry, else that; the Tagged rows show it (×5 when it applies) with "small", and the row
+  is `.small` (the name dimmed, in italics) under the per-species minimum. Only with the body's data, as the Samples.
+- Tests: test_values (the tags' value); smoke "now tidy slots" (`tagRow`). Docs: now.md, whats-new.md.
+
+## 2026-12-12 · The surface legend: Here's codex marks on its species rows
+The author asked for the codex to-do and done marks on the map's species listings.
+- `legendCodexHtml(body, sp, guess, region)`: 📖 when the body's codex (api/system's `codex`, as obData has it) holds the
+  species (`legendCodexOf`, Here's codexOf: by colour, else the species), with 💰 a voucher or ✦ a new entry; else
+  `codexMark(guess)`'s ✦ / ✪ and colour. After the name (on the name's line on the tablet) on the Samples, Tagged
+  and Unscanned rows (lost: its organics entry; likely: its guess, or 📖 when `seen`).
+- Tests: page unit "legendCodexHtml…"; smoke "now tidy slots" (`todoCodex`, `todoCodexLost`, `bioCodex`). Docs:
+  now.md, whats-new.md.
+
+## 2026-12-12 · The surface legend: a small species' name dimmed and in italics
+The author asked for the name of a species under the per-species minimum to be dimmer and in italics, to stand out.
+- `speciesIsSmall(value, codexNew)` (`speciesSmallHtml`'s test; a value of 0 is never small) marks the row `.small`
+  (Samples under way and done, through `sampleOrganic`; Unscanned lost and likely); page.css dims its name
+  (`--muted`, italic, weight 500). "small" stays after the value.
+- Tests: page unit "speciesSmallHtml…" (`is`); smoke "now tidy slots" (`todoSmall`, `todoBig`). Docs: now.md, whats-new.md.
+
+## 2026-12-12 · The surface legend: "small" species, two lines on the tablet
+The author asked to mark species under the per-species minimum, and on the tablet for a row's details to go under the
+name rather than wrap.
+- `speciesSmallHtml(value, codexNew)`: a muted "small" (the level in its hover) when `bioSpeciesMinNow()` is set and
+  the bonus-free value is under it, never for one new to the codex while `codexNewCounts()` (bioCounting's rule); on
+  the Samples rows (through `sampleValueHtml`) and the Unscanned rows (lost, likely).
+- `lgDt(h, lead)`: a species or genus row's details after its name in `.lg-dt` (Samples, Tagged, Unscanned); tablet.css makes
+  it a block, so the tablet shows two lines; the desktop's row is unchanged (same text). A line that would start with
+  "· " (a done row's value, "could be") drops it there (`lead`, `.lg-sep`).
+- Tests: page unit "speciesSmallHtml…", "lgDt…"; smoke "M2 surface map" (`split`). Docs: now.md, whats-new.md.
+
+## 2026-12-12 · The surface map's Samples rows show their value
+The author asked why the legend's Samples rows had no values: they never had. The surface payload carries none; the
+body's organics (obData) do, which the Unscanned rows already used.
+- `sampleValueHtml(b, body)` (pure): the body's organics entry by code, else by name, times `bioFactor` (first
+  footfall's ×5); on the rows under way ("Frutexa Acus - Grey 1/3 · 38.9M · 150 m") and the done ones
+  ("… · 38.9M ✓ done"); nothing when the value is unknown or the body's data is not loaded.
+- Tests: page unit "sampleValueHtml…". Docs: now.md, whats-new.md.
+
+## 2026-12-12 · Galaxy mode: a "squadron carrier" box
+The author asked for a checkbox for the squadron carrier.
+- `#gSquadron` (`gSettings.squadron`, on by default) shows or hides your squadron's carrier marker; the box is there
+  only with one to mark (`gxMarkable`, `gxShowSync`, run each draw: a squadron carrier comes or goes with a payload).
+  Show now covers your own carrier only ("your path" no longer hides the squadron's).
+- Tests: page unit "galaxy: the carriers' markers…" (the box, its visibility). Docs: views.md, DESIGN_NOTES,
+  AGENT_GUIDE.
+- Smoke: "the Fable sweep's page fixes" holds payloads while it runs (it injects `data.uploads` and waits for the
+  Save's redraw: a payload landing then replaced it, failing `inaraSaved` twice today).
+
+## 2026-12-12 · Galaxy mode: markers for your carrier and your squadron's
+The author wanted the carrier marked as "you" is, with its name and where it is, and the squadron carrier too.
+- Both carriers (`gxMarkerCarriers`: yours purple, your squadron's teal; not while Show is "your path", none
+  decommissioned or without a position): a halo, a diamond, a dashed line to the plane, "NAME · system" on a plate
+  placed clear of yours and each other (`gxPlateAt`, pure), an arrow with the name at the edge off screen; the old
+  "carrier" label (hidden near you) is gone. The legend names the squadron's.
+- Hover: its card (`gxMarkerPopHtml`: callsign, whose, system, distance from you, height, region, a booked jump's
+  stage); a click targets or copies its system. Every Galaxy card's foot is `gxActsHtml`.
+- Tests: page unit "galaxy: the carriers' markers…". Docs: views.md, whats-new.md, DESIGN_NOTES, AGENT_GUIDE.
+
+## 2026-12-12 · Galaxy mode: Show you + carrier, your path, or carrier only
+The author asked for a "carrier only" checkbox under "carrier"; one select instead (no contradictory state, the bar
+does not grow).
+- **Show** (`#gShow`, `gSettings.show`, replacing the `carrier` box): both, your path only, or the carrier only (your
+  path's lines, dots, stalks and legend left out; the "you" marker kept; Colour greyed; the hover finds its stops
+  only; the status "your carrier: 220 jumps since Oct 2024"). Hidden with no carrier path (`gxShowMode` is then yours).
+- Tests: page unit "galaxy: your carrier's path…" covers Show and the status. Docs: views.md, whats-new.md,
+  DESIGN_NOTES, AGENT_GUIDE.
+
+## 2026-12-12 · Galaxy mode: your carrier's own path
+The author asked whether the carrier's jumps are kept and could go on the Galaxy map.
+- **The path:** `outrider.cargo.carrier_path` (pure: the first place, each booked jump made at its departure, a move
+  with no booking "seen"), placed by `State.galaxy_carrier` (`locate`; with each jump's length and its measured burn
+  from carrier_burns; cached on the carrier's history) and sent in the Galaxy reply as `carrier` only when its `ckey`
+  changed. The author's: 224 stops, 220 jumps drawn, 3 systems with no position left out, 214 burns measured.
+- **The page:** a purple path over yours (as quiet), stalks zoomed in, a dotted leg for a move with no booking, a
+  diamond where it is now (dashed to it from an unconfirmed booking), the **carrier** box, the Path setting applied
+  (from your first jump shown), "carrier N" in the status, and its card ("Blue: jump 201 of 220 · a 406.4 ly jump ·
+  82 t of tritium"). The page asks again when the carrier moves. The legend's "carrier jumps" is now "carrier jumps
+  you rode".
+- Tests: test_state `GalaxyPath.test_carrier_path`, the endpoint's empty path; page unit "galaxy: your carrier's
+  path…". Docs: views.md, whats-new.md, DESIGN_NOTES, AGENT_GUIDE.
+
+## 2026-12-12 · A carrier jump's stages on the tile and in the voice
+The author asked whether a carrier jump's stages could be followed: preparing, locked in, jumping, cooldown.
+- **The stages** (page `carrierStage`, pure), by the clock from the booking's departure, since the journal writes
+  nothing in between: booked (it can still be cancelled), locked in (the last 10 minutes), lockdown (the last 3:20),
+  jumping (a minute), cooldown (to 5 minutes after the departure), and "jumped to X?" for a booking the journal has
+  not confirmed. On the Carrier tile, the squadron carrier's, the folded tiles line and a carrier trip's line; the
+  cooldown now shows outside a trip too.
+- **The jump made:** `carrier_seen` and `settle_carrier` keep the carrier's `jumped` {departure, system} (both
+  carriers' summaries carry it): the cooldown outside a trip counts from it.
+- **The voice:** a new alert row, **Carrier jump stages** ("carrierjump", the Quartermaster; spoken, not notified,
+  by default): `carrier_locked`, `carrier_lockdown` (only aboard) and `carrier_ready` (not on a trip, not for an
+  assumed jump), once each near their moment. 15 lines a list in all five base styles and the eight personalities.
+- **Measured** in the author's journals (248 bookings): the CarrierJump 60-63 s after the departure, the next booking
+  never sooner than 296 s after it. The 10-minute cancel cut-off and the 3:20 lockdown are the wiki's.
+- Tests: test_state `test_carrier_jump_made_keeps_its_departure`; page unit "carrierStage…" and "carrierStageDue…".
+  Docs: views.md, voice-and-alerts.md, whats-new.md, DESIGN_NOTES, JOURNAL_REFERENCE, AGENT_GUIDE.
+
+## 2026-12-11 · Galaxy mode: a marker on where you are
+The author asked for a marker on your current location: the small "you" ring was lost in the path at galaxy zoom.
+- A halo, ring and dot in the accent over everything, a dashed line to the plane with a tick where it meets it, and
+  "you · <system>" on a plate (left of the marker near the right edge); the region names keep clear of it.
+- Off screen: an arrow on the canvas edge pointing your way (`gxEdge`, pure: towards your projection, or behind the
+  eye along the plane's directions).
+- Tests: page unit "galaxy: off screen, the arrow to you sits on the edge". Docs: views.md.
+
+## 2026-12-11 · Issue #30: the Map's Galaxy mode
+AivarasAK could not zoom the Map out to see where he is in the galaxy.
+- **The switch:** Map → Nearby | Galaxy (`#mMode`, store `mapMode`, per device). Galaxy's bar: Path (everything,
+  since your last sale, last 500), Colour (by age, by discovery), tints, names, stalks, you, top-down, reset view
+  (store `mapGalaxy`).
+- **The path:** GET `api/map/galaxy` (`State.galaxy_path`: every arrival with a position, oldest first, then only the
+  rows after the page's own; compressed, about 120 KB for 4,651 jumps). At each system's real height; a Location
+  breaks it, carrier jumps dashed, rides fainter; dots thinned to one per pixel zoomed out; the card names the jump,
+  its height off the plane, region and distance from Sol.
+- **The plane:** the regions (Plot Route's `RG`) tinted, outlined and named, the landmarks; zoomed in, a disc round
+  the view with stalks.
+- **The camera:** `camControls` takes a camera getter, per-camera zoom limits, `wheel` (zoom towards the pointer) and
+  `release` (a move folded into the target). The Map's canvas sizing is `mapFit`, shared by both modes.
+- Tests: `GalaxyPath` (test_state), page unit "galaxy: …" (the zoom keeps the point under the pointer and the centre
+  on the plane: fails with the first draft's anchor), smoke `galaxy_mode`. Checked on a copy of the author's database
+  in headless Chromium (dark and light). Docs: views.md, DESIGN_NOTES, AGENT_GUIDE, whats-new.md.
+
+## 2026-12-11 · Issue #31: "nothing worth staying for" (`bio_done_enough`)
+The author asked for a line for a body where samples are left but none worth staying for.
+- **The key:** `bio_done_enough` ({species}, {value}, {left}: "2 small ones") in speech.json (5 styles) and all 8
+  personality files (15 lines a list, `short` in test_crew), `outrider.speech` KEYS/SAMPLES and the `sampling`
+  `ROW_KEYS` (page.js too).
+- **When:** the `bio_done` moment with no species worth sampling and no unidentified signal left but small ones
+  (`bioLeftParts`, split out of `bioLeftText`); the card's text is unchanged ("left on A 4: only 2 small ones").
+- Tests: the smoke test's call-outs speak the new fallback line. Docs: voice-and-alerts.md, DESIGN_NOTES, whats-new.md.
+
+## 2026-12-11 · Issue #31: a per-species bio minimum, and the bio minimums shared with the server
+Zafford asked to skip cheap species. `bio_min` judged a body by the sum of its species left, so three 4M species
+made a 12M body worth a stop, and the species named on Now and in the order included the cheap ones.
+- **The setting:** Settings → Worth stopping for, "Exobiology: skip a species worth under" (`#bioSpeciesMin`, browser
+  `bioSpeciesMinCfg` in `SETTINGS_KEYS`/`BROWSER_SETTINGS`, `[defaults] bio_species_min`, 0 = off, `CONFIG_RANGES`
+  0 to 1,000,000,000 cr).
+- **The rule** (page.js `bioCounting` in `worthLeavingFor`, overlay.py `bio_counting` in `plan_items`; the same):
+  species under it are left out of a body before `bio_min` judges it; a run under way, an unpriced species and one new
+  to your codex (codex finds count) are never skipped. Now's next stop, the suggested order, the leaving warning and
+  Here's to-do line name only the counting ones. Left behind (`leftWorth`, the voice's `ask.left_behind`) the same.
+  The sampling alerts' "small one" (`bioLeftText`, `leftBodyText`, `elsewhereText`) judge by it when set
+  (`speciesLevel`), by `bio_min` as before when off. The overlay's Bio signals mutes a skipped species.
+- **The server:** `bio_pending[].left` (each species not started: genus, bonus-free value, codex marks) and Left
+  behind's `left`/`started` (`tools.left_behind` passes them on as `species`/`started`).
+- **Shared minimums:** `bioMinCfg` and `bioSpeciesMinCfg` join `SHARED_LEVELS` (POST api/levels): tablets follow the
+  PC page, and the overlay and the voice's answers use them (`State.bio_levels`) where they read the config's
+  `bio_min` alone (a minimum changed in Settings never reached them). The bio minimum's reset now redraws.
+- Tests: `test_bio_pending_lists_each_species_value`, `test_bio_minimums_shared_with_the_server`,
+  `test_left_behind_per_species_minimum`, `test_left_behind_species_values`, overlay
+  `test_species_minimum_in_the_plan` / `BioPanel.test_species_minimum`, page unit "issue #31". Checked on a copy of
+  the author's database (Smojooe CJ-B c13-24: A 1 c up to 142.5M → 114.0M at 5M). Docs: exploration.md, settings.md,
+  overlay.md, voice-and-alerts.md, DESIGN_NOTES, AGENT_GUIDE, whats-new.md.
 
 ## 2026-12-06 · Text size: a per-device setting for the font size
 AivarasAK (Discussion #2) asked how to change the font size: there was nothing but the browser's zoom.

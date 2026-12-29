@@ -48,7 +48,9 @@ never on the tablet.
 ### Text size
 
 ⚙ Settings → Display → **Text size on this device** makes the text smaller or bigger, from 80 % to 150 %, the labels
-on the maps too. The layout keeps its widths, so at the larger sizes some lines wrap or end in "…". Each device keeps
+on the maps too. The layout keeps its widths, so at the larger sizes some lines wrap or end in "…". On the tablet the
+frame round the page (the top strip, the page list, the game controls and the bottom bar) grows to 110 % at most, so
+the strip's figures, the link and ⚙ Settings stay on the screen. Each device keeps
 its own; on the tablet it is in its ⚙ sheet. To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −,
 Ctrl 0 to go back) works as well, and the browser remembers it for Outrider.
 
@@ -56,8 +58,9 @@ Ctrl 0 to go back) works as well, and the browser remembers it for Outrider.
 
 ⚙ Settings → Display → **Theme on this browser** dresses the page in one of the tablet's themes: LCARS, Elite,
 Babylon 5 (Earthforce, Narn, Minbari, Centauri, Vorlon, Shadows), Sith, Rebel Alliance or Dark. Each comes with its
-colours, its lettering on the title, tabs and labels, and its shapes. **Default - Outrider** is the look in the other
-pictures on this page, and the only one that follows your system's light mode. Each browser keeps its own choice, and the tablet has its own.
+colours, its lettering on the title, tabs and labels, and its shapes. The other pictures on this page are in **Elite**.
+**Default - Outrider**, the look you start with, is the only one that follows your system's light mode. Each browser
+keeps its own choice, and the tablet has its own.
 
 <p align="center">
   <img src="../images/themes.png" alt="The desktop page in four themes: LCARS, Elite, Minbari and Centauri" width="900">
@@ -68,12 +71,16 @@ pictures on this page, and the only one that follows your system's light mode. E
 The **header** across the top of the page shows:
 
 - the galactic region and your ranks;
+- in a populated system, its security and your standing with the controlling faction, under the system's name: "High
+  Security · Allied with Mother Gaia". High is green, Medium yellow, Low orange, and the three Criminal levels red: a
+  criminal faction runs the system, and its Enforcers may attack you for valuable cargo unless you stand well with it. The
+  standing is as of your arrival or login, the only times the journal gives it;
 - fuel and hull;
 - any core module under your level (`module_warn`, 80%). It is as of the last Loadout or repair, since the journal logs
   nothing in between;
 - your carrier (the Carrier tile, below);
 - the nearest places to sell (your carrier and your squadron's among them while its UC or Vista is on, and the DSSA's
-  carriers; UC at a carrier that is not yours pays 75%);
+  carriers; Universal Cartographics at any carrier pays 75%);
 - the last backup.
 
 ### The Carrier tile
@@ -84,6 +91,19 @@ its tritium shows too (see [Cargo and trading](cargo-and-trading.md)).
 - **🎯** beside its system, when it is elsewhere, puts it in the galaxy map, where auto-target can work.
 - **One movement line:** a carrier trip's leg (see [Carrier trips](plot-route.md#-carrier-trips)), else a booked jump's
   countdown, else the jumps between you and it with the tritium for its trip to you.
+- **A booked jump's stages,** counted from its departure time, since the game records nothing in between:
+  - "departs for X in 12:30" while it can still be cancelled;
+  - "**locked in** for X · departs in 8:10" in the last 10 minutes, when it is too late to cancel;
+  - "**lockdown** · departs for X in 2:40" in the last 3 minutes 20, with the carrier's services offline;
+  - "jumping to X" for the minute in hyperspace;
+  - "cooldown 3:12" until 5 minutes after the departure, when it can be booked again.
+
+  The last five minutes are red while you are not aboard. Hover a stage for what it means. The folded tiles line has
+  the same stages in a few words. Busy systems can delay a jump past its departure time, and the journal does not say
+  so. Once the cooldown is over and your journal has not confirmed the jump (the game was off, say), it reads "jumped
+  to X?" until your next login, or until you dock at it.
+- **Said out loud:** the voice says when a jump is locked in, when lockdown starts while you are aboard, and when the
+  cooldown is over. Settings → Alerts → **Carrier jump stages** turns it off.
 - **Services and tritium:** "UC ✓ · Vista ✓ · Tritium: 668t/14,199t" gives the depot, then all of it with the hold. A
   suspended UC or Vista shows a red ✗. "Tritium: ≈534t" is the depot between readings, its burn since taken off.
 - **Balance:** its balance and weeks of upkeep, counted down to today: "Balance 1.33B · ~83 wks upkeep now".
@@ -138,7 +158,10 @@ works for any drive, engineered or not, from your own Loadout and jumps.
 
 The **Unsold tile**'s values are estimates (see [What the values mean](#what-the-values-mean)). It also has a line while you hold bounty vouchers or combat bonds.
 
-- **The line:** "⚖ vouchers 2.4M (bounties 1.8M · bonds 600k)", from your journals since your last death or
+- **Cartographics at a carrier:** "🗺 160.0M (120.0M 🚢) · 🧬 100.0M" is a station's price, then what a fleet carrier pays,
+  your own too: 75 %. Exobiology has no such figure, as Vista Genomics pays it in full everywhere.
+  A tile too narrow for it has the carrier's figure in the line's hover.
+- **Vouchers:** "⚖ vouchers 2.4M (bounties 1.8M · bonds 600k)", from your journals since your last death or
   redemption (a death loses them). Its hover, and the tile's details, list them by faction.
 - **Docked:** at a station whose controlling faction you hold vouchers from, it says so ("Hub Independents controls
   this station: its 1.8M here"). Else, where there is one, it says "Interstellar Factors here (25 % cut)", for vouchers
@@ -233,6 +256,9 @@ the main star and whether it scoops, notable bodies, curiosities and a credit es
 
 ### The marks
 
+A **key** under the list says in a few words what each icon means, for the icons the list shows now. In Boxel mode it is
+under the boxel's systems, above *Boxels nearby*. The marks in more detail:
+
 - **🔭** is a curiosity: odd orbits, shepherd moons inside their planet's rings, close binary stars, tiny worlds and
   stars, ringed landables, rare classes such as water giants, helium giants, Sudarsky class V and green gas giants.
 - **⛏ N** counts planetary mining locations on ground worth a Rhino.
@@ -298,7 +324,7 @@ smaller radius shows them all.
 **Here** shows the current system body by body: values, bio and geo signals, 🌋 volcanism, and before the DSS the
 genera each bio signal could be. It switches between *list*, *tree* (orbital order) and *schematic*.
 
-<img src="../images/here.png" alt="The current system">
+<img src="../images/here.png" alt="Here viewing another system: its bodies with a line per genus, the schematic under them, and one body's panel open">
 
 ### The list and its columns
 
@@ -355,8 +381,10 @@ The to-do line ticks itself off as you honk, map and sample, in a suggested orde
 
 ### Bio and the body panel
 
-Here's bio column shows each body's bio signals and, before the DSS, the genera each could be. How the guesses are
-made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-guesses-work).
+Here's bio column shows each body's bio signals and, before the DSS, the genera each could be, each with the species it
+could be there, the likeliest first ("Concha Renibus/Labiata ≤4.6M"; past three, "+2" and the rest in the hover), so
+a ✦ or ✪ beside it names the species that would be new rather than a genus you may have just logged on another body.
+How the guesses are made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-guesses-work).
 
 - **"bio possible: check the FSS"** (🧬? in a narrow pane) marks a landable body you have only from an AutoScan or a nav
   beacon, whose signals nobody counted, where life is possible.
@@ -365,19 +393,25 @@ made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-
   Informem 11 of 14, Acies 3 of 14". Bodies like it means the same class and atmosphere, within the same 25 K, and in
   the same region once you have 5 such runs there.
 - **Until you know better** the guess stays the likeliest by value. A composition scan of a plant, from the ship as
-  well as on foot, logs it in your codex ("📖 Bacterium Vesicula - Red"). That species, its colour and what it pays
-  replace the guess at once.
+  well as on foot, logs it in your codex (📖). That species, its colour and what it pays replace the guess at once, with the genus's samples in the same item ("Bacterium Vesicula - Red 📖 0/3 1.0M").
 - **A genus's tooltip** gives its colony distance.
 - **✪** on a bio line (✦: this region only) says a species that could be there is new to your codex; hover it for
   which. Before the DSS the table and the body's hover mark each possible genus the same way.
 - **👥** beside a genus is a species other commanders reported to Spansh on that body, with the colour they reported
   ("👥 Bacterium Vesicula - Mulberry 1.0M"): a fact, not a guess. It is asked once a day for the system you are in
   when its bodies have life. A genus you have analysed shows yours instead.
-- **A finished species** is one line, its codex entry with what it pays ("📖 Bacterium Alcyoneum - Red ✦ 8.3M"). The
+- **One line per genus**, A to Z, each in the map legend's order: the name, 📷, its codex mark, its samples (✓ when
+  finished), what it pays. Not started: the genus and its likeliest species, the guess muted ("Bacterium Aurasus? 0/3
+  5.0M"); under way: your species with its codex entry from this body ("Stratum Paleas - Green 📖 2/3 6.8M").
+- **Small:** with a per-species minimum set (⚙ Settings → Worth stopping for), a species under it has its name dimmed
+  and in italics and **small** after its value, as on the surface map. It goes by the value before first footfall's ×5
+  unless you tick Count first footfall, and a species new to your codex is never small while codex finds count.
+- **A finished species** is one line, its codex entry with ✓ where the samples count was, and what it pays
+  ("Bacterium Alcyoneum - Red 📷 📖✦ ✓ 8.3M": 📖 logged here, ✦ a new entry, 💰 the codex paid for it). The
   colour's word shows in that colour (Settings → Display can turn that off).
 - **📷** beside a species (sampled, being sampled, or logged with the composition scanner) says your codex folders
   already hold a picture of that colour (Settings → Screenshots, see [Screenshots](automation.md#-screenshots)), so
-  another shot is not needed.
+  another shot is not needed. A geology formation logged on the body ("Water Ice Geyser 📷 📖") gets it the same way.
 - **Pictures:** on a PC, a mouse over a species' name (one you sample, one finished, the likeliest guess) shows a
   picture of it, as in the [surface map](now.md#-the-surface-map)'s legend: one of your own at random, else Canonn's.
   The body's hover card gives way meanwhile. The body panel's Bio rows do the same.
@@ -385,6 +419,8 @@ made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-
 **The body panel** (click a body):
 
 - lists why each other genus is not expected ("pressure too low");
+- for geological signals, lists the kinds its volcanism can show (🪨), the ones new to your codex marked ✪ or ✦ (see
+  [Geology new to your codex](exploration.md#-star-and-planet-types-and-geology-new-to-your-codex));
 - for a star, says its kind in words ("main sequence", "white dwarf (hydrogen-rich)");
 - links a biology codex entry to Canonn's Bioforge (where it grows, and in what conditions).
 
@@ -482,7 +518,8 @@ or planetary mining locations (one mineral, if you like) within a radius.
 
 ## 🗺 Map
 
-**Map** is a 3D view: your path, your discoveries and the route ahead.
+**Map** is a 3D view in two modes, switched at the start of its bar: **Nearby**, the systems round you with your path,
+your discoveries and the route ahead (below), and **Galaxy**, your whole path over the galaxy ([Galaxy](#galaxy)).
 
 <img src="../images/map.png" alt="The 3D map">
 
@@ -499,6 +536,39 @@ or planetary mining locations (one mineral, if you like) within a radius.
   are, with ◎ on its next stop (else your next stop). Hover a stop for which it is.
 - **A click on a system** targets it in the galaxy map when auto-target can work on this PC, else copies its name (the
   card says which). A tap shows the card with **Target**, Copy name and **Plot route**.
+
+### Galaxy
+
+**Nearby | Galaxy** at the start of the Map's bar switches to your whole path over the galaxy (this device remembers
+which).
+
+<img src="../images/galaxy.png" alt="The Map's Galaxy mode: your path and your carrier's over the galaxy's regions">
+
+- **Your path** is drawn in 3D at each system's real height above or below the galactic plane, from your first journal
+  on. A login or respawn somewhere else breaks the line, carrier jumps are dashed and rides (Apex, multicrew) fainter.
+  It is kept quiet on purpose, so the regions still read through it; only **you** is in the accent colour.
+- **The regions** lie on the plane, tinted and named, with Sol, Sagittarius A\*, Colonia and Beagle Point marked.
+  **tints** off leaves their outlines; **names** off hides the names.
+- **Moving about:** as the Map, but the wheel zooms in where the pointer is, from the whole galaxy down to single
+  jumps. Zoomed in, the plane becomes a disc round the view and **stalks** join each jump to it.
+- **Path:** everything, since your last sale, or the last 500 jumps. **Colour:** by age (older fainter) or by
+  discovery (yours gold, ones someone found before you blue, places you had been before grey).
+- **Where you are** has a marker of its own in the accent colour (orange in the default theme), with your system's name and a dashed line to the plane; when it
+  is off screen an arrow at the edge points your way. **you** zooms in on it; **top-down** looks straight down;
+  **reset view** shows the whole galaxy again.
+- **Hover a jump** for its card: when (UTC), which jump it was, its height off the plane, its region and how far from
+  Sol. A click works as on the nearby map.
+- **Your carriers** have markers like yours: your fleet carrier in purple and your squadron's in teal, each a diamond
+  with its name and system on a plate, a dashed line to the plane, and an arrow at the edge when it is off screen.
+  Hover one for its callsign, how far it is from you and a booked jump's stage; a click targets or copies its system.
+  **squadron carrier** in the bar (there when you have one) shows or hides your squadron's; **Show** covers your own.
+- **Your carrier's own jumps** are a path of their own in purple, every jump it made from your journals. **Show** in the bar picks **you + carrier**, **your path** or **carrier only** (your path
+  hidden, the "you" marker kept, Colour greyed out as it is your path's); the Path setting applies to them too.
+  Hover a stop for when it got there, which of its jumps it was, how long the jump was and the tritium it burned
+  (when the depot was read before and after). A dotted leg is a move with no booking in your journals, and a dashed
+  one to the diamond a booked jump the journal has not confirmed yet. A system it went to that Outrider has no
+  position for is left out.
+- It shows your travels only, never other players', and only as far back as the journals on this PC.
 
 ## 📜 History
 
@@ -564,9 +634,22 @@ Who you are in the game, as of your last login (the game writes ranks and statis
 
 - **Money:** your credits as the Commander tile shows them (the login's plus what you sold since), net worth, the value
   of your fleet and stored modules, and your carrier as the Carrier tile shows it (its balance and weeks of upkeep).
-- **Ranks:** every rank with a bar to the next one. For exobiology, about how many credits it still takes: the
-  community's figures for each rank's step, times the share your game says is left. It is an estimate; Elite IV and V
-  are marked uncertain.
+- **Ranks:** every rank with a bar to the next one. For exploration and exobiology, about how many credits of data you
+  still have to sell for the next rank, less what you sold since you logged in (the game gives the percentage only at
+  login). The hover says where the figure comes from:
+  - **Your own rate:** what you sold between two of your logins in this rank, per % the bar moved. It needs two
+    logins at least 5 % apart since your last promotion. Until then, past Elite, exploration goes by your own rate in
+    the rank before, marked uncertain.
+  - **Exobiology's table:** the community's figures for each rank's step (Elite IV and V are themselves estimates, so
+    there your own rate comes first, and the table is marked uncertain).
+  - **Exploration past Elite, with no rate of your own yet:** about 320M per rank, the figure fan sites give.
+    Frontier has published none, so it is marked uncertain. Below Elite, exploration shows its percentage only.
+
+  Exploration also says what the cartographics aboard are worth: "aboard 160.0M (120.0M 🚢)", at a station and at a
+  fleet carrier. Rank counts what you are paid, so a carrier's 25 % is lost to it too. The hover says how much of the
+  way each would take you. Exobiology is paid in full everywhere.
+
+  Every rank but these two shows its percentage only.
 - **Reputation, Powerplay and squadron.** Powerplay shows the merits you earned this cycle, which ends Thursday 07:00
   UTC, and this login: "1,240 this cycle, 310 this login".
 - **Your ships:** a red ⚖ beside one the game marks hot (wanted), the one you fly included.
@@ -646,10 +729,14 @@ to the next.
 - **Ship** is the ship you fought or mined in, not the one you logged in with. "On foot" is for kills on foot, such as
   in a ground conflict zone. With three ships or more it shows the first → the last "+N", every ship in its hover.
 - **Combat:** kills, bounties by ship, bounties and bonds, kills an hour, time fighting, deaths.
-- **Mining:** **Where**, tons refined and of what, asteroids prospected and their content, limpets launched, and
+- **Mining:** **Where**, tons refined and of what, asteroids prospected, limpets launched, and
   **Sold**.
   - **Where** is the system and the ring, or the body your SRV mined on, with 🎯; "+1" when the session mined in more
     places, named in its hover.
+  - **Prospected** says how many rocks had the hotspot's own mineral and how much of it on average: "102 · Platinum 52/99
+    (53 %) · avg 29 % · hits 25 %" (the hit rate, below). A session at several hotspots has a row for each under it,
+    with its own tons, minerals, tons an hour, limpets and time.
+    Core mining says "71 · cores 8/71 (11 %) · avg 16 t · 5.6/h".
   - What the SRV's refinery collected on a planet is shown apart, and is not in the tons an hour.
   - **Sold** is what the ore you mined sold for in that login, wherever and whenever you mined it (a login where you
     only sold shows 0 t refined).
@@ -658,17 +745,42 @@ to the next.
 **Hotspots** lists every ring you mined (all time), by hotspot. A stretch from your drop into the ring until you leave
 it counts as a stint.
 
-- **Per hotspot:** stints, the **hit rate**, your best ship's tons an hour there, **≈ cr/h**, tons refined and the last
-  visit.
+- **Rated by its own mineral,** counting the rocks not mined before, each once a trip:
+  - **Found:** how many had it ("52/99 · 53 %"). **Avg:** its share in those.
+  - **Per rock:** its share over every rock, with it or without: the figure to compare hotspots by, and the first sort.
+    One that finds platinum in half its rocks at 40 % beats one that finds it in nearly all of them at 20 %.
+  - Under 30 rocks the figures are dimmed: too few to go by.
+- **Rated by its cores** when you core-mine: **Cores** (there once you have found one) says "7.1/h · 9 × 16 t": cores
+  cracked an hour, how many, and the tons each gave. Its hover adds the prospector limpets for each core found and the
+  cores by mineral.
+  - Void Opals, Alexandrite, Rhodplumsite and the others only cores give never show in a prospected rock's percentages,
+    so there the same three figures are of the cores, in tons: **Found** 8/71 · 11 % (rocks that were cores), **Avg**
+    16 t (a core), **Per rock** 1.7 t (over every rock). No hit rate once you cracked a core there.
+  - The hour counts the trips you cracked a core in, and at a hotspot of such a mineral the trips that brought nothing
+    too. A trip that only lasered is left out. Under 5 cores the figures are dimmed.
+  - The game never says which core a ton came from: it is counted to the last one you cracked. Where lasers give
+    the mineral too (platinum, LTD, painite, bromellite), a core stops counting at 20 t or 10 minutes after the crack.
+- **Also per hotspot:** stints, the **hit rate**, your best ship's tons an hour there, **≈ cr/h**, tons refined for each
+  prospector limpet, tons refined and the last visit.
   - The **hit rate** is the rocks not mined before that met the call-out's minerals and thresholds in Settings →
     Mining (a mineral's own where it has one), so it fills in once you tick some.
   - **≈ cr/h** is at what your mined ore actually sold for (* when some of its minerals never sold).
-- **Sort** by t/h, hit rate or last visit; 🎯 targets the system.
+- **Sort** by per rock, cores/h, t/h, hit rate or last visit; 🎯 targets the system.
+- **▸ opens a hotspot:**
+  - **a note** of yours ("closest to the planet"), shown on hover wherever the hotspot is listed;
+  - **the graph:** every rock in the order you prospected it, trip after trip, with the average of the last 10;
+  - **a line per trip:** its rocks, cores, tons, tons an hour and per limpet, and the hotspot it was at, yours to choose.
 - **Which hotspot:** the one you dropped on. Outrider reads it live; the game's journal never says which, so older
-  mining shows "hotspot not known", and a drop on the ring itself "no hotspot". A ring with several hotspots of one
-  mineral counts them as one.
-- **Elsewhere:** Here's ring hover and body card add your record under each ring ("you, Alexandrite: 3 stints · 38 t/h
-  · 41 % hits"). Dropping out of supercruise at a hotspot you have mined before says it
+  mining is filed by the mineral you refined most, as a guess ("Platinum?"), until you choose its hotspot on the trip's
+  line. A guess is never in the figures Search shows; Here lists it as "hotspot not known". A drop on the ring itself is
+  "no hotspot".
+- **Two hotspots of one mineral in a ring** have the same name in the game, so only you can say which one you are at:
+  click its number on Now's mining line ("Platinum: 1 2"), or choose it later on the trip's line. Until then the trip is
+  under "Platinum, not marked".
+- **Elsewhere:** Here's ring hover and body card add your record under each ring ("you, Platinum: 3 stints · 38 t/h
+  · 41 % hits · found 53 %, avg 29 % · 15 % per rock", or "you, Alexandrite: 1 stint · 40 t/h · cores 8/71 (11 %) · avg
+  16 t · 5.6/h"), and so does the body panel. A hotspot in Search's results says
+  yours beside it when there is room, else in its hover. Dropping out of supercruise at a hotspot you have mined before says it
   ([Voice and alerts](voice-and-alerts.md)).
 
 ### Earnings
@@ -719,7 +831,9 @@ What exploration, exobiology and mining paid you, from every sale in your journa
   - Back in such a system, Now's Next line, the leaving warning, the status report and the arrival briefing name the
     scans still to redo ("Next: rescan 12 lost scans in the FSS"), never "nothing worth staying for".
 - **Left behind** lists nearby systems with work over your thresholds, nearest first. A click on System, Dist or Worth
-  sorts by it (Worth: the most valuable first), kept per device.
+  sorts by it (Worth: the most valuable first), kept per device. While **Codex finds count** is ticked, a body whose
+  likeliest species is new to your codex, or before the DSS any species its signals could be, is listed whatever it
+  pays, marked ✦ (new in that region) or ✪ (new anywhere), as the leaving warnings judge it.
 - **Your records**, folded at the end, lists the most extreme bodies among your own scans and the system farthest from
   Sol you have been to. The bodies: hottest and biggest star, hottest and coldest planet, highest and lowest gravity
   you could land on, the highest-gravity Earth-like, the thickest atmosphere, the fastest spin, the widest ring...

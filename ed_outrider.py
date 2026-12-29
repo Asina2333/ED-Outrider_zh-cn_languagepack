@@ -71,7 +71,7 @@ cartographic + exobiology estimate from outrider/unsold.py. Targeting a system p
 neither Spansh nor EDSM has heard of it, upbeat if it is not fully scanned, thud if you have been
 there or it is fully scanned, plus an alert if you are leaving unfinished work behind. Arriving
 somewhere undiscovered is announced by the voice (a sound only corrects a targeting call that was
-wrong). Desktop notifications are optional (🔔 alerts). A link pill says whether the page is linked to Outrider
+wrong). Desktop notifications are optional (Settings > Alerts). A link pill says whether the page is linked to Outrider
 (linked / stale / no link), and the last line said sits beside the header's icons with ▶ to hear it again.
 
 Alerts can be spoken (🗣): with Piper (outrider/tts.py; Cori by default, any Piper voice from Settings > Voice > More
@@ -191,6 +191,7 @@ try:  # exobiology spawn rules: which species a body could host
 except ImportError:
     outrider.bio = None
 import outrider.materials  # engineering materials and synthesis recipes (no dependencies)
+import outrider.mining     # the hotspot record: mining trips by ring and hotspot (pure)
 import outrider.cargo      # the ship's hold and your carrier's, folded from the journal (no dependencies)
 import outrider.panel      # the tablet Ship page's lights, pure
 import outrider.dock       # the nearest place to dock: stations and carriers from Spansh, the DSSA list, your carrier
@@ -210,6 +211,7 @@ import outrider.uploads    # EDDN / EDSM uploads (opt-in): the session, the live
 import outrider.eddn       # EDDN's messages from journal events, and what its answers mean
 import outrider.edsm       # EDSM's journal upload: the events with where you were, and what its answers mean
 import outrider.inara      # Inara's commander profile: travel, ranks, ships, inventory..., and what its answers mean
+import outrider.eddb2      # EDDB2's plugin API: what goes to your EDDB2 account, its live link and flight plans
 import outrider.commander  # the Commander view: the commander, inventory, engineering, missions, sessions (folds of the journal)
 import outrider.earnings   # the Commander view's Earnings: what exploration, exobiology and mining paid (pure, + its SQL)
 import outrider.readclient  # EDSM's and Inara's account reads (G3): the key checks, EDSM's flight log
@@ -230,15 +232,16 @@ import outrider.notices    # the notices banner: start-up problems shown on ever
 import outrider.chatter    # space chatter (#15): its keys and topics, where you are for it (pure; the page talks)
 import outrider.pads       # where your landing pad is: starport and carrier layouts, the words, the diagrams (#12; pure)
 import outrider.boxel      # boxel exploration: the cube a procedural name places a system in, its systems, its id64s (pure)
+import outrider.boxel_codes  # what each mass code tends to hold, measured from players' scans (pure)
 import outrider.codex_bodies  # star and planet types as codex entries: what a body would log (pure)
 import outrider.codex_geo  # geology as codex entries: what a body's volcanism could log (pure)
 import outrider.service    # Install as a service (S70): a systemd user unit on Linux, a Startup .cmd on Windows
 import outrider.health     # what kind of failure a call to an outside service met (dns, offline, timeout, http5xx...)
 import outrider.tls        # the one TLS context of every outgoing HTTPS connection: the system store plus certifi's
 import outrider.target_help   # the auto-target steps' cheatsheet page (GET /help/autotarget)
-from outrider.core import iso_ts, region_spoken, ts_seconds   # journal timestamps; a region in a sentence
+from outrider.core import SUIT_WORDS, iso_ts, not_a_ship, region_spoken, ts_seconds   # suits and shuttles; journal timestamps...
 from outrider.fsd import (   # the frame shift drive's maths: range, fuel per jump, the fuel model, fleet figures
-    FSD_RANGE_MODS, GUARDIAN_BOOST, conservative_optimal_mass, conservative_range, fleet_figures, fleet_range, fsd_range,
+    FSD_RANGE_MODS, conservative_optimal_mass, conservative_range, fleet_figures, fleet_range, fsd_range,
     FUEL_RUN_MAX_HOPS, fsd_supercharge, fuel_model, fuel_run, fuel_window, hop_fuel, jumps_left, max_fuel_for_jump,
 )
 from outrider.highway import (   # the Neutron Highway's route helpers and the desktop clipboard
@@ -340,7 +343,7 @@ HIGHWAY = {"clipboard": True, "autotarget": False, "autotarget_delay": 5.0, "eff
            "conservative": False, "conservative_ly": 5.0,
            # auto-target's key sequence (outrider/target.py): how the name goes in, the waits, per-step key overrides,
            # the search, submit and plot-route steps (found in game 2026-10-02) and a dry run that only logs
-           "autotarget_entry": "type", "autotarget_map_wait": 5.0, "autotarget_search_wait": outrider.target.DEFAULTS["search_wait"],
+           "autotarget_entry": "auto", "autotarget_map_wait": 5.0, "autotarget_search_wait": outrider.target.DEFAULTS["search_wait"],
            "autotarget_key_delay": 0.05, "autotarget_step_pause": outrider.target.STEP_PAUSE, "autotarget_keys": {}, "autotarget_plot": list(outrider.target.DEFAULT_PLOT),
            "autotarget_search": list(outrider.target.DEFAULT_SEARCH), "autotarget_submit": list(outrider.target.DEFAULT_SUBMIT),
            "autotarget_target": list(outrider.target.DEFAULT_TARGET), "autotarget_route_target": True,
@@ -375,6 +378,11 @@ BOXEL_SPANSH_MAX = 3000    # names asked about at most for one boxel
 BOXEL_SPANSH_MAX_AGE = 86400   # s: Spansh's list of a boxel is asked again after a day
 BOXEL_SPANSH_RETRY_S = 120     # s: after a failed ask, the wait before the next (review 2026-10-23 S3-B1: it looped)
 BOXEL_NEAR_SHOW = 3        # recommended boxels per mass code
+# Your bodies counted for the boxel table (State.boxel_code_stats): outrider.boxel_codes' key, the record's subtype
+# ("*": a prefix, the white dwarf and Wolf-Rayet classes)
+BOXEL_OWN_KINDS = (("elw", "Earth-like world"), ("ww", "Water world"), ("aw", "Ammonia world"), ("hmc", "High metal content world"),
+                   ("mr", "Metal-rich body"), ("gg_wl", "Gas giant with water-based life"), ("gg_al", "Gas giant with ammonia-based life"),
+                   ("bh", "Black Hole"), ("bh", "Supermassive Black Hole"), ("ns", "Neutron Star"), ("wd", "White Dwarf*"), ("wr", "Wolf-Rayet*"))
 BOXEL_NEAR_LOOK = 12       # ...looked through for them (done and complete ones are passed over)
 BOXEL_GRID_CODES = "bcdefgh"  # the sector grid's mass codes (a: 128 x 128 boxels a layer, too many to show)
 BOXEL_SPANSH_KEEP = 60     # boxels whose Spansh list is kept (meta boxel_spansh: the one explored and those recommended)
@@ -403,9 +411,10 @@ LOOKUP_DOWN_S = 10 * 60      # s: Spansh or EDSM unavailable this long gets a ca
 BIO_TAGS_SHOWN = 40          # the surface map draws about this many tagged plants (tags_shown: nearest first)
 SELLER_REFRESH_LY = 100      # look for the nearest places to sell again after moving this far
 SELLER_REFRESH_S = 6 * 3600  # ...or this long (carriers move)
-# Universal Cartographics at another player's carrier pays this share (the rest is the carrier's tariff): Hiner399's
-# sale at a DSSA carrier (issue #28, 2026-12-01: 49.357M paid of about 65.8M) and Pioneer's 75 %. Vista pays in full.
-CARRIER_UC_SHARE = 0.75
+# Universal Cartographics at a fleet carrier, your own too, pays this share of a station's price (the evidence is beside
+# outrider.unsold's CARRIER_UC_SHARE). Vista pays in full.
+CARRIER_UC_SHARE = outrider.unsold.CARRIER_UC_SHARE if outrider.unsold else 0.75
+ESTIMATE_STATION_PRICE_TS = "2026-12-20T16:18:09Z"   # f75c21f: from then on the cartographic estimate is a station's price
 EDSM_SYSTEM = "https://www.edsm.net/api-v1/system"
 EDSM_SPHERE = "https://www.edsm.net/api-v1/sphere-systems"
 EDSM_BODIES = "https://www.edsm.net/api-system-v1/bodies"   # ?systemName=: {name, bodyCount, bodies: [{type...}]}
@@ -515,10 +524,15 @@ UNSOLD_WARN = 50_000_000
 UNSOLD_URGENT = 250_000_000
 # Defaults a browser adopts until its user changes them (page settings live in the browser).
 BIO_MIN = 10_000_000
+BIO_SPECIES_MIN = 0   # [defaults] bio_species_min: a species worth less is skipped (issue #31); 0 is off
+# [defaults] bio_min_footfall (issue #34): the two bio levels judge a species with its first-footfall x5 where the
+# body pays it; off, they judge the bonus-free value, as they always did
+BIO_MIN_FOOTFALL = False
 SOUNDS_DEFAULT = True
 # Rows in Here stand out when a body's data is worth this much, bonuses left out: cartographic (scan +
-# map, no first-discovery / first-mapped / efficiency bonus) and exobiology (no first-footfall x5).
+# map, an efficient one; no first-discovery / first-mapped bonus) and exobiology (no first-footfall x5).
 BODY_HIGHLIGHT = 500_000
+QUICK_WAIT_S = 5   # s: the longest a voice answer or a read-only tool waits for Spansh's record of a system or body
 BIO_HIGHLIGHT = 10_000_000
 # Whether Here's Max column counts first-discovery / first-mapped / first-footfall bonuses (Now always does:
 # it is what a sale would pay).
@@ -545,7 +559,7 @@ SHUTDOWN_LIVE_S = 300      # s: a Shutdown older than this is a journal being ca
 BROWSER_SETTINGS = ("alerts", "alertSound", "alertSpeak", "speech", "speechStyles", "speechMix", "speechNames", "chatterNames",
                     "chatRead", "chatChannels", "chatHeader", "chatMuted", "speechSpeed",
                     "speechProfanity", "speechProfanityPct", "speechDangerBusiness", "speechShift", "sayBio", "sayGeo", "sayCodex", "sayHazard",
-                    "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "maxBonus", "codexNewCounts",
+                    "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "bioSpeciesMinCfg", "bioFootfallCounts", "maxBonus", "codexNewCounts",
                     "highG", "streakCfg", "skipFloor", "sort", "sorts", "showVisited", "showExplored", "oneJump", "map",
                     "log", "lbRadius", "fShowLost", "fWithin", "mHeld", "bioSort", "bState", "bDays", "hDays", "routineQuiet", "fuelJumps",
                     "surfaceCfg", "moduleWarn", "tilesCollapsed", "highway", "miningRings", "mining")
@@ -1034,10 +1048,8 @@ def _config_voices_loaded(v):
 
 
 def _config_entry(v):
-    """[highway] autotarget_entry: "type" or "paste"."""
-    if isinstance(v, str) and v.strip().lower() in ("type", "paste"):
-        return v.strip().lower()
-    raise ValueError('not "type" or "paste"')
+    """[highway] autotarget_entry: one of outrider.target.ENTRIES (an older config's "type" is "auto")."""
+    return outrider.target.entry_value(v)
 
 
 def _config_target_keys(v):
@@ -1082,7 +1094,7 @@ def _config_range(lo, hi, unit):
 # 2026-10-23 S1-B1, the L5 class for every key). settings_from's clamps must match: tests/test_settings.py checks each.
 CONFIG_RANGES = {
     ("defaults", "module_warn"): (1, 100, "%"), ("defaults", "rig_warn"): (100, RIG_LOST_M - 100, "m"),
-    ("defaults", "speech_profanity_pct"): (0, 100, "%"), ("defaults", "speech_speed"): (0.5, 2, "times"),
+    ("defaults", "speech_profanity_pct"): (0, 100, "%"), ("defaults", "bio_species_min"): (0, 1_000_000_000, "cr"), ("defaults", "speech_speed"): (0.5, 2, "times"),
     ("speech", "pad_delay"): (0, 20, "s"), ("server", "sights_range"): (0, 5000, "ly"),
     ("screenshots", "quality"): (50, 100, ""), ("screenshots", "copies_quality"): (50, 100, ""),
     ("screenshots", "codex_quality"): (50, 100, ""), ("screenshots", "crop_px"): (0, 7680, "px"),
@@ -1106,7 +1118,22 @@ CONFIG_RANGES = {
 CONFIG_CHECKS = {**{("highway", "autotarget_" + k): _config_plot_steps for k in ("search", "submit", "plot", "target")},
                  ("highway", "autotarget_keys"): _config_target_keys,
                  ("screenshots", "crop"): lambda v: _config_crop(v),
+                 **{("server", k): lambda v: _config_private_path(v) for k in ("db", "backup_dir")},
                  **{k: _config_range(*r) for k, r in CONFIG_RANGES.items()}}
+
+
+# a secret and the address it is sent to: an address changed to another place needs the secret typed again in the same
+# save, or whoever may open Settings could have the stored one sent to a place of their own (review 15 #5)
+SECRET_ADDRESSES = {("assistant", "base_url"): ("api_key", "the API key"), ("mcp", "url"): ("password", "the password")}
+
+
+def url_origin(url):
+    """(scheme, host, port) of an address, for whether two are the same place; None when it has none."""
+    try:
+        u = urllib.parse.urlsplit(str(url or "").strip())
+        return (u.scheme.lower(), u.hostname, u.port or {"http": 80, "https": 443}.get(u.scheme.lower())) if u.hostname else None
+    except ValueError:
+        return None
 
 
 def has_journals(folder):
@@ -1289,6 +1316,36 @@ def screenshots_settings(ss, num, flag):
             "codex_show": flag("screenshots", ss, "codex_show", d["codex_show"])}
 
 
+def served_folder(path):
+    """Whether `path` is, or is inside, a folder the page serves to anyone it answers (static/, the fan fonts). The
+    database, its log or a backup written there could be downloaded, with every key they hold (review 15 #4)."""
+    real = os.path.realpath(path)
+    for root in (os.path.realpath(d) for d in (STATIC_DIR, FONT_DIR)):
+        a, b = os.path.normcase(real), os.path.normcase(root)
+        if a == b or a.startswith(b.rstrip(os.sep) + os.sep):
+            return True
+        # the same folder by another spelling (a long-path or a share's name on Windows, a disk that ignores case): the file itself
+        up = real
+        while True:
+            try:
+                if os.path.samefile(up, root):
+                    return True
+            except (OSError, ValueError):   # not there yet: its parent
+                pass
+            if os.path.dirname(up) == up:
+                break
+            up = os.path.dirname(up)
+    return False
+
+
+def _config_private_path(v):
+    """A [server] path for files that hold keys: never in a folder the page serves (served_folder)."""
+    v = _config_str(v)
+    if v and served_folder(os.path.join(SCRIPT_DIR, os.path.expanduser(v))):
+        raise ValueError("must not be in a folder the page serves")
+    return v
+
+
 def settings_from(cfg, args, env_journals=None, detected=((), ())):
     """Resolve every setting with the precedence flag > env > config > default/auto-detect."""
     j, sv, df, sp = (_config_section(cfg, s) for s in ("journals", "server", "defaults", "spansh"))
@@ -1369,10 +1426,12 @@ def settings_from(cfg, args, env_journals=None, detected=((), ())):
         # a relative --db is relative to the current folder, like every other path flag; a relative db in the
         # config file is relative to the repository folder (where this script is), so a copied folder keeps working
         "db": (os.path.abspath(os.path.expanduser(args.db)) if args.db
-               else os.path.join(SCRIPT_DIR, os.path.expanduser(num("server", sv, "db", _config_str, None) or DB_PATH))),
+               else os.path.join(SCRIPT_DIR, os.path.expanduser(num("server", sv, "db", _config_private_path, None) or DB_PATH))),
         "unsold_warn": num("defaults", df, "unsold_warn", int, UNSOLD_WARN),
         "unsold_urgent": num("defaults", df, "unsold_urgent", int, UNSOLD_URGENT),
         "bio_min": num("defaults", df, "bio_min", int, BIO_MIN),
+        "bio_species_min": min(1_000_000_000, max(0, num("defaults", df, "bio_species_min", int, BIO_SPECIES_MIN))),
+        "bio_min_footfall": flag("defaults", df, "bio_min_footfall", BIO_MIN_FOOTFALL),
         "sounds": flag("defaults", df, "sounds", SOUNDS_DEFAULT),
         "body_highlight": num("defaults", df, "body_highlight_level", int, BODY_HIGHLIGHT),
         "bio_highlight": num("defaults", df, "biology_highlight_value", int, BIO_HIGHLIGHT),
@@ -1411,7 +1470,7 @@ def settings_from(cfg, args, env_journals=None, detected=((), ())):
         # your own alert sounds: <name>.wav files replacing sounds.json's (review S16); "" for none
         "sound_dir": os.path.join(SCRIPT_DIR, os.path.expanduser(str(spk["sound_dir"])))
                      if isinstance(spk.get("sound_dir"), str) and spk["sound_dir"].strip() else "",
-        "backup_dir": os.path.join(SCRIPT_DIR, os.path.expanduser(num("server", sv, "backup_dir", _config_str, None) or BACKUP_DIR)),
+        "backup_dir": os.path.join(SCRIPT_DIR, os.path.expanduser(num("server", sv, "backup_dir", _config_private_path, None) or BACKUP_DIR)),
         "backup_keep": max(1, num("server", sv, "backup_keep", int, BACKUP_KEEP)),
         "backup_every_days": max(0.0, num("server", sv, "backup_every_days", float, BACKUP_EVERY_DAYS)),
         # at least 1 (a Semaphore(0) would hang every body fetch, a negative one fails at start), and a map of
@@ -1529,9 +1588,11 @@ db = {p(_root_relative(st["db"]))}   # the database: everything Outrider knows (
 unsold_warn = {st["unsold_warn"]}     # amber "worth selling soon", credits on board
 unsold_urgent = {st["unsold_urgent"]}   # red "go sell"
 bio_min = {st["bio_min"]}         # a body only counts as unfinished bio if it could pay over this
-sounds = {"true" if st["sounds"] else "false"}   # the alert sounds on (the page's 🔊)
+bio_species_min = {st["bio_species_min"]}   # a species worth less than this is skipped (0 = sample everything)
+bio_min_footfall = {"true" if st["bio_min_footfall"] else "false"}   # the two levels above count the first-footfall x5 where a body pays it
+sounds = {"true" if st["sounds"] else "false"}   # the alert sounds on (the page's 🔔)
 body_highlight_level = {st["body_highlight"]}     # Here: a body's row turns green if scan + map pays this, no bonuses
-biology_highlight_value = {st["bio_highlight"]}  # Here: a body's bio turns violet if it could pay this, no x5 bonus
+biology_highlight_value = {st["bio_highlight"]}  # Here: a body's bio turns violet if it could pay this (the x5 only with bio_min_footfall)
 body_max_value_include_bonus = {"true" if st["max_include_bonus"] else "false"}  # Here: Max counts first-discovery/mapped/footfall bonuses
 high_gravity = {n(st["high_gravity"])}   # g: the approach briefing warns about landing here or higher with a lot of data aboard
 module_warn = {st["module_warn"]}   # %: show core module health (FSD, power plant, thrusters, life support, sensors, fuel scoop, AFMU) when one is under this
@@ -1595,7 +1656,7 @@ clipboard = {"true" if st["highway"]["clipboard"] else "false"}   # on arriving 
 # kind as auto honk: check Frontier's rules for yourself.
 autotarget = {"true" if st["highway"]["autotarget"] else "false"}   # auto-target the next route system after a supercharge (the Plot Route tab switches it too)
 autotarget_delay = {n(st["highway"]["autotarget_delay"])}   # seconds after the supercharge (0 to 60)
-autotarget_entry = {q(st["highway"]["autotarget_entry"])}   # "type" the name on the virtual keyboard (US layout), or "paste" it (wl-copy/xclip, then Ctrl+V)
+autotarget_entry = {q(st["highway"]["autotarget_entry"])}   # "auto" types the name by US key positions, or pastes it (xclip/wl-copy, then Ctrl+V) where your keyboard layout is another; "paste"; "always_type"
 autotarget_map_wait = {n(st["highway"]["autotarget_map_wait"])}   # seconds to wait for the galaxy map to open (and close) before giving up
 autotarget_search_wait = {n(st["highway"]["autotarget_search_wait"])}   # seconds after submitting the search for the map to fly to the system
 autotarget_key_delay = {n(st["highway"]["autotarget_key_delay"])}   # typing delay: seconds between the name's characters when typed (not when pasted)
@@ -1689,6 +1750,18 @@ enabled = {"true" if st["uploads"]["edsm"]["enabled"] else "false"}   # send you
 [inara]
 # Inara uploads: switched on and off in the page's Settings -> Uploads, which writes this (the API key is set there too).
 enabled = {"true" if st["uploads"]["inara"]["enabled"] else "false"}   # keep your Inara commander profile current
+
+[eddb2]
+# EDDB2 (eddb2.io): your position, ship and plotted route to your own EDDB2 account (private to it), and its flight plans
+# as your trade route. Switched in the page's Settings -> Uploads, which writes this (the API key is set there too).
+enabled = {"true" if st["uploads"]["eddb2"]["enabled"] else "false"}   # report to your EDDB2 account
+location = {"true" if st["uploads"]["eddb2"]["location"] else "false"}   # send where you are (the game's whole journal line of each jump and docking)
+ship = {"true" if st["uploads"]["eddb2"]["ship"] else "false"}   # send your ship's outfit (Loadout): cargo, jump range, pad
+route = {"true" if st["uploads"]["eddb2"]["route"] else "false"}   # send the route you plot in the galaxy map
+name = {"true" if st["uploads"]["eddb2"]["name"] else "false"}   # send your commander's and ships' names (else a random ID)
+eddn = {"true" if st["uploads"]["eddb2"]["eddn"] else "false"}   # mark what Outrider sends to EDDN, so EDDB2 can show you your messages
+copy = {"true" if st["uploads"]["eddb2"]["copy"] else "false"}   # let EDDB2's copy buttons put names on this PC's clipboard
+plans = {"true" if st["uploads"]["eddb2"]["plans"] else "false"}   # load EDDB2's flight plan as your trade route
 
 """
 
@@ -1841,7 +1914,6 @@ SUIT_EVENTS = ("SuitLoadout", "SwitchSuitLoadout")
 SUIT_PAIR_S = 45   # s: a Disembark and its suit line this close are one step out (2-10 s in the author's journals, once 36)
 # a suit's journal symbol (SuitName: "utilitysuit_class1") by its prefix, in the words the page speaks: the localised
 # name is the game language's. Only the Artemis (explorationsuit_*) carries a Genetic Sampler
-SUIT_WORDS = {"explorationsuit": "Artemis", "utilitysuit": "Maverick", "tacticalsuit": "Dominator", "flightsuit": "flight"}
 # a CommitCrime's CrimeType in words (the author's journals: dockingMajorTresspass, dockingMajorBlockingLandingPad and
 # their Minor forms, dumpingNearStation, dumpingDangerous, fireInNoFireZone, collidedAtSpeedInNoFireZone,
 # recklessWeaponsDischarge); others split at their capitals
@@ -1874,6 +1946,8 @@ _OTHER_EVENTS = (POSITION_EVENTS + STAR_CLASS_EVENTS + SCAN_EVENTS + DATA_EVENTS
 # outrider.commander.COMMANDER_META and the play_activity table, and each one bumps Journals.commander_version (the page's
 # cue to ask for the open tab again); COMMANDER_ONLY are read for it alone
 COMMANDER_EVENTS = frozenset(outrider.commander.EVENTS)
+# the ones the CMDR tab's Earnings show (sales of data, jumps and deaths are history_version's): mined ore sold, the ships
+EARNINGS_EVENTS = frozenset({"MarketSell", "Loadout"} | {n for n, k in outrider.commander.FOLD_OF.items() if "stored_ships" in k})
 COMMANDER_ONLY = COMMANDER_EVENTS - frozenset(_OTHER_EVENTS) - SRV_TRACKED - CARGO_EVENTS
 PERMIT_BATCH = 200   # S9-S32: id64s per Spansh search when a plotted route is checked for permits
 
@@ -1973,7 +2047,18 @@ def line_wanted(line, name=...):
 # 76: review round 11: on_foot cleared by a Resurrect and set by a Location's OnFoot (C: a ship's kills after an on-foot
 #     death were "On foot"); combat bonds held by the faction's bare name (E: a Thargoid bond's "$faction_..." symbol was
 #     never paid off), and a combat bond counted for massacre missions (I: conflict-zone and Thargoid ones)
-PARSER_VERSION = 76
+# 77: each login's rank percentage since the last promotion (meta commander's rank_track), for the CMDR tab's credits to
+#     the next Exploration and Exobiology rank measured from your own sales
+# 78: a body first scanned before the game wrote WasFootfalled takes it from the first Scan that says nobody walked there
+#     (own_firsts); a login on foot in the plain flight suit names no ship "Flight Suit" (play_activity); a mining stint
+#     still open no longer hides the older ones read after it (review 2026-12-23)
+# 79: each prospected rock keeps when it was prospected and two decimals of its shares (mining_stints' prospects), for the
+#     hotspot record: a rock prospected twice counts once, a trip through a relog is split between its logins
+# 80: a promotion keeps the two readings the rank before was measured over (rank_track's prev), for the CMDR tab's credits
+#     to the next Explorer rank until this rank has its own
+# 81: each core of a mining trip is kept (mining_stints' cores: its mineral, found, cracked, tons), for the hotspot record
+# 82: a core's tons stop where the lasers' begin, and a crack given to the wrong core is put right by its tons
+PARSER_VERSION = 82
 # 54: ore you mined keeps counting as mined through your carrier (meta mined_carrier: moved there and back, then sold;
 #     the author, 2026-10-14: about half of his mining income went through it)
 # 53: a Vista Genomics sale keeps what each species paid and its name (bio_sales.bio_data: the Earnings' species, exact);
@@ -1999,10 +2084,18 @@ PARSER_VERSION = 76
 # Why each version reads the journals again, in the player's words: said at the start that re-reads (reread_message).
 # Every bump adds its line here too (a test checks PARSER_VERSION has one).
 PARSER_CHANGES = {
+    82: "a core's tons are told from laser-mined ones of the same mineral, and go to the core you really cracked",
+    81: "core mining is tracked: each core you found, cracked and what it gave, so a core hotspot is rated by its cores in CMDR → Sessions",
+    80: "right after a promotion past Elite, CMDR's credits to the next Explorer rank go by your own rate in the rank before",
+    79: "each hotspot you mined is rated by its own mineral: how many rocks had it and how much, trip by trip, in CMDR → Sessions",
+    78: "a body first scanned before the journals told whether anyone had walked there gets its first footfall bonus once a "
+        "later scan says nobody has, and mining runs in an old folder's journals are kept",
     74: "kills on foot (a ground combat zone) show as On foot in CMDR → Sessions, not as the ship you left",
     75: "kills in a ground combat zone reached by a Frontline dropship show as On foot too (the dropship writes no Disembark)",
     76: "after a death on foot your ship's kills are your ship's again in CMDR → Sessions, Thargoid combat bonds are named "
         "and paid off when you hand them in, and massacre missions in conflict zones and against Thargoids count your kills",
+    77: "your rank's percentage at each login is kept, so CMDR's ranks say about how much exploration or exobiology data you "
+        "still have to sell for the next one, measured from your own sales",
     73: "CMDR → Missions counts your kills for massacre missions, lists your Community Goals and finds where to buy what a Collect mission wants; the Unsold tile shows the bounty vouchers and combat bonds you hold; the pledged line says the merits you earned this cycle and this login",
     72: "a game in another language: your sample runs and scanned genera are priced and matched by the game's codes, so bio values and new codex marks are right",
     71: "CMDR → Sessions names the ship a session started and ended in when you flew three ships or more in it, the ship you died in, and an unnamed ship by its type",
@@ -2059,7 +2152,9 @@ FLAG_SHIELDS_UP = 1 << 3   # Status.json Flags: shields up (down at once when sw
 MODULE_WORDS = (("lifesupport", "life support"), ("hyperdrive", "FSD"), ("engine", "thrusters"),
                 ("powerdistributor", "power distributor"), ("sensors", "sensors"), ("fuelscoop", "fuel scoop"),
                 ("shieldgenerator", "shields"))
-SHARED_LEVELS = ("unsoldCfg", "fuelJumps")   # page settings a tablet takes from the PC (State.set_levels)
+# page settings a tablet takes from the PC (State.set_levels); the bio minimums also reach the overlay and the voice's
+# answers (State.bio_levels, issue #31), which used the config's alone
+SHARED_LEVELS = ("unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg", "bioFootfallCounts", "codexNewCounts")
 LIFE_SUPPORT_FIRST_S = 20    # s after its repair (or Loadout) before life support is said: the flag clears 7-10 s after it is on
 LIFE_SUPPORT_REPEAT_S = 45   # s between sayings while it stays off (5 to 25 minutes of oxygen, by its rating)
 MODULES_OFF_SETTLE_S = 20    # s after the latest repair before the others are said: repairs come one after another
@@ -2268,16 +2363,23 @@ CREATE TABLE IF NOT EXISTS own_ring_signals (
     system INTEGER, name TEXT, hotspots TEXT, ts TEXT,
     PRIMARY KEY (system, name));
 -- Mining stints (the hotspot record, mining B): a drop into a ring (SupercruiseExit, or a login there) until leaving it,
--- with every prospect ([{mineral: %}, untouched], untouched: Remaining 100), the tons refined by mineral, motherlodes,
--- cores cracked and limpets launched. From the journal (a re-read rebuilds it); one with no mining in it is not kept.
+-- with every prospect ([{mineral: %}, untouched, ts], untouched: Remaining 100), the tons refined by mineral, motherlodes,
+-- cores cracked, limpets launched and each core (outrider.mining.core_found). From the journal (a re-read rebuilds it); one with no mining in it is not kept.
 CREATE TABLE IF NOT EXISTS mining_stints (
     start_ts TEXT PRIMARY KEY, system INTEGER, system_name TEXT, ring TEXT, body_id INTEGER, ship_id INTEGER, ship TEXT,
     ship_type TEXT, end_ts TEXT, last_ts TEXT, prospects TEXT, refined TEXT, motherlodes INTEGER, cracked INTEGER,
-    prospectors INTEGER, collectors INTEGER, open INTEGER);
+    prospectors INTEGER, collectors INTEGER, open INTEGER, cores TEXT);
 -- The hotspot a live drop was aimed at (Status.json's Destination; the journal never says): its mineral's commodity id,
 -- "" for none (the ring itself, or nothing targeted). Live only, so kept through a journal re-read.
 CREATE TABLE IF NOT EXISTS mining_hotspot_drops (
     system INTEGER, body_id INTEGER, start_ts TEXT, hotspot TEXT, PRIMARY KEY (system, body_id, start_ts));
+-- Your own word on a trip's hotspot (the author, 2026-12-25): its mineral ("" for none) and, in a ring with several of that
+-- mineral, which one (spot, 1 up; NULL: not said), as the game names them all alike. And a note of yours per hotspot (spot
+-- 0: not numbered). Neither is in a journal: kept through a re-read.
+CREATE TABLE IF NOT EXISTS mining_marks (
+    system INTEGER, start_ts TEXT, hotspot TEXT, spot INTEGER, PRIMARY KEY (system, start_ts));
+CREATE TABLE IF NOT EXISTS mining_notes (
+    system INTEGER, ring TEXT, hotspot TEXT, spot INTEGER, note TEXT, PRIMARY KEY (system, ring, hotspot, spot));
 -- Where each exobiology sample of the current run was taken (from Status.json at the time, live play only):
 -- the sample-spacing readout measures from these. n = 1 (Log), 2 (Sample). Live only, so a journal re-read
 -- keeps them (not in RESET_JOURNAL_DATA): a replay has no position to rebuild them from.
@@ -2467,7 +2569,7 @@ DELETE FROM own_systems; DELETE FROM own_bodies; DELETE FROM own_signals; DELETE
 DELETE FROM own_firsts; DELETE FROM own_mapped; DELETE FROM own_footfall; DELETE FROM sales; DELETE FROM deaths;
 DELETE FROM own_genera; DELETE FROM own_organic; DELETE FROM codex; DELETE FROM bio_sales;
 DELETE FROM own_barycentres; DELETE FROM phenomena; DELETE FROM phenomena_sites; DELETE FROM poi; DELETE FROM sale_events; DELETE FROM logins;
-DELETE FROM own_mined; DELETE FROM meta WHERE key IN ('srv_state', 'vehicle', 'ship_marker', 'body_here', 'body_last', 'body_trail', 'on_foot');
+DELETE FROM own_mined; DELETE FROM meta WHERE key IN ('srv_state', 'vehicle', 'vehicle_parked', 'ship_marker', 'body_here', 'body_last', 'body_trail', 'on_foot');
 DELETE FROM fleet_loadouts; DELETE FROM cargo_events; DELETE FROM system_population; DELETE FROM stations;
 DELETE FROM meta WHERE key IN ('ship_cargo', 'cargo_dock');
 DELETE FROM mining_sales; DELETE FROM meta WHERE key IN ('mined_stock', 'mined_carrier', 'mined_died', 'sale_dock');
@@ -2483,7 +2585,7 @@ DELETE FROM meta WHERE key LIKE 'legacy:%' OR key IN ('pos', 'prev', 'jump_range
 # the live game alone says). tests/test_in_step.py fails on a new table in neither or in both.
 LIVE_ONLY_TABLES = frozenset({
     "arrival_verdicts", "bio_spots", "bio_tags", "bookmarks", "carrier_counts", "carrier_markets", "edsm_log",
-    "firsts_watch", "geo_tags", "highway_route", "mining_hotspot_drops", "mining_locations", "riches_bodies",
+    "firsts_watch", "geo_tags", "highway_route", "mining_hotspot_drops", "mining_locations", "mining_marks", "mining_notes", "riches_bodies",
     "riches_route", "riches_species", "route_systems", "sale_estimates", "sample_points", "screenshots",
     "spansh_reported", "spansh_systems", "star_classes", "surface_pins", "surface_rigs", "surface_sites", "trade_stops",
     "upload_queue"})
@@ -2656,11 +2758,11 @@ def first_start_text(paths, visited, voice):
 ON_FOOT = "On foot"   # the Sessions' "ship" of a kill or death made on foot (#23: a ground combat zone)
 
 
-def not_a_ship(kind):
-    """True for a journal 'Ship' value that is not a ship of yours: a suit (ExplorationSuit_Class1), an SRV
-    (TestBuggy, Combat_Multicrew_SRV_01), the Nomad (Lander01) or an Apex/Frontline shuttle (adder_taxi)."""
-    k = (kind or "").lower()
-    return "suit_class" in k or k.endswith("_taxi") or k == "testbuggy" or "_srv_" in k or k.startswith("lander")
+def forget_last_played(db):
+    """What a re-read of the same commander's journals keeps (the dock you are at, the newest lines' times) belongs to
+    whoever played last: gone when the commander filter changes, or the filter's commander was docked where another one is."""
+    db.execute("DELETE FROM meta WHERE key IN ('docked', 'docked_ship', 'last_event_ts', 'last_play_ts')")
+    db.commit()
 
 
 def stamp_next_stop(db):
@@ -2730,16 +2832,31 @@ def away_text(seconds):
     return f"{days} day{'' if days == 1 else 's'}"
 
 
+# A line's SystemSecurity_Localised comes first; these words only for a line without it. Since 4.5 (Law & Disorder, 9 Dec
+# 2026) the anarchy symbol is an unpopulated system's ("Un-policed", as the game writes it), and a populated anarchy
+# (government still $government_Anarchy;, shown "Criminal") has one of three new criminal levels: the names as EDCD's
+# FDevIDs security.csv gives them (2026-12-11); the symbols checked against EDDN's traffic since 4.5 (2026-12-12:
+# _criminal only with $government_Anarchy;, always populated with a faction; state_anarchy only with $government_None;).
 SECURITY_WORDS = {"$system_security_high;": "High Security", "$system_security_medium;": "Medium Security",
-                  "$system_security_low;": "Low Security", "$galaxy_map_info_state_anarchy;": "Anarchy",
-                  "$galaxy_map_info_state_lawless;": "Lawless"}
+                  "$system_security_low;": "Low Security", "$galaxy_map_info_state_anarchy;": "Un-policed",
+                  "$galaxy_map_info_state_lawless;": "Lawless", "$galaxy_map_security_low_criminal;": "Low Criminal",
+                  "$galaxy_map_security_medium_criminal;": "Medium Criminal",
+                  "$galaxy_map_security_high_criminal;": "High Criminal"}
+
+
+# The same symbol as the kind of policing, for the page's colours: read from the symbol, never the words (they follow the
+# game's language). 4.5's scale: high to low is a lawful faction's police, any _criminal a criminal faction's Enforcers.
+SECURITY_KINDS = {"$system_security_high;": "high", "$system_security_medium;": "medium", "$system_security_low;": "low",
+                  "$galaxy_map_security_low_criminal;": "criminal", "$galaxy_map_security_medium_criminal;": "criminal",
+                  "$galaxy_map_security_high_criminal;": "criminal"}
 
 
 def system_standing(ev):
     """A populated system's security and your reputation with its controlling faction, from an FSDJump, Location or
-    CarrierJump: {security, faction, rep (the journal's MyReputation, -100..100, or None)}; None for an unpopulated
-    system (in the black every one is "Anarchy" with no faction: nothing worth showing). The overlay's system strip
-    shows it (the author, 2026-10-14)."""
+    CarrierJump: {security, kind (SECURITY_KINDS, or None), faction, rep (the journal's MyReputation, -100..100, or
+    None)}; None for an unpopulated
+    system (in the black every one is "Un-policed", "Anarchy" before 4.5, with no faction: nothing worth showing). The overlay's system strip
+    shows it (the author, 2026-10-14), and the page's Where I am tile (#35)."""
     sf = ev.get("SystemFaction")
     faction = sf.get("Name") if isinstance(sf, dict) else sf if isinstance(sf, str) else None
     if not faction and not ev.get("Population"):
@@ -2748,7 +2865,14 @@ def system_standing(ev):
     rep = next((f.get("MyReputation") for f in ev.get("Factions") or []
                 if isinstance(f, dict) and f.get("Name") == faction), None)
     rep = rep if isinstance(rep, (int, float)) and not isinstance(rep, bool) else None
-    return {"security": sec, "faction": faction, "rep": rep} if sec or faction else None
+    kind = SECURITY_KINDS.get(str(ev.get("SystemSecurity") or "").lower())
+    return {"security": sec, "kind": kind, "faction": faction, "rep": rep} if sec or faction else None
+
+
+def with_level(pos):
+    """The position for the page: its standing gains `level`, the overlay's word for the reputation (rep_level)."""
+    st = pos.get("standing")
+    return dict(pos, standing=dict(st, level=outrider.overlay.rep_level(st.get("rep")))) if st else pos
 
 
 def module_rank(item):
@@ -2858,15 +2982,15 @@ def prospect_content(v):
 
 def prospect_best(prospects):
     """The stint's best rock (plan 2026-11-06, part 3): the highest share of each mineral among the untouched rocks
-    (Remaining 100) of `prospects` ([[{mineral: %}, untouched]], as mining_stints keeps them), {mineral: %}; None when
+    (Remaining 100) of `prospects` ([[{mineral: %}, untouched, ts]], as mining_stints keeps them), {mineral: %}; None when
     no rock is untouched. Every mineral, not only the newest rock's: the page's combined call-out adds them up."""
     best = {}
     for p in prospects or []:
-        if not (isinstance(p, list) and len(p) == 2 and p[1] and isinstance(p[0], dict)):
+        if not (isinstance(p, list) and len(p) >= 2 and p[1] and isinstance(p[0], dict)):
             continue
         for k, v in p[0].items():
-            if isinstance(v, (int, float)) and v > best.get(k, 0):
-                best[k] = v
+            if isinstance(v, (int, float)) and round(v, 1) > best.get(k, 0):   # as the moment gives the newest rock's
+                best[k] = round(v, 1)
     return best or None
 
 
@@ -2961,7 +3085,7 @@ def carto_values(r, scanned, f, scan_state, map_state, odyssey=True):
         def price(bonus):
             body = dict(r["ed"], first_discovered=first_disc and bonus, first_mapped=first_map and bonus)
             return (outrider.unsold.body_value(body, False, False, odyssey),
-                    outrider.unsold.body_value(body, True, False, odyssey) if planet else None)
+                    outrider.unsold.body_value(body, True, True, odyssey) if planet else None)
         (scan_b, map_b), (scan_p, map_p) = price(True), price(False)
     else:   # Spansh's search-level estimates (scan, scan + map), no bonuses in them
         scan_b = scan_p = r.get("scan_value") or 0
@@ -3010,6 +3134,10 @@ HOTSPOT_MINERALS = ["Alexandrite", "Benitoite", "Bromellite", "Grandidierite",
                     "Low Temperature Diamonds", "Monazite", "Musgravite", "Painite", "Platinum",
                     "Rhodplumsite", "Serendibite", "Tritium", "Void Opal"]
 _MINERAL_BY_LOWER = {m.lower(): m for m in HOTSPOT_MINERALS} | {k.lower(): v for k, v in MINERAL_NAMES.items()}
+
+
+# ... and a hotspot's name back to its mineral's commodity id
+HOTSPOT_CIDS = {m: m.lower() for m in HOTSPOT_MINERALS} | {v: k.lower() for k, v in MINERAL_NAMES.items()}
 
 
 def mineral_name(k):
@@ -3363,6 +3491,10 @@ def carrier_seen(c, system, id64, ts, jumped=False):
         gone = bool(pl and pl.get("departure")) and ts_seconds(ts) > ts_seconds(pl["departure"]) + CARRIER_SETTLE
     except (TypeError, ValueError):
         gone = False
+    if pl and pl.get("departure") and (id64 != c.get("id64") and id64 == pl.get("id64") or jumped and not gone):
+        # the booked jump made: its departure starts the cooldown the Carrier tile counts down (the game writes nothing
+        # at its end; the author's 245 bookings after a jump came 296 s or more after the departure before)
+        c["jumped"] = {"departure": pl["departure"], "system": pl.get("system") or system}
     if id64 != c.get("id64"):
         note_carrier_move(c, id64)
         c.update(system=system, id64=id64, x=None, y=None, z=None, moved_ts=ts, planned=None)
@@ -3396,6 +3528,23 @@ def carrier_place(c, pos, locate, row=None, aboard=False):
     d = dist(pos, dict(zip("xyz", xyz))) if pos and pos.get("x") is not None and xyz[0] is not None else None
     return {"system": system, "id64": id64, "x": xyz[0], "y": xyz[1], "z": xyz[2], "source": source, "distance": d,
             "here": bool(pos and pos.get("id64") is not None and str(pos["id64"]) == str(id64))}
+
+
+def aged(moment, now=None):
+    """A payload's moment ({ts, ...}) with age_s, how long ago ts was by this PC's clock: the page puts it on its own (a
+    tablet's may be off it). None, or one without a readable ts, as it is."""
+    try:
+        return dict(moment, age_s=round(max(0.0, (time.time() if now is None else now) - ts_seconds(moment["ts"])), 1))
+    except (KeyError, TypeError, ValueError):
+        return moment
+
+
+EVERYTHING_DAYS = 3650   # the page's period "everything": no limit, however old (journals began in 2016, EDSM's logs earlier)
+
+
+def since_days(days):
+    """The journal timestamp `days` ago; "" (before every one) for "everything"."""
+    return "" if days >= EVERYTHING_DAYS else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
 
 
 def surface_m(lat1, lon1, lat2, lon2, radius):
@@ -3456,6 +3605,14 @@ def rig_full(rig, now):
         return False
 
 
+def remember_dismissed_plan(db, rc):
+    """The survey slot is cleared (✕ Clear, or finished and left): an EDDB2 flight plan in it is remembered (meta
+    eddb2_dismissed, live-only), so that plan, still active on the site, is offered again, never loaded by itself."""
+    plan = ((rc or {}).get("eddb2") or {}).get("plan") if isinstance((rc or {}).get("eddb2"), dict) else None
+    if plan:
+        meta_set(db, "eddb2_dismissed", plan)
+
+
 class Journals:
     # The reader's state, in three kinds (the review's #4, 2026-10-27; tests/test_state.py JournalsRegistry places every
     # attribute in one, or lists it as safe on a retry with the reason):
@@ -3476,6 +3633,7 @@ class Journals:
         # loading while start is the newer (see loading())
         ("game_load", "game_load", dict),
         ("docked", "docked", None),               # {station, type, services, market_id, ts} while docked
+        ("docked_ship", "docked_ship", None),     # the same, kept while a shuttle has taken you away from it
         ("jump_range", "jump_range", None),
         ("commander", "commander", None),         # {name, fid, credits (at the last LoadGame), login_ts, earned (exploration sales since)}
         ("materials", "materials", outrider.materials.new_state),
@@ -3491,6 +3649,7 @@ class Journals:
         # launch the journals never showed), the body you are at ({system, body_id, name, ts}), and your ship's
         # landing spot ({system, body_id, lat, lon, ts}): the surface map and the co-pilot's rig marking
         ("vehicle", "vehicle", None),
+        ("vehicle_parked", "vehicle_parked", None),   # the SRV left on the ground when you boarded the ship on foot (watch_surface)
         ("on_foot", "on_foot", None),             # {ts}: out of the ship, SRV and taxi since (track_foot; #23: on-foot kills)
         ("body_here", "body_here", None),
         # the body you were last at in a system ({system, body_id, name, ts}: ApproachBody, Touchdown, a SupercruiseExit
@@ -3515,13 +3674,14 @@ class Journals:
         ("mined_died", "mined_died", None),       # a death waiting for its Resurrect (note_mined): ts or None
         # the journal's commodity display names, learned (a cache, never cleared: a re-read only learns them again)
         ("commodity_names", "commodity_names", dict),
+        ("commodity_categories", "commodity_categories", dict),   # the rarer ones' (outrider.cargo.learn_categories), kept as the names are
         ("cmdrs_seen", "commanders_seen", dict),   # S9-S4: the commanders the journals have shown, as the database has it
     )
     # MEMORY: changed by handling lines, kept in memory only: checkpoint() / restore() copy each (a failed tick's retry
     # must not announce its moments twice). A latest value another line's handler reads as a guard belongs here too
     # ("overwritten by the retry" is not enough when it is read before the line that sets it comes round again).
     MEMORY = ("moment_seq", "moments", "last_heat", "life_support_off", "modules_off", "modules_off_at", "loadout_off_said",
-              "modules_left", "under_attack_at", "canopy_breached", "overheated", "nsp_drop",
+              "modules_left", "modules_listed", "under_attack_at", "canopy_breached", "overheated", "nsp_drop",
               "body_touched", "approached", "brief_key", "regions_said", "rings_said",
               "codex_said", "fss_signals_pending", "region_entered", "jumponium", "sale_run", "burst", "nsp_burst", "nsp_told",
               "docking_hold", "chat_seq", "chat", "shots_new", "_cmdrs_backfilled",
@@ -3576,7 +3736,9 @@ class Journals:
         # the Ship page's latched lights: modules left off until a tap or a Loadout {item: words}, the last UnderAttack's
         # seconds, a breached canopy (True), the last overheat's length in seconds
         self.modules_left, self.under_attack_at, self.canopy_breached, self.overheated = {}, None, False, None
+        self.modules_listed = set()   # of those, the ones a Loadout listed off (not repaired: a generator not recharging)
         self.nsp_drop = None   # a live visit to a notable stellar phenomenon {system, ts, entries, held} (note_screenshot)
+        self.nsp_hold = True   # whether a shot there before any scan waits for one: State.shots_step sets it
         # in memory only (a restart forgets them, which errs on the quiet side):
         self.body_touched = set()  # (system, body_id) touched down, disembarked or sampled on since arriving there
         self.approached = set()    # (system, body_id) briefed on approach this game session (once each)
@@ -3637,6 +3799,7 @@ class Journals:
         # reload(): the payload's commander_version, on which the page asks for the view's tab again. Only ever goes
         # up: a rolled-back tick that reads the lines again bumps it again, which only means one more read
         self.commander_version = 0
+        self.earnings_version = 0   # moves only with the lines Earnings reads (EARNINGS_EVENTS): its page asks again on it
         self.mining_version = 0   # moves with every change to a mining stint (the page's cue to read the hotspots again)
         # the live tail's quick scan (S18): per journal its last size and how many stats in a row found it unchanged;
         # `settled` the files unchanged for JOURNAL_SETTLE_STATS stats, which a quick scan does not stat again until
@@ -3682,6 +3845,7 @@ class Journals:
             self.modules_off[item] = words
             self.modules_off_at = t
             self.modules_left[item] = words
+            (self.modules_listed.add if known else self.modules_listed.discard)(item)
 
     def loadout_modules(self, ev, ts):
         """A live Loadout, the one place the game lists what is on: a module it lists on is not left off any more, and a
@@ -3830,6 +3994,7 @@ class Journals:
             meta_set(self.db, "highway", None)
             self._hw_rows = (None, [])
         else:
+            remember_dismissed_plan(self.db, rc)
             for table in ("riches_route", "riches_bodies", "riches_species", "trade_stops"):
                 self.db.execute(f"DELETE FROM {table}")
             meta_set(self.db, "riches", None)
@@ -4000,9 +4165,13 @@ class Journals:
         rc = meta_get(self.db, "riches")
         if not rc or survey_kind(kind_of(rc)).work != "trade" or rc.get("at") is None or rc.get("done_ts"):
             return
-        since = rc.get("since_ts") or rc.get("created_ts") or ""
-        if ts < since:
+        # never a line from before you came to this stop, or before the last one counted: a journal re-read replays the
+        # trades of an earlier visit to the same station (review 2026-12-23 #6)
+        if ts < max(rc.get("since_ts") or rc.get("created_ts") or "", rc.get("arrival_ts") or "", rc.get("trade_ts") or ""):
             return
+        line = self.line_source or f"{ts}|{ev.get('event')}|{ev.get('Type')}|{ev.get('Count')}"
+        if any(line in (d.get("lines") or []) for d in (rc.get("trade") or {}).values()):
+            return   # each journal line counts once, at whichever stop
         rows = self.riches_route(rc)
         i = rc["at"]
         if i >= len(rows):
@@ -4031,11 +4200,9 @@ class Journals:
             return
         done = rc.setdefault("trade", {}).setdefault(str(i), {})
         # the tonnes, not just the name: one tonne of a hundred ticked the commodity off and could end the route
-        # (Codex F4). Each journal line counts once: a re-read meets the same lines again
-        line = self.line_source or f"{ts}|{ev.get('event')}|{ev.get('Type')}|{ev.get('Count')}"
-        if line in done.setdefault("lines", []):
-            return
-        done["lines"].append(line)
+        # (Codex F4)
+        done.setdefault("lines", []).append(line)
+        rc["trade_ts"] = ts
         for k in ("sold", "bought"):
             done[k] = outrider.cargo.trade_counts(rows[i], done, k)
         key = "sold" if sold else "bought"
@@ -4048,8 +4215,8 @@ class Journals:
         rc = meta_get(self.db, "riches")
         if not rc or survey_kind(kind_of(rc)).work != "trade" or rc.get("at") is None or rc.get("done_ts"):
             return
-        if ts < (rc.get("since_ts") or rc.get("created_ts") or ""):
-            return
+        if ts < max(rc.get("since_ts") or rc.get("created_ts") or "", rc.get("arrival_ts") or "", rc.get("trade_ts") or ""):
+            return   # as trade_progress
         rows = self.riches_route(rc)
         i = rc["at"]
         done = (rc.get("trade") or {}).get(str(i))
@@ -4165,6 +4332,20 @@ class Journals:
                 m.update(health=1.0, ts=ts, boosts=0)
                 return True
         self.modules_touch(ts, fix)
+        self.note_repair(ts, items)
+
+    def note_repair(self, ts, items=None, health=1.0):
+        """Every module's repair since its ship's Loadout, for the Ship card's lowest module (State.ship_fit): `all_ts` a
+        repair of everything, `repaired` {item: health} one module's (an AFMU's, a station's). Fable round 14: the card
+        kept the Loadout's figure, the core record (modules_touch) holding only the core modules."""
+        rec = self.modules.get(str((self.ship or {}).get("ship_id")))
+        if not rec or ts < rec.get("ts", ""):
+            return
+        if items is None:
+            rec["all_ts"], rec["repaired"] = ts, {}
+        else:
+            rec["repaired"] = dict(rec.get("repaired") or {}, **{i: health for i in items})
+        meta_set(self.db, "modules", self.modules)
 
     def hull_repaired(self, ts):
         """Repair limpets: the journal does not say the new percentage (RepairDrone
@@ -4191,7 +4372,8 @@ class Journals:
             return False
         note_carrier_move(c, pl["id64"])
         c.update(system=pl.get("system"), id64=pl["id64"], x=None, y=None, z=None,
-                 moved_ts=pl["departure"], planned=None, assumed=True)
+                 moved_ts=pl["departure"], planned=None, assumed=True,
+                 jumped={"departure": pl["departure"], "system": pl.get("system")})
         meta_set(self.db, "carrier", c)
         return True
 
@@ -4240,6 +4422,7 @@ class Journals:
         self.cargo_version += 1
         self.carrier_version += 1
         self.commander_version += 1
+        self.earnings_version += 1
         self.data_seq += 1   # rolled-back rows: whatever was cached from them goes
         self.body_last_seq += 1   # body_last read back: the order's start may have gone back with it
         # a rolled-back tick's offsets went back: a file it read must be stat'd (and read) again, settled or not
@@ -4330,8 +4513,13 @@ class Journals:
                 self._newest_live[d] = paths[-1]
             newest = max(self._newest_live.values(), key=outrider.uploads.name_key) if self._newest_live else None
             who = self.file_commander(newest) if self.commander_filter and newest else None
+            if who is None and self.commander_filter and newest:
+                # the game just started: only its Fileheader is written, and NavRoute.json, Cargo.json and Status.json
+                # are still the last session's, so whoever played that is "who plays" until this one says
+                earlier = sorted(glob(os.path.join(glob_escape(os.path.dirname(newest)), "Journal.*.log")), key=outrider.uploads.name_key)
+                who = next((w for w in map(self.file_commander, earlier[-2:-6:-1]) if w), None)
             self.other_playing = (who[1] or who[0]) if who and not commander_matches(self.commander_filter, who) else None
-        skip = set()
+        skip, any_read = set(), False
         if quick:
             now = self.clock()
             if now >= self.full_check_at.get(d, 0):
@@ -4370,8 +4558,14 @@ class Journals:
                 read = max(0, self.offsets.get(path, start) - start)
                 # a file whose new bytes are only a line still being written (or cut short for good: a crash) was not
                 # touched: counted, it made the unsold estimate run again every 15 s for its life (review S1-B2)
+                if read:
+                    any_read = True
                 if read or commit_each:
                     yield path, read
+        if any_read:
+            self.close_old_stints()
+            if commit_each:
+                self.db.commit()
 
     def start_offset(self, path):
         """Where reading `path` starts: its own offset, or where another folder's copy of the same file was read
@@ -4513,13 +4707,17 @@ class Journals:
             self.end_nsp_drop()
         elif self.nsp_drop and name == "CodexEntry" and ev.get("SystemAddress") == self.nsp_drop["system"] and ev.get("EntryID") is not None:
             self.nsp_drop["entries"].append(ev["EntryID"])
+            self.release_nsp_held()   # the shots held for it go now, not at the visit's end (Fable round 14)
         if name in ("LoadGame", "Died", "Shutdown"):   # what was left off is for the next Loadout to say
             self.life_support_off, self.modules_off, self.loadout_off_said = None, {}, set()
             self.modules_left, self.under_attack_at, self.canopy_breached, self.overheated = {}, None, False, None
+            self.modules_listed = set()
         if name in ("Docked", "RepairAll"):
             self.canopy_breached = False
         if name in ("Disembark", "DropshipDeploy", "Embark", "LoadGame", "Resurrect", "Location"):
             self.track_foot(name, ev, ts)
+        if name == "Embark":
+            self.track_vehicle(name, ev, ts)   # back into the SRV
         if name in SALE_DOCK_EVENTS:
             self.note_sale_dock(name, ev, ts)
         if name in STATION_EVENTS:
@@ -4574,7 +4772,11 @@ class Journals:
                 self.hull = {"pct": round(ev["HullHealth"] * 100), "ts": ts}
                 meta_set(self.db, "hull", self.hull)
             if ev.get("MaxJumpRange") and ts >= (self.jump_range or {}).get("ts", ""):
-                self.jump_range = {"ly": ev["MaxJumpRange"], "ts": ts}
+                # a Loadout written in outfitting can leave a fitted booster out of its MaxJumpRange: the one rule for
+                # that is fleet_figures' (review 2026-12-23 #177: the live range was the booster's 10 ly short)
+                fig = fleet_figures(ev)
+                max_range, booster_ly = fig["max_range"], fig["booster_ly"]
+                self.jump_range = {"ly": max_range, "ts": ts}
                 meta_set(self.db, "jump_range", self.jump_range)
                 cap = ev.get("FuelCapacity") or {}
                 mods = ev.get("Modules") or []
@@ -4591,11 +4793,7 @@ class Journals:
                 mod_mass = {m["Slot"]: x["Value"] for m in mods if m.get("Slot")
                             for x in (m.get("Engineering") or {}).get("Modifiers") or []
                             if x.get("Label") == "Mass" and isinstance(x.get("Value"), (int, float))}
-                # a Guardian FSD booster adds a flat number of light years to every jump, while it is powered (one
-                # switched off in the right-hand panel adds nothing: Codex F3, as fsd.py's fitting already had it)
-                booster = next((re.search(r"size(\d)", m.get("Item", "").lower()) for m in mods
-                                if "guardianfsdbooster" in m.get("Item", "").lower() and m.get("On") is not False), None)
-                fit_key = [fsd, ev.get("UnladenMass") or 0, ev["MaxJumpRange"], bool(booster)]
+                fit_key = [fsd, ev.get("UnladenMass") or 0, max_range, bool(booster_ly)]
                 if self.ship and self.ship.get("ship_id") not in (None, ev.get("ShipID")):
                     # a different ship burns differently; its jumps count from the swap (None would count every
                     # FSD jump ever made as 'since the last scoop')
@@ -4611,11 +4809,11 @@ class Journals:
                 self.ship = {"name": str(ev.get("ShipName") or "").strip() or ev.get("Ship"), "type": ev.get("Ship"),
                              "ship_id": ev.get("ShipID"), "ident": ev.get("ShipIdent"), "fid": (self.commander or {}).get("fid"),   # whose (round 9)
                              "fuel_main": cap.get("Main"), "fuel_reserve": cap.get("Reserve"),
-                             "max_range": ev["MaxJumpRange"], "fsd_size": int(size.group(1)) if size else None,
+                             "max_range": max_range, "fsd_size": int(size.group(1)) if size else None,
                              # the fuel model's inputs (see fuel_model): the mass without fuel or cargo, the drive
                              "unladen": ev.get("UnladenMass"), "fsd": fsd, "max_fuel": max_fuel, "fsd_mods": fsd_mods,
                              "mod_mass": mod_mass,
-                             "booster_ly": GUARDIAN_BOOST.get(int(booster.group(1)), 0) if booster else 0,
+                             "booster_ly": booster_ly,
                              "fit_key": fit_key,
                              "rebuy": ev.get("Rebuy"), "hull_value": ev.get("HullValue"), "modules_value": ev.get("ModulesValue"),
                              "cargo_capacity": ev.get("CargoCapacity"),
@@ -4731,7 +4929,7 @@ class Journals:
                         meta_set(self.db, "hull", self.hull)
                     self.modules_repaired(ts)
             elif name == "MultiSellExplorationData":
-                self.add_earnings(ts, ev.get("TotalEarnings") or 0)
+                self.add_earnings(ts, ev.get("TotalEarnings") or 0, self.carto_station_price(ts, ev.get("TotalEarnings") or 0))
                 # one row per page (source): 'Sell all' writes several pages in the same second
                 self.note_sale_event(ts, "carto", ev.get("BaseValue"), ev.get("Bonus"), ev.get("TotalEarnings"),
                                      len(ev.get("Discovered") or []), 0)
@@ -4741,11 +4939,12 @@ class Journals:
                 for d in ev.get("Discovered") or []:
                     self.db.execute("INSERT INTO sales VALUES (?, ?, ?)",
                                     (d.get("SystemName"), ts, d.get("NumBodies")))
-            else:  # the pre-3.3 sale event: just a list of system names
-                self.add_earnings(ts, ev.get("TotalEarnings") or 0)
+            else:  # one system sold (and the only sale line before 3.3): just a list of system names
+                self.add_earnings(ts, ev.get("TotalEarnings") or 0, self.carto_station_price(ts, ev.get("TotalEarnings") or 0))
                 self.note_sale_event(ts, "carto", ev.get("BaseValue"), ev.get("Bonus"), ev.get("TotalEarnings"),
                                      len(ev.get("Systems") or []), 0)
                 self.new_sales.append((ts, "carto"))
+                self.note_sale(ts, carto=ev.get("TotalEarnings") or 0, systems=len(ev.get("Systems") or []))
                 self.note_live_sale(ts, "carto", carto=ev.get("TotalEarnings") or 0, systems=len(ev.get("Systems") or []))
                 for sysname in ev.get("Systems") or []:
                     self.db.execute("INSERT INTO sales VALUES (?, ?, NULL)", (sysname, ts))
@@ -4944,8 +5143,11 @@ class Journals:
             kind = ev.get("test") or outrider.pads.layout(ev.get("StationType"), station, ev.get("MarketID"))
             place = outrider.pads.where(kind, ev["LandingPad"])
             said = meta_get(self.db, "docking_said") or {"n": 0}
-            green = said["n"] % outrider.pads.GREEN_EVERY == 0   # the first of a session, then every 4th (the author)
-            meta_set(self.db, "docking_said", {"n": said["n"] + 1})
+            # the first at a starport of a session, then every 4th (the author): only a starport's words assume them, and
+            # a chat test uses none up
+            green = said["n"] % outrider.pads.GREEN_EVERY == 0
+            if place and place["map"]["kind"] == "starport" and not test:
+                meta_set(self.db, "docking_said", {"n": said["n"] + 1})
             d = {"pad": ev["LandingPad"], "station": station, "type": ev.get("StationType"), "market": ev.get("MarketID"),
                  "ts": ts, "layout": kind, "where": place and place["words"], "map": place and place["map"],
                  "test": bool(test)}
@@ -5210,6 +5412,8 @@ class Journals:
             if name in ("LaunchSRV", "LaunchVessel") and ev.get("PlayerControlled", True):   # the Nomad is a "vessel"
                 v = {"srv_type": (ev.get("SRVType") or ev.get("VesselType") or "").lower() or None,
                      "label": ev.get("SRVType_Localised") or ev.get("VesselType_Localised"), "ts": ts}
+            elif name == "Embark" and ev.get("SRV") and not v and own and self.fresh("vehicle_parked", ts, (self.vehicle_parked or {}).get("ts")):
+                v = dict(self.vehicle_parked, ts=ts) if self.vehicle_parked else None   # left on foot, for the ship
             elif name in ("DockSRV", "SRVDestroyed", "Died"):
                 v = None
             elif name == "Location":
@@ -5218,6 +5422,9 @@ class Journals:
             if v != self.vehicle:
                 self.vehicle = v
                 meta_set(self.db, "vehicle", v)
+            if self.vehicle_parked and (v or name in ("DockSRV", "SRVDestroyed", "Died", "Location")):
+                self.vehicle_parked = None
+                meta_set(self.db, "vehicle_parked", None)
         m = self.ship_marker
         if ts < (m or {}).get("ts", ""):
             return
@@ -5485,10 +5692,16 @@ class Journals:
     def end_nsp_drop(self):
         """A visit to a notable stellar phenomenon is over (back to supercruise, a jump, docked, the game left): the shots
         held for want of a codex entry go to the converter, as the first entry logged in the visit (none: not filed)."""
-        d, self.nsp_drop = self.nsp_drop, None
-        for shot in (d or {}).get("held") or []:
+        self.release_nsp_held()
+        self.nsp_drop = None
+
+    def release_nsp_held(self):
+        """The shots a visit held go to the converter, as its first entry logged (State.shot_subject; none: not filed)."""
+        d = self.nsp_drop or {}
+        held, d["held"] = d.get("held") or [], []
+        for shot in held:
             if d["entries"]:
-                shot["phen"] = list(d["entries"])   # the first Phenomena entry of the visit (State.shot_subject)
+                shot["phen"] = list(d["entries"][:1])   # the first Phenomena entry of the visit (State.shot_subject)
             self.shots_new.append(shot)
 
     def note_screenshot(self, ev, ts):
@@ -5518,9 +5731,14 @@ class Journals:
                                "heading": heading, "width": ev.get("Width"), "height": ev.get("Height"),
                                "cmdr": (self.commander or {}).get("name")}
         # at a notable stellar phenomenon, in space (no position): the codex entry logged there, the latest before the
-        # shot; none yet: held until the visit ends (end_nsp_drop), then the first one logged in it
+        # shot; none yet: held until the first one is logged (release_nsp_held), or the visit ends. Only when filing
+        # needs it (nsp_hold: codex folders, or {subject} in the file's name): otherwise it waited for nothing, its
+        # picture and the clipboard copy came on leaving, and a restart meanwhile lost it (Fable round 14)
         d = self.nsp_drop
         if d and lat is None and shot["system_id"] is not None and shot["system_id"] == d["system"]:
+            if not d["entries"] and not self.nsp_hold:
+                self.shots_new.append(shot)
+                return
             if not d["entries"]:
                 d["held"].append(shot)
                 return
@@ -5661,6 +5879,7 @@ class Journals:
         fighting or mining line into its login's row (mined: a MarketSell's mining income, note_mined's answer). Every
         line it is given moves commander_version."""
         self.commander_version += 1
+        self.earnings_version += name in EARNINGS_EVENTS
         keys = outrider.commander.FOLD_OF.get(name, ())
         if keys:
             # the place from journal-derived state replayed in order (pos, sale_dock), not self.docked: meta docked is
@@ -5752,7 +5971,7 @@ class Journals:
                 system = here_name(out["system"])
                 return {"id64": str(out["system"]), "system": system, "body": short_name(system, body) if body else None}
         else:
-            row = self.db.execute("SELECT system, system_name, ring FROM mining_stints WHERE open = 1 AND start_ts <= ? "
+            row = self.db.execute("SELECT system, system_name, ring FROM mining_stints WHERE open > 0 AND start_ts <= ? "
                                   "ORDER BY start_ts DESC LIMIT 1", (ts,)).fetchone()
             if row and row["system"] is not None:
                 return {"id64": str(row["system"]), "system": row["system_name"],
@@ -5809,6 +6028,8 @@ class Journals:
             c[key] = dict(c.get(key) or {}, **{k: v for k, v in ev.items() if k in RANK_KEYS})
             if name == "Promotion":     # a new rank starts at 0%
                 c["progress"] = dict(c.get("progress") or {}, **{k: 0 for k in ev if k in RANK_KEYS})
+            # each login's percentage since the last promotion, for the measured credits to the next rank (PARSER_VERSION 77)
+            c["rank_track"] = outrider.commander.rank_track(c.get("rank_track"), name, ev, ts)
         elif name == "Statistics":   # the History's career line and the Commander view's (its sections)
             meta_set(self.db, "statistics", dict({k: ev.get(k) or {} for k in outrider.commander.STAT_SECTIONS}, ts=ts))
             return
@@ -5826,7 +6047,7 @@ class Journals:
             self.moment("game_start", ts, cmdr=ev.get("Commander") or c.get("name") or "", ship=ship,
                         mode=ev.get("GameMode") or "", away=away_text(ts_seconds(ts) - ts_seconds(since)) if since else None)
             c.update(name=ev.get("Commander") or c.get("name"), fid=ev.get("FID") or c.get("fid"),
-                     credits=ev.get("Credits"), loan=ev.get("Loan"), login_ts=ts, earned=0,
+                     credits=ev.get("Credits"), loan=ev.get("Loan"), login_ts=ts, earned=0, sold=0,
                      mode=ev.get("GameMode"))
         self.commander = c
         self.cmdr_changed = True
@@ -5891,6 +6112,11 @@ class Journals:
         if market is not None and market != d.get("market_id"):
             return None, market, None
         return d.get("station"), d.get("market_id"), d.get("type")
+
+    def carto_station_price(self, ts, paid):
+        """What a cartographic sale paid, at a station's price: a fleet carrier (the player's own too) pays
+        CARRIER_UC_SHARE of it, and the journal records what it paid."""
+        return paid / CARRIER_UC_SHARE if self.sale_place(ts)[2] == "FleetCarrier" else paid
 
     def note_sale_event(self, ts, kind, base, bonus, total, systems, species, x5_check=None, market=None):
         """A sale's sale_events row (one per journal line: source), with where you were docked and the ship flown."""
@@ -6017,9 +6243,13 @@ class Journals:
         line = outrider.cargo.carrier_fold(cid, events, markets, counts)["lines"].get(commodity)
         return line["count"] if line else 0
 
-    def add_earnings(self, ts, amount):
+    def add_earnings(self, ts, amount, station_price=None):
+        """What a sale paid since the login (earned), and the same at a station's price (sold: This session's found
+        takes it from the unsold estimate, which is a station's price; a fleet carrier pays CARRIER_UC_SHARE of it,
+        Fable round 14)."""
         c = self.commander
         if c and amount and ts >= c.get("login_ts", ""):
+            c["sold"] = int(c.get("sold", c.get("earned") or 0) + (amount if station_price is None else station_price))
             c["earned"] = (c.get("earned") or 0) + int(amount)
             self.cmdr_changed = True
             meta_set(self.db, "commander", c)
@@ -6033,8 +6263,12 @@ class Journals:
         one, per mineral (prospect_best; None for the first), for the page's "the best yet this stint"."""
         db = self.db
         row = db.execute("SELECT * FROM mining_stints WHERE open = 1 ORDER BY start_ts DESC LIMIT 1").fetchone()
+        opened = 1
         if row and ts < row["start_ts"]:
-            return   # older than the open stint (a legacy folder read late)
+            # older than the open stint (a legacy folder read late): a stint of its own, open = 2 while it is read, so
+            # yours stays the one under way (review 2026-12-23 #22: every older stint was thrown away)
+            opened = 2
+            row = db.execute("SELECT * FROM mining_stints WHERE open = 2 AND start_ts <= ? ORDER BY start_ts DESC LIMIT 1", (ts,)).fetchone()
         ring = name in ("SupercruiseExit", "Location") and ev.get("BodyType") == "PlanetaryRing"
         if name in MINING_CLOSE or name in ("SupercruiseExit", "Location"):
             relog = bool(row and name == "Location" and ring and ev.get("Body") == row["ring"])
@@ -6042,11 +6276,14 @@ class Journals:
                 return   # a relog in the same ring (the rocks respawned): the same stint
             drop = relog and db.execute("SELECT hotspot FROM mining_hotspot_drops WHERE system=? AND body_id=? AND start_ts=?",
                                         (row["system"], row["body_id"], row["start_ts"])).fetchone()
+            relog_of = row["start_ts"] if row else None
             if row:
                 self.mining_close(row, ts)
                 row = None
-            if name == "Died":
-                self.recap_mark = ts   # S21: no recap of what a death ended (a dock after the respawn says nothing of it)
+            if name == "Died" and ts > (self.recap_mark or ""):
+                # S21: no recap of what a death ended (a dock after the respawn says nothing of it). Only forward: a
+                # re-read replays every old death, and the kept mark went back to the last one (Fable round 14)
+                self.recap_mark = ts
                 meta_set(self.db, "recap_mark", ts)
             elif name in MINING_RECAP_ON:
                 self.mining_recap(name, ts)
@@ -6055,11 +6292,20 @@ class Journals:
             system = ev.get("SystemAddress")
             ship = self.ship if ts >= (self.ship or {}).get("ts", "") else {}   # a legacy line older than it: not known (L3)
             ship = ship or {}
+            mark = relog and db.execute("SELECT hotspot, spot FROM mining_marks WHERE system=? AND start_ts=?", (system, relog_of)).fetchone()
+            # and the one you said it was: once, when the login is first read. A re-read would go by today's marks, and bring
+            # back one you took off (review 2026-12-25 #2)
+            if relog and ts > (meta_get(db, "mining_carried") or ""):
+                meta_set(db, "mining_carried", ts)
+                if mark:
+                    db.execute("INSERT OR IGNORE INTO mining_marks VALUES (?, ?, ?, ?)", (system, ts, *mark))
             if drop:   # back in the same ring after a long break: still the hotspot you dropped on
                 db.execute("INSERT OR REPLACE INTO mining_hotspot_drops VALUES (?, ?, ?, ?)", (system, ev.get("BodyID"), ts, drop[0]))
-            db.execute("INSERT OR REPLACE INTO mining_stints VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, '[]', '{}', 0, 0, 0, 0, 1)",
+            db.execute("INSERT OR REPLACE INTO mining_stints (start_ts, system, system_name, ring, body_id, ship_id, ship, ship_type, last_ts, "
+                       "prospects, refined, motherlodes, cracked, prospectors, collectors, open, cores) "
+                       "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '{}', 0, 0, 0, 0, ?, '[]')",
                        (ts, system, ev.get("StarSystem"), ev.get("Body"), ev.get("BodyID"), ship.get("ship_id"),
-                        ship.get("name"), ship.get("type"), ts))
+                        ship.get("name"), ship.get("type"), ts, opened))
             if live_event(ts) and name == "SupercruiseExit":
                 d = (self.status_json or {}).get("destination") or {}
                 m = RING_HOTSPOT.search(str(d.get("Name") or "")) if d.get("System") == system and d.get("Body") == ev.get("BodyID") else None
@@ -6075,15 +6321,20 @@ class Journals:
             return
         if name == "MiningRefined" and self.vehicle and ts >= (self.vehicle.get("ts") or ""):
             return   # the SRV's refinery: surface mining, not the ring's
-        fields = {"last_ts": ts}
+        fields, cores = {"last_ts": ts}, json.loads(row["cores"] or "[]")
         if name == "ProspectedAsteroid":
-            mats = {outrider.cargo.cid(m.get("Name")): round(float(m.get("Proportion") or 0), 1)
-                    for m in ev.get("Materials") or [] if isinstance(m, dict) and m.get("Name")}
+            shares = {outrider.cargo.cid(m.get("Name")): float(m.get("Proportion") or 0)
+                      for m in ev.get("Materials") or [] if isinstance(m, dict) and m.get("Name")}
+            mats = {k: round(v, 1) for k, v in shares.items()}
             untouched = (ev.get("Remaining") or 0) >= 100
             earlier = json.loads(row["prospects"] or "[]")
-            fields["prospects"] = json.dumps(earlier + [[mats, int(untouched)]])
+            kept = {k: round(v, 2) for k, v in shares.items()}
+            fields["prospects"] = json.dumps(earlier + [[kept, int(untouched), ts]])
             if ev.get("MotherlodeMaterial"):
-                fields["motherlodes"] = (row["motherlodes"] or 0) + 1
+                got = outrider.mining.core_found(cores, outrider.cargo.cid(ev["MotherlodeMaterial"]), ts,
+                                                 again=bool(kept) and any(p[0] == kept for p in earlier))
+                fields["cores"] = json.dumps(got)
+                fields["motherlodes"] = (row["motherlodes"] or 0) + len(got) - len(cores)
             if live_event(ts):
                 lode = ev.get("MotherlodeMaterial")
                 self.moment("prospect", ts, materials=mats, names={k: self.mineral_name(k) for k in mats}, untouched=untouched,
@@ -6095,8 +6346,10 @@ class Journals:
             t = outrider.cargo.cid(ev.get("Type"))
             got[t] = got.get(t, 0) + 1
             fields["refined"] = json.dumps(got)
+            fields["cores"] = json.dumps(outrider.mining.core_ton(cores, t, ts))
         elif name == "AsteroidCracked":
             fields["cracked"] = (row["cracked"] or 0) + 1
+            fields["cores"] = json.dumps(outrider.mining.core_cracked(cores, ts))
         elif name == "LaunchDrone":
             kind = {"Prospector": "prospectors", "Collection": "collectors"}.get(ev.get("Type"))
             if not kind:
@@ -6120,6 +6373,11 @@ class Journals:
             self.db.execute("UPDATE mining_stints SET open=0, end_ts=? WHERE start_ts=?",
                             (min(ts, row["last_ts"] or ts) if row["last_ts"] else ts, row["start_ts"]))
         self.mining_version += 1
+
+    def close_old_stints(self):
+        """The older stints (open = 2) an old folder's journals ended in, closed once they are read."""
+        for row in self.db.execute("SELECT * FROM mining_stints WHERE open = 2").fetchall():
+            self.mining_close(row, row["last_ts"] or row["start_ts"])
 
     def mining_recap(self, name, ts):
         """Round 10's S21: leaving the system (a jump) or docking after mining in it, a live `mining_recap` moment: the
@@ -6149,13 +6407,15 @@ class Journals:
         meta_set(self.db, "recap_mark", ts)
         cid, top = refined.most_common(1)[0]
         seconds = sum(max(0, ts_seconds(r["end_ts"] or r["last_ts"] or r["start_ts"]) - ts_seconds(r["start_ts"])) for r in rows)
+        cores = [c for r in rows for c in json.loads(r["cores"] or "[]") if c[2]]
         rocks = prospect_best([p for r in rows for p in json.loads(r["prospects"] or "[]")])
         bk = (cid if cid in rocks else max(rocks, key=rocks.get)) if rocks else None
         self.moment("mining_recap", ts, system=str(pos["id64"]), system_name=pos.get("name") or "",
                     ring=short_name(pos.get("name") or "", ring or ""), tons=tons, seconds=round(seconds),
                     motherlodes=sum(r["motherlodes"] or 0 for r in rows), stints=len(rows),
                     top=[cid, self.mineral_name(cid), refined[cid]], how="dock" if name == "Docked" else "jump",
-                    best=[bk, self.mineral_name(bk), rocks[bk]] if bk else None)
+                    best=[bk, self.mineral_name(bk), rocks[bk]] if bk else None,
+                    cracked=len(cores), core_tons=sum(c[3] for c in cores))
 
     def note_station(self, name, ev, ts):
         """A station's name by its market (the stations table): where you docked, and the station a shipyard or outfitting
@@ -6181,7 +6441,10 @@ class Journals:
             if name == "Undocked" and not ev.get("Taxi") and not ev.get("Multicrew"):
                 self.trade_left_stop(ev, ts)   # a trade stop left with part of its trades made
                 self.limpet_check(ts)          # a mining ship leaving without limpets (Settings → Mining)
-            at = ev.get("MarketID") if name == "Docked" and not ev.get("Taxi") and not ev.get("Multicrew") else None
+            ride = ev.get("Taxi") or ev.get("Multicrew")
+            # a shuttle back to where your ship stands is as good as a dock (handle_ship puts `docked` back after this)
+            ship_at = (self.docked or self.docked_ship or {}).get("market_id")
+            at = ev.get("MarketID") if name == "Docked" and (not ride or ship_at == ev.get("MarketID")) else None
             # an older dock read late (a legacy folder imported after the live one) must not move it back
             if self.fresh("cargo_dock", ts) and at != self.cargo_dock:
                 self.cargo_dock = at
@@ -6260,6 +6523,9 @@ class Journals:
                 m = json.load(f)
         except (OSError, ValueError):
             return False
+        if isinstance(m, dict) and isinstance(m.get("Items"), list) and outrider.cargo.learn_categories(self.commodity_categories, m["Items"]):
+            meta_set(self.db, "commodity_categories", self.commodity_categories)
+            self.cargo_version += 1
         c = self.carrier or {}
         if not isinstance(m, dict) or m.get("StationType") != "FleetCarrier" or m.get("MarketID") is None \
                 or m.get("MarketID") != c.get("id") or not isinstance(m.get("Items"), list) \
@@ -6300,6 +6566,7 @@ class Journals:
             item = re.sub(r"^\$|_name;$", "", str(ev.get("Module") or "").lower())
             if isinstance(ev.get("Health"), (int, float)):
                 self.modules_touch(ts, lambda m: m["item"] == item and (m.update(health=ev["Health"], ts=ts, boosts=0) or True))
+                self.note_repair(ts, [item], ev["Health"])
             if live_event(ts):   # the AFMU switches its module off itself and leaves it off (in game, 2026-11-09)
                 self.module_left_off(item, module_words(item, ev.get("Module_Localised")), ts)
             return
@@ -6369,19 +6636,27 @@ class Journals:
             # still means you have left it.
             if name == "Undocked" and self.docked and ev.get("StationName") == self.docked.get("station") \
                     and self.fresh("docked", ts, self.docked.get("ts")):
-                self.docked = None
+                self.docked_ship, self.docked = self.docked, None   # your ship still stands there
+                meta_set(self.db, "docked_ship", self.docked_ship)
                 meta_set(self.db, "docked", None)
+            elif name == "Docked" and self.docked is None and ev.get("MarketID") is not None and self.docked_ship and \
+                    ev["MarketID"] == self.docked_ship.get("market_id") and self.fresh("docked", ts, self.docked_ship.get("ts")):
+                self.docked = self.docked_ship   # back where your ship is: the same docking, not a new one
+                meta_set(self.db, "docked", self.docked)
             return
         # an older dock or undock read after newer ones (a legacy folder imported late, or a re-read: meta docked is
         # kept through it) does not change the docked state; an older Docked at your carrier still tells its services
         docked_fresh = name not in ("Docked", "Undocked") or self.fresh("docked", ts, (self.docked or {}).get("ts"))
         if name == "Undocked" and not docked_fresh:
             return
+        if name in ("Docked", "Undocked") and docked_fresh and self.docked_ship:   # your own ship moved, or a login said where it is
+            self.docked_ship = None
+            meta_set(self.db, "docked_ship", None)
         if name == "Undocked":
             # the page's undock alert keys on this, not on Status.json (which reads 'not docked' on foot)
             d = self.docked or {}
             self.moment("undocked", ts, station=ev.get("StationName") or d.get("station") or "", dock_ts=d.get("ts"),
-                        has_uc=bool(d.get("has_uc")), has_vista=bool(d.get("has_vista")))
+                        has_uc=bool(d.get("has_uc")), has_vista=bool(d.get("has_vista")), type=d.get("type"))
             self.docked = None
             meta_set(self.db, "docked", None)
             return
@@ -6720,8 +6995,18 @@ class Journals:
                              is_main = CASE WHEN excluded.first_ts < first_ts THEN excluded.is_main ELSE is_main END,
                              was_discovered = CASE WHEN excluded.first_ts < first_ts THEN excluded.was_discovered ELSE was_discovered END,
                              was_mapped = CASE WHEN excluded.first_ts < first_ts THEN excluded.was_mapped ELSE was_mapped END,
-                             was_footfalled = CASE WHEN excluded.first_ts < first_ts THEN excluded.was_footfalled ELSE was_footfalled END,
-                             bio_x5 = CASE WHEN excluded.first_ts < first_ts THEN excluded.bio_x5 ELSE bio_x5 END,
+                             -- WasFootfalled only from a Scan that has it (older journals lack it): the first one, or a
+                             -- later "nobody" (a later "somebody" may be you, so it stays not known)
+                             was_footfalled = CASE WHEN excluded.was_footfalled IS NULL AND excluded.first_ts < first_ts
+                                     AND was_footfalled = 1 THEN NULL   -- an older first scan read late: that "somebody" may be you
+                                 WHEN excluded.was_footfalled IS NULL THEN was_footfalled
+                                 WHEN excluded.first_ts < first_ts OR (was_footfalled IS NULL AND excluded.was_footfalled = 0)
+                                 THEN excluded.was_footfalled ELSE was_footfalled END,
+                             bio_x5 = CASE WHEN excluded.was_footfalled IS NULL AND excluded.first_ts < first_ts
+                                     AND was_footfalled = 1 THEN NULL
+                                 WHEN excluded.was_footfalled IS NULL THEN bio_x5
+                                 WHEN excluded.first_ts < first_ts OR (was_footfalled IS NULL AND excluded.was_footfalled = 0)
+                                 THEN excluded.bio_x5 ELSE bio_x5 END,
                              first_ts = min(first_ts, excluded.first_ts)""",
                         (system, ev["BodyID"], ev["BodyName"], int(record["main"]),
                          flag("WasDiscovered"), flag("WasMapped"), ff, ts, undisc, x5))
@@ -6878,7 +7163,10 @@ class Journals:
             prev = prev_json or {}
             flags = st.get("Flags") if isinstance(st.get("Flags"), int) else 0
             # in the SRV (the Nomad counts as one) or a fighter, Fuel and Cargo are the vehicle's: keep the ship's
-            away = "SRV" if flags & FLAG_IN_SRV else "fighter" if flags & FLAG_IN_FIGHTER else None
+            # and in a shuttle or another commander's ship, theirs (Flags2 bits 1 and 2)
+            flags2 = st.get("Flags2") if isinstance(st.get("Flags2"), int) else 0
+            away = "SRV" if flags & FLAG_IN_SRV else "fighter" if flags & FLAG_IN_FIGHTER else \
+                "shuttle" if flags2 & 2 else "another commander's ship" if flags2 & 4 else None
             vehicle_fuel = None
             if away:   # the vehicle's own tank (an SRV's fuel is all in its reservoir)
                 vehicle_fuel = round((fuel.get("FuelMain") or 0) + (fuel.get("FuelReservoir") or 0), 2) if fuel else None
@@ -7110,30 +7398,32 @@ def with_codex_species(groups, seen):
     """Groups with the species your codex entry on this body names in place of the guess (the author, 2026-10-23: a
     composition scan from the ship logs the codex entry, "Bacterium Vesicula - Red", long before a sample says it, and
     the guess still named another species and colour): that species alone, its value, its colour; `seen` marks it.
-    `seen`: {genus: (species name, codex entry name)} (State.codex_species_seen's, for one body); a genus you sampled
-    there is the caller's to leave out (its run says the species already)."""
+    `seen`: {genus: (species name, codex entry name[, its code])} (State.codex_species_seen's, for one body); a genus
+    you sampled there is the caller's to leave out (its run says the species already). `variant_code`: the entry's code,
+    which finds the body's codex row in any game language (review round 13 W: by the English name, a German game's
+    entry was never matched and showed twice)."""
     out = []
     for g in groups:
         hit = seen.get(g["genus"]) if seen else None
         if not hit:
             out.append(g)
             continue
-        name, entry = hit
+        name, entry, code = (tuple(hit) + (None,))[:3]
         v = outrider.bio.species_value(name) if outrider.bio else None
         cand = [c for c in g.get("species") or [] if (c.get("name") or "").lower() == name.lower()] or [{"name": name, "value": v}]
         out.append(dict(g, best=cand[0]["name"], value=v or g.get("value"), min_value=v or g.get("min_value"), species=cand,
-                        variants=[entry], variant=entry, seen=True, unruled=False))
+                        variants=[entry], variant=entry, variant_code=code, seen=True, unruled=False))
     return out
 
 
 def codex_species_seen(db, id64):
-    """{body_id: {genus: (species, codex entry name in English)}}: the species your organic codex entries in system id64 name,
-    per body (with_codex_species); the latest entry of a genus on a body wins."""
+    """{body_id: {genus: (species, codex entry name in English, its code)}}: the species your organic codex entries in
+    system id64 name, per body (with_codex_species); the latest entry of a genus on a body wins."""
     out = {}
     for r in codex_en(db):   # by the entry's code in any language (review round 9: only English rows counted)
         sp = r["sp"]
         if r["system"] == id64 and r["body_id"] is not None and r["organic"] and sp and sp.get("genus"):
-            out.setdefault(r["body_id"], {})[sp["genus"]] = (sp["name"], r["en"])   # English: what the runs compare (round 10 B3)
+            out.setdefault(r["body_id"], {})[sp["genus"]] = (sp["name"], r["en"], r["code"])   # English: what the runs compare (round 10 B3)
     return out
 
 
@@ -7362,13 +7652,13 @@ def own_firsts(db, id64, system):
 def firsts_body_value(row, mapped):
     """What a body on the rescan checklist pays (an own_firsts row with its own_bodies record as body_record), as
     top_finds and lost_bodies value it: outrider.unsold.body_value with the first-discovery and first-mapped bonuses you
-    earned there, without the efficiency bonus. 0 with no scan record (or no outrider.unsold)."""
+    earned there, a map taken as an efficient one. 0 with no scan record (or no outrider.unsold)."""
     raw = row["body_record"] if "body_record" in row.keys() else None
     rec = json.loads(raw) if raw else {}
     if not outrider.unsold or not rec.get("ed"):
         return 0
     body = dict(rec["ed"], first_discovered=row["was_discovered"] == 0, first_mapped=row["was_mapped"] == 0)
-    return outrider.unsold.body_value(body, mapped, False, True)
+    return outrider.unsold.body_value(body, mapped, True, True)
 
 
 def firsts_recovery(disc, disc_states, mapped, map_states, losses, system=None):
@@ -7510,7 +7800,10 @@ def import_items(text, required, what, header):
         delim = ";" if ";" in head and "," not in head else ","
         decimal_comma = delim == ";"
         reader = csv.reader(io.StringIO(text), delimiter=delim)
-        cols = [c.strip().lower() for c in next(reader)]
+        try:
+            cols = [c.strip().lower() for c in next(reader)]
+        except csv.Error as e:   # as for the rows below
+            raise ValueError(f"not a CSV file Outrider can read (line {reader.line_num}: {e})") from None
         missing = [c for c in required if c not in cols]
         if missing:
             raise ValueError(f"no {', '.join(missing)} column (Outrider's CSV export starts {header})")
@@ -8300,6 +8593,14 @@ def bio_guess_seen(r, star, genera, ctx, seen):
         groups = sorted(with_seen_genera(groups, seen), key=lambda g: g["genus"] not in seen)[:r["bio"]]
     groups = with_codex_species(groups, seen)
     return (sum(g.get("value") or 0 for g in groups) or None), groups
+
+
+def maybe_groups(groups, possible):
+    """The genera a body without a DSS could have besides the guessed ones (`groups`, as many as its signals): the rest
+    of `possible` (every genus the rules allow, as Here's options list them), the guesses being no likelier when values
+    tie. For the codex marks a DSS would settle (the leaving summary's and Left behind's maybe_new / maybe_galaxy)."""
+    guessed = {g["genus"] for g in groups}
+    return [g for g in possible if g["genus"] not in guessed]
 
 
 def bio_options(r, star=None, ctx=None, known=(), mark=None, fix=None):
@@ -9495,10 +9796,13 @@ class State:
         self.nsp_report_key, self.nsp_report_task = None, None   # the arrival the phenomena line was looked up for, its ask
         self.shots_cfg = dict(outrider.screenshots.DEFAULTS)   # [screenshots] (run() sets it; Settings applies it at once)
         self.shots_queue, self.shots_task = [], None   # shots waiting for the converter, its task (one at a time)
+        self.shots_stop = threading.Event()   # Outrider is stopping: the shot waited for is given up, the one converting ends
         self.shots_current = None   # the shot being converted now: out of the queue, not yet recorded (the backlog skips it)
         self.shots_last = None     # the last conversion: {ok, ts, full, subject, error} (Settings and the card)
         self._sights = (None, [], {})      # (meta sights' checked, entries, by id64): read again when a check stored new ones
         self.reported_seen = None  # the overlay_detail key of the last look that found no life
+        self._speech_error = False   # the lines file's error as last said in the log (False: none looked at yet)
+        self._brief_tasks = {}      # key -> a lookup a voice answer or a tool may have stopped waiting for (brief_wait)
         self.records_version = 0   # bumped by each on-demand Spansh records fetch (ensure_records): in the detail keys
         # id64 -> (when, has a record, its search record {body_count, updated_at, x, y, z} or None): Spansh asked about
         # the game's route hops and the Plotted Route pane's (in memory only)
@@ -9625,6 +9929,7 @@ class State:
         self.counts_version = 0     # bumps with every Recount (the carrier's fold is cached on it and carrier_version)
         self._carrier_fold = (None, None)   # (key, outrider.cargo.carrier_fold's answer)
         self._carrier_k = (None, None)      # (key, carrier_burn_factor's answer)
+        self._galaxy_carrier = (None, None)  # (key, galaxy_carrier's answer)
         # leaving_summary per system: id64 -> (key, answer); the key is (Journals.data_seq, where the system is,
         # bio_rules_gen). The payload asks for it on every poll with a target set (S17)
         self._leaving = {}
@@ -9754,6 +10059,8 @@ class State:
         self.riches_task = None
         self.carrier_trip_plotting = None   # #19: {state, from, to, started, error} of the last carrier trip plot
         self._pin_seen = None   # #16: (the active pin's id, the distance band said last)
+        self._pins_at = set()   # ids of pins made (or reset) where you were, not left since: no arrival yet
+        self._pin_left = None   # the active pin just left so: its bands are taken back while you move away
         self.pins_version = 0   # every pin change, anywhere (the payload's pins.v: other windows ask for the list again)
         self._pin_key = None    # #16: the guidance last sent (the page hears of a change)
         self.carrier_trip_task = None
@@ -9773,18 +10080,39 @@ class State:
         self.inara_sent = outrider.inara.Sent(meta_get(db, "inara_sent") if isinstance(meta_get(db, "inara_sent"), dict) else {},
                                               save=lambda data: meta_set(self.db, "inara_sent", data))
         self.uploads_hub = outrider.uploads.UploadHub(db, {"eddn": self.eddn_build, "edsm": self.edsm_build,
-                                                           "inara": self.inara_build},
+                                                           "inara": self.inara_build, "eddb2": self.eddb2_build},
                                                       enabled=self.upload_queueing,
-                                                      holds={"edsm": outrider.edsm.hold, "inara": outrider.inara.hold},
-                                                      max_ages={"eddn": outrider.eddn.CATCHUP_MAX_S},
-                                                      idlers={"eddn": self.eddn_idle}, follow=self.upload_wanted,
-                                                      quiet={"eddn": outrider.eddn.quiet}, keep={"inara": self.inara_sent},
+                                                      holds={"edsm": outrider.edsm.hold, "inara": outrider.inara.hold,
+                                                             "eddb2": outrider.eddb2.hold},
+                                                      max_ages={"eddn": outrider.eddn.CATCHUP_MAX_S,
+                                                                "eddb2": outrider.eddb2.CATCHUP_MAX_S},
+                                                      idlers={"eddn": self.eddn_idle, "eddb2": self.eddb2_idle},
+                                                      follow=self.upload_wanted,
+                                                      quiet={"eddn": outrider.eddn.quiet, "eddb2": outrider.eddb2.quiet},
+                                                      keep={"inara": self.inara_sent},
                                                       save=lambda marks: meta_set(self.db, "upload_marks", marks))
         marks = meta_get(db, "upload_marks")   # how far each service has queued (live-only: a re-read keeps it)
         self.uploads_hub.marks = {k: v for k, v in marks.items() if isinstance(v, list)} if isinstance(marks, dict) else {}
         self.upload_senders["eddn"] = self.eddn_send
         self.upload_senders["edsm"] = self.edsm_send
         self.upload_senders["inara"] = self.inara_send
+        self.upload_senders["eddb2"] = self.eddb2_send
+        # EDDB2 (outrider/eddb2.py): the version check, stepping back for its own plugins, the live link, the flight
+        # plan offered or fetched (its ETag), the copies made; live_gen: bumped when the live link must reopen
+        self.eddb2 = {"supported": None, "check_at": None, "yield_to": None, "live": {"state": "off", "since": None, "error": None},
+                      "live_gen": 0, "offer": None, "etag": None, "copies": [], "next_plan": None,
+                      # other: the program whose reports EDDB2 uses instead (the player's choice there); used: what the
+                      # last events answer said of Outrider's
+                      "other": None, "used": None,
+                      # refused: the key EDDB2 answered 401 (nothing asks with it again until the player acts);
+                      # resync_due: tell EDDB2 where you are at the first status that lets Outrider report; plan_wait: no
+                      # look at the plan before this (one failed); etag_for: the dismissed plan the ETag was kept with
+                      "refused": None, "resync_due": True, "plan_wait": 0, "etag_for": None,
+                      # asked: plugin/status has answered (or failed) since wait_from; until then, at most
+                      # FIRST_STATUS_S, nothing is sent and no live link opens (EDDB2's own plugin may be reporting)
+                      "asked": False, "wait_from": time.time()}
+        self.eddb2_task = self.eddb2_live_task = None
+        self.eddb2_wake = None   # an asyncio.Event, made by start_uploads
         # S47: the backfill of EDSM's flight log, its own outbox service and gentle loop (edsm_bf_on: only while running)
         self.upload_senders["edsm_bf"] = self.edsm_bf_send
         self.edsm_bf_job = None       # the Check or the guard under way or last done: {kind, state, text, at, result?}
@@ -9811,6 +10139,7 @@ class State:
         self._rc_copied = (meta_get(db, "riches") or {}).get("arrival_ts")
         self._rc_open = (None, (None, []))   # riches_next_open's cache (S12)
         self._tc_said = collections.OrderedDict()   # S11: the wrong targets said, (route kind, id, next index, target)
+        self._tc_run_said = None   # the wrong system an auto-target run has just said itself (_autotarget_done)
         # the notices banner (S5a; run() gives it the board its start-up warnings went to) and Outrider's own log
         # (S5b: GET /api/serverlog; None when the streams are not teed, as in tests)
         self.notices = outrider.notices.Board(on_change=self.bump)
@@ -9830,6 +10159,7 @@ class State:
     def hide_secrets(self):
         """Keep the passwords and keys out of Outrider's log (outrider.serverlog.hide), the EDSM and Inara keys too."""
         keys = [a.get("key") for a in (*self.edsm_accounts().values(), *self.inara_accounts().values())]
+        keys.append(self.eddb2_account()["key"])
         outrider.serverlog.hide(self.password, (self.assistant or {}).get("api_key"), *keys)
 
     def bump(self):
@@ -9896,8 +10226,10 @@ class State:
             "route_lists": {"choices": self.route_lists(), "key": self.route_list_key()},
             "highway": self.highway_summary(),
             "dry_stretch": self.dry_stretch_summary(),   # S2: the last scoopable star before a stretch the fuel won't cover
-            "docking": self.docking_shown(),   # #3: the pad you were given (#12: where, its diagram), or why a station refused
+            "docking": aged(self.docking_shown()),   # #3: the pad you were given (#12: where, its diagram), or why a station refused
             "survey": self.survey_summary(),   # Road to Riches / Exomastery: the line under the tiles, as the Highway's
+            # Plot Route's "← destination" (S9-S33): the system targeted in the game, here so it moves with every target
+            "game_target": (lambda g: {"name": g["name"], "id": str(g["id64"])} if g and g.get("name") else None)(self.game_target()),
             "backup": dict(meta_get(self.db, "last_backup") or {}, running=bool(self.backup_task and not self.backup_task.done()),
                            every_days=BACKUP_EVERY_DAYS, keep=BACKUP_KEEP, restore=self.restore_command(None)),
             "last_session": self.last_session(),
@@ -9916,10 +10248,11 @@ class State:
             "modules": self.modules_summary(),
             "last_sale": self.journals.last_sale,
             # id: the exact id64 as a string (a JSON number above 2^53 loses digits in the browser), as rows have
-            "position": dict(pos, id=str(pos["id64"]), visits=self.visit_count(pos["id64"])) if pos else pos,
+            "position": dict(with_level(pos), id=str(pos["id64"]), visits=self.visit_count(pos["id64"])) if pos else pos,
             "previous": with_id(self.journals.prev),
             "commander": self.commander_summary(),
             "commander_version": self.journals.commander_version,   # the Commander view asks again when it moves
+            "earnings_version": self.journals.earnings_version,     # its Earnings tab on this instead
             "vouchers": outrider.commander.vouchers(self.journals.cmdr_view.get("vouchers")),   # S9: the Unsold tile's ⚖ line
             "materials": self.materials_summary(), "jump_range": jr["ly"] if jr else None,
             # the range with the fuel and cargo aboard now (the fuel model), None without the Loadout's mass
@@ -9927,7 +10260,7 @@ class State:
             "systems": self.systems_marked(),   # S20: the ✦/✪ judged against your codex as it is now
             "target": dict(with_id(self.current_target()), leaving=self.leaving_summary(pos["id64"]),
                            hop=self.target_hop(self.current_target())) if self.current_target() and pos else with_id(self.current_target()),
-            "arrival": self.arrival,
+            "arrival": aged(self.arrival),
             "scan_version": self.scan_version, "history_version": self.history_version, "left_seq": self.left_seq,
             # the body the suggested order starts from moved (an approach, a drop at a star): Here's key (review round 11 A)
             "body_seq": self.journals.body_last_seq,
@@ -9945,7 +10278,7 @@ class State:
             # the last Docked event's ts even while Status.json says you are not docked (out in the SRV at a
             # planetary port): a page that baselines then must not take the same dock as new when you board
             "docked_ts": (self.journals.docked or {}).get("ts"),
-            "defaults": {"unsold_warn": UNSOLD_WARN, "unsold_urgent": UNSOLD_URGENT, "bio_min": BIO_MIN, "sounds": SOUNDS_DEFAULT,
+            "defaults": {"unsold_warn": UNSOLD_WARN, "unsold_urgent": UNSOLD_URGENT, "bio_min": BIO_MIN, "bio_species_min": BIO_SPECIES_MIN, "bio_min_footfall": BIO_MIN_FOOTFALL, "sounds": SOUNDS_DEFAULT,
                          "body_highlight": BODY_HIGHLIGHT, "bio_highlight": BIO_HIGHLIGHT,
                          "max_include_bonus": MAX_INCLUDE_BONUS, "high_gravity": HIGH_GRAVITY, "module_warn": MODULE_WARN,
                          "speech_styles": list(SPEECH_STYLES), "speech_profanity": SPEECH_PROFANITY,
@@ -10064,6 +10397,14 @@ class State:
                         return {"error": why}, 400
                     notes += more
                 n += 1
+        now = {(s["section"], k["key"]): k["value"] for s in outrider.config_edit.entries(config_text(st), config_choices())
+               for k in s["keys"]}
+        for (sec, key), (secret, words) in SECRET_ADDRESSES.items():
+            to, was = str(changes.get(sec, {}).get(key) or "").strip(), str(now.get((sec, key)) or "").strip()
+            # an address this cannot read may still be one to the program that calls it: another place, too
+            if key in changes.get(sec, {}) and secret not in changes[sec] and now.get((sec, secret)) and to != was and \
+                    (url_origin(to) != url_origin(was) or url_origin(to) is None):
+                return {"error": f"[{sec}] {key}: type {words} again too, since it is sent to the new address"}, 400
         try:
             cfg = outrider.config_edit.tomllib.loads(text)
         except (outrider.config_edit.tomllib.TOMLDecodeError, ValueError) as e:
@@ -10092,6 +10433,9 @@ class State:
             os.replace(tmp, real)
         except OSError as e:
             return {"error": f"cannot write {path}: {e}"}, 500
+        if "radius" in changes.get("server", {}):   # it is the newer pick now: the Where tile's older one no longer wins
+            meta_set(self.db, "radius_choice", None)
+            self.db.commit()
         live = self.config_live(saved, [(sec, key) for sec, keys in changes.items() for key in keys])
         return {"ok": True, "path": path, "changed": n, "backup": real + ".bak" if existed or os.path.exists(real + ".bak") else None,
                 "restart": n > len(live), "live": live, **({"note": "; ".join(notes)} if notes else {})}, 200
@@ -10226,15 +10570,17 @@ class State:
             # said by the speaking window in place of its own hush news (the copilot's `hush`), so a time not offered
             # is heard with the three there are, not only captioned
             action = "say"
-        elif cmd == "unhush":
+        elif cmd == "unhush":   # with a hush running its end is announced (onHush), so only a caption; else it is said
+            words, action = ("Voice back on.", "caption") if self.hush_info() else ("The voice is not hushed.", "say")
             self.set_hush("off")
-            words, action = "Voice back on.", "caption"
         elif cmd == "nearest_dock":   # D4: a place further than [highway] voice_plot_ly gets a neutron route plotted there
             words, place = await outrider.ask.nearest_dock(get, text)
             plot = self.voice_plot(place)
             words = f"{words} {plot}" if plot else words
-        elif cmd:   # left_behind filters at the server's thresholds (never a browser's: DESIGN_NOTES)
-            words = await outrider.ask.fixed_answer(cmd, get, text=text, limits=(BODY_HIGHLIGHT, BIO_MIN))
+        elif cmd:   # left_behind and whats_left filter at the server's thresholds, the bio ones and Codex finds count as the PC page set them
+            words = await outrider.ask.fixed_answer(cmd, get, text=text,
+                                                    limits=(BODY_HIGHLIGHT, *self.bio_levels(), self.codex_counts(),
+                                                            self.bio_footfall()))
         elif self.assistant.get("enabled"):
             matched, trace = "ai", {"rounds": 0, "tools": []}
             try:
@@ -10551,7 +10897,8 @@ class State:
         if st.get("live") and st.get("flags") is not None and not st["flags"] & FLAG_IN_SRV and \
                 st["flags"] & FLAG_IN_MAIN_SHIP and j.vehicle and not (st.get("flags2") or 0) & 1 and \
                 self._settled_after(st.get("ts"), j.vehicle.get("ts")):
-            j.vehicle = None
+            j.vehicle_parked, j.vehicle = j.vehicle, None   # or it was left on foot and still stands there: an Embark says
+            meta_set(self.db, "vehicle_parked", j.vehicle_parked)
             meta_set(self.db, "vehicle", None)
             wrote = True
         j.end_burst(now)
@@ -10581,7 +10928,7 @@ class State:
                     way = which_way(surface_bearing(h["lat"], h["lon"], rig["lat"], rig["lon"]), h.get("heading"))
                     j.moment("rig_leash", iso_ts(now), n=rig["n"], dist=round(d), lost=False, way=way,
                              text=f"Rig {rig['n']} is {d / 1000:.1f} kilometres away, {way}; it is lost at {RIG_LOST_M / 1000:g}.")
-                elif d < RIG_WARN - 200 and level:
+                elif d < max(RIG_WARN - 200, RIG_WARN * 0.8) and level:   # (200 m under a rig_warn of 150 was never)
                     self._rig_leash[rig["id"]] = 0   # back in range: warn again next time
         wrote |= self.note_location(h)
         if wrote:
@@ -10621,17 +10968,22 @@ class State:
                 del j.modules_left[item]
 
     def ship_fit(self):
-        """What the current ship's latest Loadout says: {lowest: the lowest module health in percent, shields: fitted}.
-        From fleet_loadouts, which keeps the line whole; read again only when a new Loadout came."""
+        """What the current ship's latest Loadout says: {lowest: the lowest module health in percent, shields: fitted},
+        with the repairs since (Journals.note_repair). From fleet_loadouts, which keeps the line whole; read again only
+        when a new Loadout or a repair came."""
         ship = self.journals.ship or {}
-        key = (ship.get("ship_id"), ship.get("ts"))
+        rec = self.journals.modules.get(str(ship.get("ship_id"))) or {}
+        fixed = (rec.get("all_ts"), tuple(sorted((rec.get("repaired") or {}).items())))
+        key = (ship.get("ship_id"), ship.get("ts"), fixed)
         if key != self._fit[0]:
             row = self.db.execute("SELECT loadout FROM fleet_loadouts WHERE ship_id=?", (key[0],)).fetchone()
             try:
                 mods = json.loads(row[0]).get("Modules") or [] if row else []
             except (TypeError, ValueError, AttributeError):
                 mods = []
-            health = [m["Health"] for m in mods if isinstance(m.get("Health"), (int, float))]
+            fix = dict(fixed[1])
+            health = [fix.get(str(m.get("Item") or "").lower(), 1.0 if fixed[0] else m["Health"])
+                      for m in mods if isinstance(m.get("Health"), (int, float))]
             self._fit = (key, {"lowest": int(min(health) * 100) if health else None,
                                "shields": not mods or any("shieldgenerator" in str(m.get("Item")).lower() for m in mods)})
         return self._fit[1]
@@ -10650,13 +11002,18 @@ class State:
         j, st = self.journals, self.shown_status()
         live, fit = bool(st.get("live")), self.ship_fit()
         flags = (st.get("flags") or 0) if live else 0
-        danger = bool(flags & outrider.panel.FLAG_IN_DANGER)
+        # the alarm's flag only in the ship, as module_watch takes it (Fable round 14: in the SRV it read "live")
+        danger = bool(flags & outrider.panel.FLAG_IN_DANGER and flags & FLAG_IN_MAIN_SHIP)
         alarm, attacked = j.life_support_off, j.under_attack_at
         life = None if not alarm else "live" if danger else "listed" if alarm["known"] else None
-        rest = [w for i, w in sorted(j.modules_left.items(), key=lambda kv: module_rank(kv[0])) if not i.startswith("int_shieldgenerator")]
+        # each name once (two shield boosters of different classes read "shield booster, shield booster": Fable round 14)
+        rest = list(dict.fromkeys(w for i, w in sorted(j.modules_left.items(), key=lambda kv: module_rank(kv[0]))
+                                  if not i.startswith("int_shieldgenerator")))
+        gens = [i for i in j.modules_left if i.startswith("int_shieldgenerator")]
         lights = outrider.panel.lights(
             flags, legal=st.get("legal") if live else None, settling=live and self.fsd_settling(now, st), life_support=life,
-            off_words=rest, shields_repaired=any(i.startswith("int_shieldgenerator") for i in j.modules_left), has_shields=fit["shields"],
+            off_words=rest, shields_repaired=any(i not in j.modules_listed for i in gens),
+            shields_listed=bool(gens) and all(i in j.modules_listed for i in gens), has_shields=fit["shields"],
             under_attack=attacked is not None and now - attacked < outrider.panel.UNDER_ATTACK_QUIET_S, canopy=j.canopy_breached,
             overheated=j.overheated)
         return {"live": live, "lights": lights, "oxygen_left": self.oxygen_left(now) if life == "live" else None, "pips": st.get("pips") if live else None,
@@ -10669,8 +11026,10 @@ class State:
         return bool(until) and now < until - AUTOTARGET_DANGER_WAIT + outrider.panel.PANEL_SETTLE_S
 
     def set_levels(self, body):
-        """POST /api/levels: the warning levels a desktop page saved (unsoldCfg, fuelJumps), which every tablet follows
-        (meta shared_levels, payload `levels`). False when the body is not that shape."""
+        """POST /api/levels: the warning levels a desktop page saved (unsoldCfg, fuelJumps, bioMinCfg, bioSpeciesMinCfg,
+        bioFootfallCounts, codexNewCounts), which every tablet follows (meta shared_levels, payload `levels`), the bio
+        ones and Codex finds count the overlay and the voice's answers too (bio_levels, bio_footfall, codex_counts). A null is "the config's". False when
+        the body is not that shape."""
         if not isinstance(body, dict) or not body or set(body) - set(SHARED_LEVELS):
             return False
         num = lambda v: v is None or (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e15)
@@ -10679,11 +11038,35 @@ class State:
             return False
         if "fuelJumps" in body and not (body["fuelJumps"] is None or num(body["fuelJumps"]) and body["fuelJumps"] <= 99):
             return False
+        if not all(num(body[k]) for k in ("bioMinCfg", "bioSpeciesMinCfg") if k in body):
+            return False
+        if not all(body[k] is None or isinstance(body[k], bool) for k in ("codexNewCounts", "bioFootfallCounts") if k in body):
+            return False
         self.levels = dict(self.levels, **body)
         meta_set(self.db, "shared_levels", self.levels)
         self.db.commit()
         self.bump()
         return True
+
+    def bio_levels(self):
+        """(bio_min, bio_species_min): what the PC page set (set_levels), else the config's [defaults]. The overlay and
+        the voice's answers judge bio by these, as the page does (issue #31: they read the config's alone)."""
+        lv = self.levels or {}
+        pick = lambda k, d: lv[k] if isinstance(lv.get(k), (int, float)) and not isinstance(lv.get(k), bool) else d
+        return pick("bioMinCfg", BIO_MIN), pick("bioSpeciesMinCfg", BIO_SPECIES_MIN)
+
+    def bio_footfall(self):
+        """Whether the bio levels count the first-footfall x5 (issue #34), as the PC page set it (set_levels'
+        bioFootfallCounts), else the config's bio_min_footfall. The overlay and the voice's answers follow it."""
+        v = (self.levels or {}).get("bioFootfallCounts")
+        return v if isinstance(v, bool) else BIO_MIN_FOOTFALL
+
+    def codex_counts(self):
+        """Codex finds count as the PC page set it (set_levels' codexNewCounts), else the config's codex_interesting:
+        a species or body new to your codex is worth stopping for whatever its value. The overlay and the voice's
+        answers follow it as the page does (the author, 2026-12-12: they read the config's alone)."""
+        v = (self.levels or {}).get("codexNewCounts")
+        return v if isinstance(v, bool) else CODEX_INTERESTING
 
     def panel_ack(self, which):
         """A tap on a latched light (or the Clear button, "all"): it goes out on every tablet. False for an unknown id."""
@@ -10718,8 +11101,8 @@ class State:
                 j.moment("life_support", iso_ts(now))
             j.life_support_off = dict(alarm, due=now + LIFE_SUPPORT_REPEAT_S, said=True) if danger else None
         if j.modules_off and now - j.modules_off_at >= MODULES_OFF_SETTLE_S:
-            words = [w for i, w in sorted(j.modules_off.items(), key=lambda kv: module_rank(kv[0]))
-                     if not (flags & FLAG_SHIELDS_UP and i.startswith("int_shieldgenerator"))]
+            words = list(dict.fromkeys(w for i, w in sorted(j.modules_off.items(), key=lambda kv: module_rank(kv[0]))
+                                       if not (flags & FLAG_SHIELDS_UP and i.startswith("int_shieldgenerator"))))
             j.modules_off = {}
             if words:
                 j.moment("modules_off", iso_ts(now), modules=words)
@@ -10727,27 +11110,29 @@ class State:
     def note_location(self, h):
         """Arrived at a targeted planetary mining location (Status.json Destination #index=N, in this system): your
         position becomes its marker LN on this body, the first time you are down there with it targeted, and again
-        at each landing of your ship with it targeted (where the ship set down is the location). True when stored."""
+        at each landing of your ship with it targeted (where the ship set down is the location). Only the one targeted
+        as you came down: another one locked while on the ground is somewhere else. True when stored."""
         st = self.journals.status_json or {}
         d = st.get("destination") if st.get("live") else None
         m = MINING_LOCATION_RE.search((d or {}).get("Name") or "")
-        landed = bool(h and h["flags"] & FLAG_LANDED and not h["flags"] & FLAG_IN_SRV)
-        if not landed:
-            self._location_landing = None
-        if not (m and h and d.get("System") == h["system"]):
-            return False
-        if d.get("Body") not in (None, h["body_id"]) and self.db.execute(
-                "SELECT 1 FROM own_bodies WHERE system=? AND body_id=?", (h["system"], d["Body"])).fetchone():
-            return False   # a location on another body of this system
+        if not h:
+            return False   # no position (the game closed, a menu): the landing under way stays
+        landed = bool(h["flags"] & FLAG_LANDED and not h["flags"] & FLAG_IN_SRV)
         if not (landed or h["flags"] & FLAG_IN_SRV or h["flags2"] & 1):
+            self._location_landing = None   # flying
             return False
-        idx = int(m.group(1))
-        key = (h["system"], h["body_id"], idx)
-        have = self.db.execute("SELECT 1 FROM mining_locations WHERE system=? AND body_id=? AND idx=?", key).fetchone()
-        if have and not (landed and self._location_landing != key):
+        key = None
+        if m and d.get("System") == h["system"] and not (d.get("Body") not in (None, h["body_id"]) and self.db.execute(
+                "SELECT 1 FROM own_bodies WHERE system=? AND body_id=?", (h["system"], d["Body"])).fetchone()):
+            key = (h["system"], h["body_id"], int(m.group(1)))   # not a location on another body of this system
+        here = self._location_landing
+        if here is None or here["on"] != (h["system"], h["body_id"]):   # just down: the one targeted now is this landing's
+            here = self._location_landing = {"on": (h["system"], h["body_id"]), "key": key, "ship": False}
+        if key is None or key != here["key"] or here["ship"]:
             return False
-        if landed:
-            self._location_landing = key
+        if not landed and self.db.execute("SELECT 1 FROM mining_locations WHERE system=? AND body_id=? AND idx=?", key).fetchone():
+            return False
+        here["ship"] = landed   # where the ship set down: once per landing
         self.db.execute("INSERT OR REPLACE INTO mining_locations VALUES (?, ?, ?, ?, ?, ?, ?)",
                         (*key, h["name"], h["lat"], h["lon"], st.get("ts")))
         return True
@@ -11000,7 +11385,9 @@ class State:
                                  (h["system"], h["body_id"])):
             if any(same(t, r) for r in done):
                 continue
-            sp = outrider.bio.species_by_name(t["name"]) if outrider.bio else None
+            # by its code first, so a game in another language finds it too (review round 13 Q: by the localised name
+            # it found nothing, so the row had no value and no "small")
+            sp = outrider.bio.species_of_entry(t["species"], t["name"]) if outrider.bio else None
             genus = (sp or {}).get("genus") or (t["name"] or "").split(" ")[0] or None
             need = outrider.bio.colony_distance(t["genus"], genus) if outrider.bio else None
             cur = bool(run and same(t, run))
@@ -11013,7 +11400,9 @@ class State:
                         "dist": round(surface_m(h["lat"], h["lon"], t["lat"], t["lon"], h["radius"])),
                         "bearing": round(bearing), "way": which_way(bearing, h.get("heading")),
                         "current": cur, "usable": usable, "code": t["species"], "variant": variant,
-                        "variant_code": t["variant"], "own_pic": own_pic(t["species"], t["variant"], variant)})
+                        "variant_code": t["variant"], "own_pic": own_pic(t["species"], t["variant"], variant),
+                        # its value (×1), for the legend's row and its "small" (the author, 2026-12-12)
+                        "value": outrider.bio.species_value((sp or {}).get("name") or t["name"]) if outrider.bio else None})
         return sorted(out, key=lambda t: t["dist"])
 
     # ---- commander, materials, fuel, carrier, current system ----
@@ -11334,7 +11723,7 @@ class State:
                                                 (run["system"], run["body_id"], run["species"]))]
         need = outrider.bio.colony_distance(pts[0]["genus"] if pts else None, run["genus_name"])
         # what the run pays, known from the first sample (S62): the species' value and the x5 first footfall apart,
-        # so the page and the overlay can say "1.0M (x5: 5.0M)"; run_elsewhere's value has the x5 folded in instead
+        # so the page and the overlay can say "1.0M (x5: 5.0M)"; run_elsewhere's the same way
         f = self.db.execute("SELECT bio_x5 FROM own_firsts WHERE system=? AND body_id=?", (run["system"], run["body_id"])).fetchone()
         out = {"genus": run["genus_name"], "species": run["species_name"], "samples": run["samples"], "need": need,
                "points": len(pts), "nearest": None, "to_go": None, "clear": None, "tag": None,
@@ -11354,8 +11743,9 @@ class State:
         return out
 
     def run_elsewhere(self, run):
-        """A sample run in progress on another body, for the on-body strip: what it is, where, and what it pays
-        (with the x5 first footfall)."""
+        """A sample run in progress on another body, for the on-body strip: what it is, where, and what it pays: the
+        species' own value and the body's x5 first footfall (`factor`) apart, as the run here (issue #34: the page's
+        reminder judges it at your species level with the x5 only when Count first footfall is on)."""
         body = self.db.execute("SELECT name FROM own_bodies WHERE system=? AND body_id=?", (run["system"], run["body_id"])).fetchone()
         where = self.locate(run["system"])
         sysname = where[0] if where else None
@@ -11364,7 +11754,7 @@ class State:
         return {"species": run["species_name"], "genus": run["genus_name"], "samples": run["samples"],
                 "body": short_name(sysname, body["name"]) if body and sysname else body["name"] if body else None,
                 "system": sysname if run["system"] != self.journals.pos["id64"] else None,
-                "value": v * (5 if f and f["was_footfalled"] == 0 else 1) if v else None}
+                "value": v or None, "factor": 5 if f and f["was_footfalled"] == 0 else 1}
 
     def on_body(self):
         """The body you are landed on, driving on or walking on (Status.json), else None. `docked`: docked at a planetary
@@ -11583,7 +11973,8 @@ class State:
                 "on_body": ob, "body": bodies.get(ob["body"]) if ob else None,
                 "sampling": self.sampling_summary() if ob else None,
                 "detail_ready": detail is not None, "leaving": (detail or {}).get("leaving"), "plan_first": self.plan_first_body(), "plan_skip": self.plan_skip_bodies(),
-                "value_now": (self.systems.get(pos["id64"]) or {}).get("value_now"),
+                # Nearby's row first, as the page; with a chosen centre it has none here
+                "value_now": (self.systems.get(pos["id64"]) or detail or {}).get("value_now"),
                 "destination": dest["name"] if dest else None,
                 "destination_ls": dest.get("dist_ls") if dest else None,
                 "this_session": self.this_session(), "last_session": self.last_session()}
@@ -11712,9 +12103,11 @@ class State:
             except (KeyError, TypeError, ValueError):
                 fresh = True
             if fresh:
-                p = outrider.overlay.system_panel(self.overlay_detail(pos["id64"]), pal, size["system"], BODY_HIGHLIGHT, BIO_MIN,
-                                                  codex=CODEX_INTERESTING, first=self.plan_first_body(),
-                                                  skip=self.plan_skip_bodies())
+                bio_min, species_min = self.bio_levels()
+                p = outrider.overlay.system_panel(self.overlay_detail(pos["id64"]), pal, size["system"], BODY_HIGHLIGHT, bio_min,
+                                                  codex=self.codex_counts(), first=self.plan_first_body(),
+                                                  skip=self.plan_skip_bodies(), species_min=species_min,
+                                                  footfall=self.bio_footfall())
                 if p:
                     out.append(p)
         # the Target panel: in your ship, not landed (landed, in the SRV or on foot the radar has the screen); docked
@@ -11732,13 +12125,16 @@ class State:
         # Now, condensed: anywhere in the system (docked as hide_docked says); every bio signal in the system: anywhere,
         # as the strip
         if cfg.get("now_panel") and pos:
-            p = outrider.overlay.now_panel(self.overlay_now_info(pos, now), pal, size["now"], BODY_HIGHLIGHT, BIO_MIN,
-                                           HIGH_GRAVITY, CODEX_INTERESTING)
+            bio_min, species_min = self.bio_levels()
+            p = outrider.overlay.now_panel(self.overlay_now_info(pos, now), pal, size["now"], BODY_HIGHLIGHT, bio_min,
+                                           HIGH_GRAVITY, self.codex_counts(), species_min=species_min,
+                                           footfall=self.bio_footfall())
             if p:
                 out.append(p)
         if cfg.get("bio_panel") and pos:
-            p = outrider.overlay.bio_panel(self.overlay_detail(pos["id64"]), pal, size["bio"], BIO_MIN, HIGH_GRAVITY,
-                                           CODEX_INTERESTING)
+            bio_min, species_min = self.bio_levels()
+            p = outrider.overlay.bio_panel(self.overlay_detail(pos["id64"]), pal, size["bio"], bio_min, HIGH_GRAVITY,
+                                           self.codex_counts(), species_min=species_min, footfall=self.bio_footfall())
             if p:
                 out.append(p)
         # the Surface radar's place: while docking the pad (#3, #12: PAD 34, where it is, its diagram, or why a station
@@ -11961,6 +12357,8 @@ class State:
         note = None
         if changes:
             self.overlay_cfg.update(changes)
+            if changes.get("enabled") is False and self.overlay_runner:
+                self.overlay_runner.forget()   # "switch the overlay off and on to try again": at once, not at its next look
             out, status = self.config_save({"overlay": changes})
             if status != 200:
                 note = f"in use until Outrider stops, but the config file could not keep it: {out.get('error')}"
@@ -12123,7 +12521,10 @@ class State:
                          notable=NOTABLE_PLANETS.get(rec.get("subtype")))
                 if rec.get("ed") and outrider.unsold:
                     m["base_value"] = outrider.unsold.body_value(dict(rec["ed"], first_discovered=False, first_mapped=False),
-                                                           True, False, True)
+                                                           True, True, True)
+                    # what it would pay you, your first-discovery / first-mapped bonuses in (said; base_value judges)
+                    m["bonus_value"] = outrider.unsold.body_value(dict(rec["ed"], first_discovered=rec.get("was_discovered") is False,
+                                                                       first_mapped=rec.get("was_mapped") is False), True, True, True)
                 if m["kind"] == "bio":
                     if m["system"] not in ctxs:
                         recs = [json.loads(r["record"]) for r in self.db.execute(
@@ -12137,6 +12538,10 @@ class State:
                                              star["star_class"] if star else None)
                     ctx, star = ctxs[m["system"]]
                     m["bio_value"], _ = bio_guess(dict(rec, bio=m.get("signals") or 1), star, None, ctx)
+                    # what it pays you is said with the first-footfall x5 (bio_value alone judges)
+                    f = self.db.execute("SELECT bio_x5 FROM own_firsts WHERE system=? AND body_id=?",
+                                        (int(m["system"]), m["body_id"])).fetchone()
+                    m["factor"] = 5 if f and f["bio_x5"] == 1 else 1
             if m["kind"] in self.MOMENT_EXTRA:
                 extra = self.moment_extra(m)
                 if extra is None:
@@ -12203,7 +12608,7 @@ class State:
             else:
                 extra.update(facts)
         elif kind == "mapped":
-            facts = self.mapped_facts(sid, m["body_id"])
+            facts = self.mapped_facts(sid, m["body_id"], m.get("probes") is None or m.get("target") is None or m["probes"] <= m["target"])
             if facts is None:
                 extra = None
             else:
@@ -12221,10 +12626,10 @@ class State:
         self._moment_extra[m["seq"]] = (key, extra)
         return extra
 
-    def mapped_facts(self, id64, body_id):
+    def mapped_facts(self, id64, body_id, efficient=True):
         """A planet just mapped, for the "mapped" call-out: its short name and what its data pays now it is mapped
-        (with its first-discovery and first-mapped bonuses, as Here prices it; the efficiency bonus stays out, as
-        in every estimate). None for a body nobody scanned or one that is not a planet."""
+        (with its first-discovery and first-mapped bonuses, as Here prices it; with the efficiency bonus when it
+        landed). None for a body nobody scanned or one that is not a planet."""
         row = self.db.execute("SELECT name, record FROM own_bodies WHERE system=? AND body_id=?", (id64, body_id)).fetchone()
         if not row:
             return None
@@ -12237,7 +12642,7 @@ class State:
         value = None
         if rec.get("ed") and outrider.unsold:
             value = outrider.unsold.body_value(dict(rec["ed"], first_discovered=bool(f and f["was_discovered"] == 0),
-                                              first_mapped=bool(f and f["was_mapped"] == 0)), True, False, True)
+                                              first_mapped=bool(f and f["was_mapped"] == 0)), True, efficient, True)
         return {"body": short_name(where[0], row["name"]) if where else row["name"], "value": value}
 
     def merged_records(self, id64):
@@ -12295,8 +12700,17 @@ class State:
         _, groups = bio_guess(rec, mr["star"], left, mr["ctx"]) if left else (None, [])
         groups = with_codex_species(groups, self.codex_species_seen(id64).get(body_id))   # a composition scan's species
         value = {g["genus"]: g.get("value") for g in groups}
+        # each one's codex marks, as the leaving summary's `left` (review round 13 D: the page called a species new to
+        # your codex "small" and said there was nothing worth staying for, while the plan still counted it)
+        by_genus = {g["genus"]: g for g in groups}
+        where = self.locate(id64) or ("", None, None, None)
+        region = outrider.bio.region_name(where[1], where[2], where[3]) if outrider.bio and where[1] is not None and groups else None
+        known_codex = codex_species(self.db, region) if region else None
+        known_all = codex_species_all(self.db) if groups else None
+        marks = lambda g: {"codex_new": bool(known_codex is not None and g in by_genus and codex_new_group(by_genus[g], known_codex)),
+                           "codex_galaxy": bool(known_all is not None and g in by_genus and codex_new_group(by_genus[g], known_all))}
         f = self.db.execute("SELECT 1 - bio_x5 AS was_footfalled FROM own_firsts WHERE system=? AND body_id=?", (id64, body_id)).fetchone()
-        return {"body": short, "partial": partial, "untouched": [{"genus": g, "value": value.get(g)} for g in left],
+        return {"body": short, "partial": partial, "untouched": [{"genus": g, "value": value.get(g), **marks(g)} for g in left],
                 "unidentified": 0 if genera else max(0, (rec.get("bio") or 0) - len(done | set(partial))),
                 "factor": 5 if f and f["was_footfalled"] == 0 else 1}
 
@@ -12369,7 +12783,7 @@ class State:
                     bio = {"body": r["name"], "value": val}
             if r["name"] in mapped or r.get("was_mapped") is True:
                 continue   # mapped by you, or (your scan says) by someone else: not pointed out (the author, 2026-10-09)
-            value = outrider.unsold.body_value(dict(r["ed"], first_discovered=False, first_mapped=False), True, False, True) \
+            value = outrider.unsold.body_value(dict(r["ed"], first_discovered=False, first_mapped=False), True, True, True) \
                 if r.get("ed") and outrider.unsold else r.get("value")
             worth.append({"body": r["name"], "subtype": r.get("subtype"), "terraformable": bool(r.get("terraformable")),
                           "notable": NOTABLE_PLANETS.get(r.get("subtype")), "value": value})
@@ -12440,9 +12854,16 @@ class State:
     def commander_profile(self):
         """GET /api/commander/profile."""
         v = self.journals.cmdr_view
-        return {"profile": outrider.commander.profile(self.journals.commander, meta_get(self.db, "statistics"), v.get("reputation"),
+        c = self.journals.commander or {}
+        sales = {}   # each sales career's sales since its first reading in this rank (outrider.commander.rank_rows)
+        for key, since in outrider.commander.rank_since(c.get("rank_track")).items():
+            kinds = outrider.commander.RANK_SALES[key]
+            sales[key] = [tuple(r) for r in self.db.execute(
+                f"SELECT ts, coalesce(total, 0) FROM sale_events WHERE kind IN ({','.join('?' * len(kinds))}) AND ts > ? ORDER BY ts",
+                (*kinds, since))]
+        return {"profile": outrider.commander.profile(c, meta_get(self.db, "statistics"), v.get("reputation"),
                                                       v.get("powerplay"), v.get("squadron"), self.commander_fleet(),
-                                                      v.get("stored_modules"))}
+                                                      v.get("stored_modules"), sales=sales)}
 
     def commander_inventory(self):
         """GET /api/commander/inventory."""
@@ -12474,7 +12895,10 @@ class State:
             return None
         drop = self.db.execute("SELECT hotspot FROM mining_hotspot_drops WHERE system=? AND body_id=? AND start_ts=?",
                                (row["system"], row["body_id"], row["start_ts"])).fetchone()
-        hotspot = drop["hotspot"] if drop else None
+        mark = self.db.execute("SELECT hotspot, spot FROM mining_marks WHERE system=? AND start_ts=?", (row["system"], row["start_ts"])).fetchone()
+        hotspot = mark["hotspot"] if mark else drop["hotspot"] if drop else None
+        spot = mark["spot"] if mark else None
+        spots = self.ring_spots(row["system"], row["ring"]).get(hotspot, 0) if hotspot else 0
         refined = json.loads(row["refined"] or "{}")
         tons = sum(refined.values())
         secs = (now or time.time()) - ts_seconds(row["start_ts"])
@@ -12486,13 +12910,23 @@ class State:
         count, cap = sum(v.get("count") or 0 for v in lines.values()) if lines else sc.get("count"), (j.ship or {}).get("cargo_capacity")
         free = max(0, cap - count) if isinstance(cap, (int, float)) and isinstance(count, (int, float)) else None
         held = sorted(((k, v.get("count") or 0) for k, v in lines.items() if k != "drones" and v.get("count")), key=lambda x: -x[1])[:3]
-        full_min = (0 if free == 0 else round(free * 60 / tph)) if tph and free is not None else None
+        full_min = (0 if free == 0 else max(1, round(free * 60 / tph))) if tph and free is not None else None
         ring = short_name(row["system_name"], row["ring"] or "")
         name = j.mineral_name(hotspot) if hotspot else "no hotspot" if hotspot == "" else None
         shown_name = overlay_text("no hotspot") if hotspot == "" else name
-        bits = [f"⛏ {ring}" + (f" · {shown_name}" if shown_name else "")]
+        bits = [f"⛏ {ring}" + (f" · {shown_name}{f' {spot}' if spot else ''}" if shown_name else "")]
         if tph:
             bits.append(f"{round(tph)} t/h")
+        cores = json.loads(row["cores"] or "[]")
+        if cores:   # core mining: from the first core found on
+            open_ = [c for c in cores if c[2]]
+            seen = max(len(cores), sum(1 for p in outrider.mining.rocks(json.loads(row["prospects"] or "[]")) if p[1]))
+            bits.append(overlay_text("cores {0}/{1} ({2} %)", len(cores), seen, round(len(cores) * 100 / seen)))
+            if open_:
+                last = max(open_, key=lambda c: c[2])
+                bits += [overlay_text("{0} cracked", len(open_)), f"{sum(c[3] for c in open_)} t"]
+                if last[0]:
+                    bits.append(overlay_text("last {0} {1} t", j.mineral_name(last[0]), last[3]))
         if free is not None:
             bits.append(overlay_text("hold {0:g}/{1:g} t", count, cap) +
                         (f" ({', '.join(f'{j.mineral_name(k)} {v}' for k, v in held)})" if held else ""))
@@ -12504,61 +12938,143 @@ class State:
         return {"start": row["start_ts"], "system": str(row["system"]), "ring": ring, "hotspot": hotspot, "hotspot_name": name, "tons": tons,
                 "tph": round(tph, 1) if tph else None, "count": count, "capacity": cap, "free": free,
                 "held": [[k, j.mineral_name(k), v] for k, v in held], "limpets": limpets, "full_min": full_min,
-                "limpets_synth": synth, "text": " · ".join(bits)}
+                "limpets_synth": synth, "text": " · ".join(bits),
+                # a ring with several hotspots of this mineral: how many, the one you said it is; your notes on them ("0":
+                # the only one, or no number said), written on Now too (ring_full: the note's own key)
+                "spots": spots, "spot": spot, "ring_full": row["ring"],
+                "spot_notes": {str(r["spot"]): r["note"] for r in self.db.execute(
+                    "SELECT spot, note FROM mining_notes WHERE system=? AND ring=? AND hotspot=?", (row["system"], row["ring"], hotspot))}
+                if hotspot else {}}
 
-    def mining_hotspots(self):
-        """GET /api/mining/hotspots (and CMDR → Sessions): your mining stints by ring and hotspot (mining B), oldest
-        stint first within each. A group's hotspot: the mineral's commodity id, "" for none (the drop was aimed at the
-        ring itself, or nothing), None for unknown (no live drop kept: older journals). Each group: stints, seconds
-        (drop to last activity), tons and refined {mineral: t}, by_ship [{id, name, type, tons, seconds}], motherlodes,
-        cracked, prospects [[{mineral: %}, untouched]] (the page rates them against your call-out's minerals), first
-        and last (the latest stint's start). last_end: the latest closed stint's end; open_stint {start, ship_id, tons,
-        seconds, refined, prospects (how many of `prospects`, at their end)}: the stint under way, so the page can tell
-        your record before it (the review's #9). per_ton: what your mined ore sold for, by mineral (mining_sales, your own
-        carrier left out); names: the minerals' display names."""
+    def ring_spots(self, system, ring):
+        """{commodity id: how many hotspots of it} of a ring (its full name) your DSS mapped; {} for one it did not."""
+        r = self.db.execute("SELECT hotspots FROM own_ring_signals WHERE system=? AND name=?", (system, ring)).fetchone()
+        return {HOTSPOT_CIDS.get(k, k.lower()): n for k, n in json.loads(r["hotspots"] or "{}").items()} if r else {}
+
+    def mining_trips(self):
+        """Every mining trip (a stint), oldest first: {system, system_name, ring (its full name), start, end, open, ship_id,
+        ship, ship_type, seconds (drop to last activity), tons, refined, motherlodes, cracked, prospectors, collectors,
+        hotspot, spot, guess (outrider.mining.place), marked (by you), note, counted (outrider.mining.rocks), cores
+        (outrider.mining.core_found)}."""
         db = self.db
         drops = {(r["system"], r["body_id"], r["start_ts"]): r["hotspot"] for r in db.execute("SELECT * FROM mining_hotspot_drops")}
-        groups, minerals = {}, set()
+        marks = {(r["system"], r["start_ts"]): (r["hotspot"], r["spot"]) for r in db.execute("SELECT * FROM mining_marks")}
+        notes = {(r["system"], r["ring"], r["hotspot"], r["spot"]): r["note"] for r in db.execute("SELECT * FROM mining_notes")}
+        out = []
         for r in db.execute("SELECT * FROM mining_stints ORDER BY start_ts"):
-            hs = drops.get((r["system"], r["body_id"], r["start_ts"]))
-            g = groups.setdefault((r["system"], r["ring"], hs), {
-                "system": str(r["system"]), "system_name": r["system_name"], "ring": short_name(r["system_name"], r["ring"] or ""),
-                "ring_full": r["ring"], "hotspot": hs, "stints": 0, "seconds": 0, "tons": 0, "refined": {}, "ships": {},
-                "motherlodes": 0, "cracked": 0, "prospects": [], "first": r["start_ts"], "last": r["start_ts"], "open": False,
-                "last_end": None, "open_stint": None})
-            refined = json.loads(r["refined"] or "{}")
+            refined, mark = json.loads(r["refined"] or "{}"), marks.get((r["system"], r["start_ts"]))
+            hotspot, spot, guess = outrider.mining.place(drops.get((r["system"], r["body_id"], r["start_ts"])), mark, refined)
             end = r["end_ts"] or r["last_ts"] or r["start_ts"]
-            secs = max(0, round(ts_seconds(end) - ts_seconds(r["start_ts"])))
-            tons = sum(refined.values())
+            out.append({"system": r["system"], "system_name": r["system_name"], "ring": r["ring"] or "", "start": r["start_ts"], "end": end,
+                        "open": r["open"], "ship_id": r["ship_id"], "ship": r["ship"], "ship_type": r["ship_type"],
+                        "seconds": max(0, round(ts_seconds(end) - ts_seconds(r["start_ts"]))), "tons": sum(refined.values()),
+                        "refined": refined, "motherlodes": r["motherlodes"] or 0, "cracked": r["cracked"] or 0,
+                        "prospectors": r["prospectors"] or 0, "collectors": r["collectors"] or 0, "hotspot": hotspot, "spot": spot,
+                        "guess": guess, "marked": bool(mark), "note": notes.get((r["system"], r["ring"], hotspot, spot or 0)),
+                        "counted": outrider.mining.rocks(json.loads(r["prospects"] or "[]")), "cores": json.loads(r["cores"] or "[]")})
+        return out
+
+    def mining_hotspots(self, trips=None):
+        """GET /api/mining/hotspots (and CMDR → Sessions): your mining trips by ring and hotspot (mining B), oldest
+        trip first within each. A group's hotspot: the mineral's commodity id, "" for none (the drop was aimed at the
+        ring itself, or nothing), None for unknown (no live drop kept: older journals), then split by `guess`, the mineral
+        refined the most; `spot`: which of the ring's same-mineral hotspots, as you marked it, or None; `mineral`: the one
+        its rocks are rated by (the hotspot's, else the guess, else the one refined the most); `note`: yours. Each group:
+        stints, seconds (drop to last activity), tons and refined {mineral: t}, by_ship [{id, name, type, tons, seconds}],
+        motherlodes, cracked, prospectors, prospects [[{mineral: %}, untouched]] (the page rates them against your
+        call-out's minerals; a rock prospected again in its trip counts as touched), trips [{start, end, open, ship, type,
+        seconds, tons, prospectors, marked, rocks: the mineral's share in each untouched one, rated: how many those are, cores: cores_shown}], first
+        and last (the latest stint's start). last_end: the latest closed stint's end; open_stint {start, ship_id, tons,
+        seconds, refined, prospects (how many of `prospects`, at their end), prospectors}: the stint under way, so the page
+        can tell your record before it (the review's #9). per_ton: what your mined ore sold for, by mineral (mining_sales,
+        your own carrier left out); names: the minerals' display names; spots: {system|ring: {mineral: hotspots}} of the
+        rings your DSS mapped (the choices for a trip); core_only: the minerals only cores give."""
+        groups, minerals, spots = {}, set(), {}
+        for t in self.mining_trips() if trips is None else trips:
+            ring = short_name(t["system_name"], t["ring"])
+            g = groups.setdefault((t["system"], t["ring"], t["hotspot"], t["spot"], t["guess"]), {
+                "system": str(t["system"]), "system_name": t["system_name"], "ring": ring, "ring_full": t["ring"],
+                "hotspot": t["hotspot"], "spot": t["spot"], "guess": t["guess"], "note": t["note"],
+                "stints": 0, "seconds": 0, "tons": 0, "refined": {}, "ships": {},
+                "motherlodes": 0, "cracked": 0, "prospectors": 0, "prospects": [], "trips": [], "first": t["start"],
+                "last": t["start"], "open": False, "last_end": None, "open_stint": None})
+            if f"{t['system']}|{t['ring']}" not in spots:
+                spots[f"{t['system']}|{t['ring']}"] = self.ring_spots(t["system"], t["ring"])
             g["stints"] += 1
-            g["seconds"] += secs
-            g["tons"] += tons
-            for k, v in refined.items():
+            for k in ("seconds", "tons", "motherlodes", "cracked", "prospectors"):
+                g[k] += t[k]
+            for k, v in t["refined"].items():
                 g["refined"][k] = g["refined"].get(k, 0) + v
                 minerals.add(k)
-            sh = g["ships"].setdefault(r["ship_id"], {"id": r["ship_id"], "name": r["ship"], "type": r["ship_type"], "tons": 0, "seconds": 0})
-            sh["tons"] += tons
-            sh["seconds"] += secs
-            g["motherlodes"] += r["motherlodes"] or 0
-            g["cracked"] += r["cracked"] or 0
-            prospects = json.loads(r["prospects"] or "[]")
-            g["prospects"] += prospects
-            minerals.update(k for mats, _ in prospects for k in mats)
-            g["last"] = r["start_ts"]
-            g["open"] = bool(r["open"])
-            if r["open"]:
-                g["open_stint"] = {"start": r["start_ts"], "ship_id": r["ship_id"], "tons": tons, "seconds": secs,
-                                   "refined": refined, "prospects": len(prospects), "cracked": r["cracked"] or 0}
+            sh = g["ships"].setdefault(t["ship_id"], {"id": t["ship_id"], "name": t["ship"], "type": t["ship_type"], "tons": 0, "seconds": 0})
+            sh["tons"] += t["tons"]
+            sh["seconds"] += t["seconds"]
+            g["prospects"] += outrider.mining.shown(t["counted"])
+            g["trips"].append(t)
+            minerals.update(k for p in t["counted"] for k in p[0])
+            g["last"] = t["start"]
+            g["open"] = t["open"] == 1   # 2: an old folder's, over long ago
+            if t["open"] == 1:
+                g["open_stint"] = {"start": t["start"], "ship_id": t["ship_id"], "tons": t["tons"], "seconds": t["seconds"],
+                                   "refined": t["refined"], "prospects": len(t["counted"]), "cracked": t["cracked"],
+                                   "prospectors": t["prospectors"]}
             else:
-                g["last_end"], g["open_stint"] = end, None
-        per_ton = {r[0]: round(r[1] / r[2]) for r in db.execute(
+                g["last_end"], g["open_stint"] = t["end"], None
+        for g in groups.values():
+            g["mineral"] = g["hotspot"] or g["guess"] or outrider.mining.most(g["refined"])
+            g["trips"] = [dict({k: t[k] for k in ("start", "end", "ship", "seconds", "tons", "prospectors", "marked")}, type=t["ship_type"],
+                               open=t["open"] == 1, rocks=outrider.mining.series(t["counted"], g["mineral"]),
+                               rated=sum(1 for p in t["counted"] if p[1]), cores=outrider.mining.cores_shown(t["cores"])) for t in g["trips"]]
+            minerals.update(c[0] for t in g["trips"] for c in t["cores"] if c[0])
+        minerals |= {k for x in spots.values() for k in x} | {g["mineral"] for g in groups.values() if g["mineral"]}
+        per_ton = {r[0]: round(r[1] / r[2]) for r in self.db.execute(
             "SELECT commodity, sum(mined_total), sum(mined_tons) FROM mining_sales WHERE own_carrier = 0 AND mined_tons > 0 "
             "GROUP BY commodity") if r[0] and r[2]}
         out = [dict(g, ships=sorted(g["ships"].values(), key=lambda x: -(x["tons"] / x["seconds"] if x["seconds"] else 0)))
                for g in groups.values()]
         out.sort(key=lambda g: g["last"], reverse=True)
-        return {"hotspots": out, "per_ton": per_ton,
+        return {"hotspots": out, "per_ton": per_ton, "spots": spots, "core_only": sorted(outrider.mining.CORE_ONLY),
                 "names": {k: self.journals.mineral_name(k) for k in minerals | set(per_ton)}}
+
+    def mining_post(self, body):
+        """POST /api/mining/hotspots: your word on a trip's hotspot, {action: "trip", system, start, hotspot (a commodity id,
+        "" for none, null: forget what you said), spot (1 up, or null)}, or a note on a hotspot, {action: "note", system,
+        ring (its full name), hotspot, spot, note ("" clears it)}. (answer, status): the record as GET gives it."""
+        bad = lambda msg: ({"error": msg}, 400)   # noqa: E731
+        hotspot, spot, system = body.get("hotspot"), body.get("spot"), str(body.get("system") or "")
+        if not re.fullmatch(r"\d{1,20}", system) or int(system) >= 2 ** 63:
+            return bad("system must be an id64")
+        if spot is not None and (isinstance(spot, bool) or not isinstance(spot, int) or not 1 <= spot <= outrider.mining.SPOTS_MAX):
+            return bad("spot must be a hotspot's number")
+        if hotspot is not None and hotspot != "" and hotspot not in HOTSPOT_CIDS.values():
+            return bad("not a hotspot's mineral")
+        if spot is not None and not hotspot:
+            return bad("a number needs its mineral")
+        if body.get("action") == "trip":
+            row = self.db.execute("SELECT start_ts FROM mining_stints WHERE system=? AND start_ts=?", (int(system), str(body.get("start")))).fetchone()
+            if not row:
+                return {"error": "no such mining trip"}, 404
+            if hotspot is None:
+                self.db.execute("DELETE FROM mining_marks WHERE system=? AND start_ts=?", (int(system), row["start_ts"]))
+            else:
+                self.db.execute("INSERT OR REPLACE INTO mining_marks VALUES (?, ?, ?, ?)", (int(system), row["start_ts"], hotspot, spot))
+        elif body.get("action") == "note":
+            note, ring = body.get("note"), body.get("ring")
+            if not isinstance(note, str) or not isinstance(ring, str) or not hotspot:
+                return bad("a note needs its ring, hotspot and text")
+            if not self.db.execute("SELECT 1 FROM mining_stints WHERE system=? AND ring=?", (int(system), ring)).fetchone():
+                return {"error": "no such ring in your mining"}, 404
+            key, note = (int(system), ring, hotspot, spot or 0), " ".join(note.split())[:outrider.mining.NOTE_MAX]
+            if note:
+                self.db.execute("INSERT OR REPLACE INTO mining_notes VALUES (?, ?, ?, ?, ?)", (*key, note))
+            else:
+                self.db.execute("DELETE FROM mining_notes WHERE system=? AND ring=? AND hotspot=? AND spot=?", key)
+        else:
+            return bad("action must be trip or note")
+        self.db.commit()
+        self.journals.mining_version += 1
+        self.bump()   # Now's line, the other windows and the overlay say it too
+        return self.mining_hotspots(), 200
 
     def commander_sessions(self, now=None):
         """GET /api/commander/sessions: the logins of the last 30 days with fighting or mining (play_activity), the
@@ -12567,9 +13083,15 @@ class State:
                  "combat": json.loads(r["combat"]) if r["combat"] else None, "mining": json.loads(r["mining"]) if r["mining"] else None}
                 for r in self.db.execute("SELECT * FROM play_activity WHERE (combat IS NOT NULL OR mining IS NOT NULL) "
                                          "AND login_ts >= ? ORDER BY login_ts DESC", (outrider.commander.sessions_since(now),)))
-        out = outrider.commander.sessions(rows)
+        out, trips = outrider.commander.sessions(rows), self.mining_trips()
+        # each login's rocks by hotspot, rated by its mineral (every login, not only those listed: a trip's own must be found)
+        logins = [r[0] for r in self.db.execute("SELECT login_ts FROM play_activity ORDER BY login_ts")]
+        spots = outrider.mining.session_hotspots([t for t in trips if t["end"] >= out[-1]["start"]], logins) if out else {}
+        for x in out:
+            if x["mining"]:
+                x["mining"]["hotspots"] = [dict(h, system=str(h["system"]), ring=short_name(h["system_name"], h["ring"])) for h in spots.get(x["start"], [])]
         return {"sessions": out, "totals": outrider.commander.totals(out), "max": outrider.commander.SESSIONS_MAX,
-                "days": outrider.commander.SESSIONS_DAYS, "hotspots": self.mining_hotspots()}
+                "days": outrider.commander.SESSIONS_DAYS, "hotspots": self.mining_hotspots(trips)}
 
     def commander_earnings(self, year=None, month=None):
         """GET /api/commander/earnings?year=&month=: what exploration, exobiology and mining paid in the period (all time,
@@ -12629,7 +13151,7 @@ class State:
             body = dict(rec["ed"], first_discovered=bool(f and f["was_discovered"] == 0),
                         first_mapped=bool(f and f["was_mapped"] == 0))
             t = per.setdefault(r["system"], [0, 0])
-            t[0] += outrider.unsold.body_value(body, (r["system"], r["body_id"]) in mapped, False, True)
+            t[0] += outrider.unsold.body_value(body, (r["system"], r["body_id"]) in mapped, True, True)
             t[1] += 1
         out = {name: {"id": str(i), "value": per[i][0], "bodies": per[i][1]} for name, i in ids.items() if i in per}
         self._sold_values = (key, out)
@@ -12875,6 +13397,8 @@ class State:
                 # when it last arrived somewhere new (the page's arrival alert), and whether that is only
                 # the booked jump's destination, not yet confirmed by the journal
                 "moved_ts": c.get("moved_ts"), "assumed": bool(c.get("assumed")),
+                # the last booked jump made {departure, system}: the tile's cooldown and the voice's "ready" count from it
+                "jumped": c.get("jumped"),
                 # decommissioning: {ts, refund, scrap_ts, done (scrap time passed)}, shown in red
                 "decommission": self.carrier_decommission(),
                 # only while tritium is on a sell order at your carrier (confirmed): else the tile is as before
@@ -12937,7 +13461,8 @@ class State:
                 "ls": row.get("ls") if row.get("id64") == id64 else None,
                 "services": sorted(services, key=outrider.dock.SERVICES.index),
                 "has_uc": "UC" in services, "has_vista": "Vista" in services, "suspended": paused, "planned": planned,
-                "fuel": sc.get("fuel"), "fuel_ts": sc.get("stats_ts"), "ts": sc.get("ts"), "moved_ts": sc.get("moved_ts")}
+                "fuel": sc.get("fuel"), "fuel_ts": sc.get("stats_ts"), "ts": sc.get("ts"), "moved_ts": sc.get("moved_ts"),
+                "jumped": sc.get("jumped")}
 
     def carrier_dock_rows(self):
         """(your carrier's, your squadron's) rows for the dock finder (outrider.dock.carrier_row through own_row and
@@ -13107,7 +13632,7 @@ class State:
         for i, x in st["lines"].items():
             order = st["orders"].get(i) or {}
             lines.append({"id": i, "name": self.commodity_name(i, st["names"]), "count": x["count"], "state": x["state"],
-                          "ts": x["ts"], "order": order.get("kind"),
+                          "category": outrider.cargo.category(i, j.commodity_categories), "ts": x["ts"], "order": order.get("kind"),
                           "moves": [outrider.cargo.move_text(m) for m in x["moves"]]})
         lines.sort(key=lambda x: (-x["count"], x["name"]))
         total, reported = outrider.cargo.carrier_total(st), outrider.cargo.carrier_reported(st)
@@ -13198,7 +13723,8 @@ class State:
         holding = [(outrider.cargo.spansh_name(names, x["name"], x.get("id")) or x["name"], x["count"]) for x in lines]
         own = next((x for x in ship["lines"] if x["id"] == i), None) if src == "ship" else None
         avg = own["avg"] if own and own.get("avg") else None
-        rows = outrider.cargo.market_rows(d.get("results"), name, mode, tons, holding=holding, avg=avg,
+        free = own["count"] - (own.get("priced") or 0) if avg else 0   # tons that cost nothing (mined, collected)
+        rows = outrider.cargo.market_rows(d.get("results"), name, mode, tons, holding=holding, avg=avg, free=free,
                                           laden=self.range_now() or (self.journals.ship or {}).get("max_range"), pad=pad)
         self.note_listed(rows)
         return {"commodity": name, "mode": mode, "tons": tons, "from": src, "where": where, "avg": avg,
@@ -13240,7 +13766,7 @@ class State:
             if legal and not name:
                 left.append({"name": x["name"], "tons": legal, "why": "no market data on Spansh"})
             elif legal:
-                lines.append((name, legal, x.get("avg")))
+                lines.append((name, legal, x.get("avg"), max(0, legal - (x.get("priced") or 0))))
         if not lines:
             return {"error": "nothing in the hold to sell", "left_out": left}, 409
         pad = ship.get("pad")
@@ -13250,11 +13776,11 @@ class State:
         # filled the 20 results, then were dropped, and pushed the stations out: review 8)
         order = "near" if sort == "near" else "price"
         bodies = [outrider.cargo.market_query(n, "sell", 1, ref, within=within, age_days=age, pad=pad, sort=order)
-                  for n, _, _ in asked]
+                  for n, *_ in asked]
         if carriers:
             fresh = max(1, min(age, outrider.cargo.HOLD_CARRIER_FRESH_S // 86400))
             bodies += [outrider.cargo.market_query(n, "sell", 1, ref, within=within, age_days=fresh, pad=pad,
-                                                   carriers="only", sort=order) for n, _, _ in asked]
+                                                   carriers="only", sort=order) for n, *_ in asked]
         got = await asyncio.gather(*(self.spansh.market_search(b) for b in bodies), return_exceptions=True)
         failed = [x for x in got if isinstance(x, BaseException)]
         for x in failed:
@@ -13268,7 +13794,7 @@ class State:
                                         laden=self.range_now() or (self.journals.ship or {}).get("max_range"),
                                         own_names=own, sort=sort, pad=pad)
         self.note_listed(rows)
-        return {"lines": [{"name": n, "tons": t, "avg": a} for n, t, a in lines], "asked": [n for n, _, _ in asked],
+        return {"lines": [{"name": n, "tons": t, "avg": a} for n, t, a, _free in lines], "asked": [n for n, *_ in asked],
                 "left_out": left, "sort": sort, "within": within, "age": age, "carriers": carriers, "pad": pad,
                 "pad_known": bool(pad), "where": ref.get("name"), "rows": rows, "names_missing": not names,
                 "partial": len(failed)}, 200
@@ -13535,12 +14061,18 @@ class State:
         """Visited systems within `radius` ly with work still to do: bodies not found after a honk, genera the
         DSS found but you never sampled, bio signals the FSS found on a body you never DSS'd (priced as
         leaving_summary prices them: genera None, an upper bound), unmapped planets with what mapping would add
-        (bonus-free). Batched queries over all candidates at once; the page applies your thresholds."""
+        (bonus-free). Batched queries over all candidates at once; the page applies your thresholds. Each species left
+        (`left`) and each body say whether it is new to your codex in that system's region (`codex_new`) or anywhere
+        (`codex_galaxy`), judged as the leaving summary judges them (its likeliest species and colour, your composition
+        scans' species), so a codex find under your levels still counts where codex finds count (the author,
+        2026-12-12: the voice's answer and the page's list dropped them)."""
         pos = self.journals.pos
         if not pos:
             return {"radius": radius, "systems": []}
-        # what can change it (S2-S1): scans and sales elsewhere (left_seq), a death (a run lost), where you are, the radius
-        key = (self.left_seq, self.db.execute("SELECT count(*) FROM deaths").fetchone()[0], pos["id64"], radius)
+        # what can change it (S2-S1): scans and sales elsewhere (left_seq), a death (a run lost), where you are, the radius,
+        # and your codex (its codex marks: an entry logged here can make a species elsewhere no longer new)
+        key = (self.left_seq, self.db.execute("SELECT count(*) FROM deaths").fetchone()[0], pos["id64"], radius,
+               tuple(self.db.execute("SELECT count(*), max(rowid) FROM codex").fetchone()))
         if getattr(self, "_left_key", None) == key:
             return self._left
         box = (pos["x"] - radius, pos["x"] + radius, pos["y"] - radius, pos["y"] + radius, pos["z"] - radius, pos["z"] + radius)
@@ -13572,6 +14104,10 @@ class State:
                 r["species_name"], variant_en(r["variant"], r["species"], r["variant_name"]) or r["species_name"])   # round 10 B3
         mapped = {(r["system"], r["body_id"]): (r["ts"], r["first_ts"])
                   for r in q("SELECT system, body_id, ts, first_ts FROM own_mapped WHERE system IN ({marks})")}
+        # the x5 first-footfall bonus per body (own_firsts.bio_x5, as the leaving summary's `factor`): the bio levels
+        # count it with Settings' "count first footfall" (issue #34); the values below stay bonus-free
+        x5 = {(r["system"], r["body_id"]): r["bio_x5"]
+              for r in q("SELECT system, body_id, bio_x5 FROM own_firsts WHERE system IN ({marks})")}
         # FSS bio signals (by body name, as own_signals keys them) and each system's latest star, for the bodies
         # nobody DSS'd: the leaving alert counts those, so the list does too
         signals = {(r["system"], r["name"]): r["bio"]
@@ -13579,6 +14115,13 @@ class State:
         stars = {r["id64"]: r["star_class"] for r in q("SELECT id64, star_class FROM jumps WHERE id64 IN ({marks}) ORDER BY ts")}
         # Spansh's cached records of the bodies you never scanned: a pre-Odyssey one may hide life (stale_bio_groups)
         spansh = {r["id64"]: r["summary"] for r in q("SELECT id64, summary FROM spansh_systems WHERE id64 IN ({marks})")}
+        # your codex, for the marks: by region (each system's own), anywhere, and the species your composition scans
+        # named on each body (codex_species_seen's, for every candidate in one pass over the codex)
+        known_all, known_in, seen_in = codex_species_all(self.db), {}, {}
+        for r in codex_en(self.db):
+            sp = r["sp"]
+            if r["system"] in cands and r["body_id"] is not None and r["organic"] and sp and sp.get("genus"):
+                seen_in.setdefault(r["system"], {}).setdefault(r["body_id"], {})[sp["genus"]] = (sp["name"], r["en"], r["code"])
         out = []
         for id64, c in cands.items():
             bs = bodies.get(id64, {})
@@ -13586,6 +14129,15 @@ class State:
             recs = {bid: json.loads(r["record"]) for bid, r in bs.items()}
             ctx = None
             old_data = None
+            region = outrider.bio.region_name(c["x"], c["y"], c["z"]) if outrider.bio and c["x"] is not None else None
+            if region and region not in known_in:
+                known_in[region] = codex_species(self.db, region)
+            seen = seen_in.get(id64, {})
+            # a species group's codex marks: new here (in the region) and new anywhere, as the leaving summary's
+            cx = lambda g: {"codex_new": bool(region and codex_new_group(g, known_in[region])),
+                            "codex_galaxy": codex_new_group(g, known_all)}
+            body_cx = lambda items: {"codex_new": any(u["codex_new"] for u in items),
+                                     "codex_galaxy": any(u["codex_galaxy"] for u in items)}
             if id64 in spansh:
                 base = json.loads(spansh[id64])
                 mine = {short_name(c["name"], r["name"]) for r in recs.values()}
@@ -13603,8 +14155,22 @@ class State:
                     continue
                 left = sorted(gs - done.get((sid, bid), set()))
                 if left and bid in bs:
+                    if ctx is None:
+                        ctx = bio_context(c["name"], list(recs.values()), c["x"], c["y"], c["z"], stars.get(id64),
+                                          h and h["body_count"], barycentre_axes(self.db, id64))
+                    guess = {g["genus"]: g for g in with_codex_species(bio_guess(recs[bid], stars.get(id64), left, ctx)[1],
+                                                                       seen.get(bid))}
+                    # each species at the body's likeliest, as the leaving summary prices it (the genus's best
+                    # species anywhere only when the rules name none: Fable round 14, the per-species minimum judged
+                    # Bacterium at 8.4M here and at 1M in Now); a run under way is `started`, which always counts
+                    runs = set(partial.get((sid, bid), {})) & set(left)
+                    values = [{"genus": g, "value": (guess[g].get("value") if g in guess and guess[g].get("value") is not None
+                                                     else outrider.bio.genus_value(g) if outrider.bio else None),
+                               **(cx(guess[g]) if g in guess else {"codex_new": False, "codex_galaxy": False})} for g in left]
                     bio.append({"body": short_name(c["name"], bs[bid]["name"]), "genera": left,
-                                "value": sum((outrider.bio.genus_value(g) or 0) if outrider.bio else 0 for g in left)})
+                                "value": sum(v["value"] or 0 for v in values),
+                                "left": [v for v in values if v["genus"] not in runs], **body_cx(values),
+                                "started": sorted(runs), "factor": 5 if x5.get((id64, bid)) == 1 else 1})
             for bid, rec in recs.items():
                 n_sig = signals.get((id64, rec.get("name")), 0)
                 part = partial.get((id64, bid), {})
@@ -13618,12 +14184,23 @@ class State:
                     ctx = bio_context(c["name"], list(recs.values()), c["x"], c["y"], c["z"], stars.get(id64),
                                       h and h["body_count"], barycentre_axes(self.db, id64))
                 groups = bio_left_groups(dict(rec, bio=n_sig), stars.get(id64), None, ctx, done_set | set(part),
-                                         codex_species_seen(self.db, id64).get(bid)) if n_left else []
+                                         seen.get(bid)) if n_left else []
                 # the runs under way at their species (as the leaving summary prices them), named
                 runs = with_codex_species(bio_guess(rec, stars.get(id64), sorted(part), ctx)[1], part) if part else []
                 more = [f"{n_left} more signal{'' if n_left == 1 else 's'}"] if part and n_left else []
+                # the other genera the signals could be, as the leaving summary's maybe_new / maybe_galaxy (2026-12-13)
+                maybe = maybe_groups(groups, with_codex_species(
+                    [g for g in bio_guess(dict(rec, bio=None), stars.get(id64), None, ctx)[1] if g["genus"] not in done_set | set(part)],
+                    seen.get(bid))) if n_left else []
+                mb = body_cx([cx(g) for g in maybe])
                 bio.append({"body": short_name(c["name"], bs[bid]["name"]), "genera": (sorted(part) + more) if part else None,
-                            "signals": n_left, "value": sum((g.get("value") or 0) for g in groups + runs)})
+                            "signals": n_left, "value": sum((g.get("value") or 0) for g in groups + runs),
+                            # per species, for the per-species minimum (issue #31): the runs under way always count
+                            "left": (items := [{"genus": g.get("genus"), "value": g.get("value"), **cx(g)} for g in groups]),
+                            "codex_new": body_cx(items)["codex_new"] or mb["codex_new"],
+                            "codex_galaxy": body_cx(items)["codex_galaxy"] or mb["codex_galaxy"],
+                            "maybe_new": mb["codex_new"], "maybe_galaxy": mb["codex_galaxy"], "started": sorted(part),
+                            "factor": 5 if x5.get((id64, bid)) == 1 else 1})
             judge = None
             for bid, r in bs.items():
                 rec = recs[bid]
@@ -13635,7 +14212,7 @@ class State:
                     if judge(*m)[0] != "lost":
                         continue
                 plain = dict(rec["ed"], first_discovered=False, first_mapped=False)
-                inc = outrider.unsold.body_value(plain, True, False, True) - outrider.unsold.body_value(plain, False, False, True)
+                inc = outrider.unsold.body_value(plain, True, True, True) - outrider.unsold.body_value(plain, False, False, True)
                 maps.append({"body": short_name(c["name"], r["name"]), "subtype": rec.get("subtype"),
                              "terraformable": bool(rec.get("terraformable")), "increment": inc})
             if unfound or bio or maps or old_data:
@@ -13963,6 +14540,9 @@ class State:
     def shots_step(self):
         """Every tick: the live Screenshot events the journal reader noted go to the converter (one task, one shot at a
         time); none while the feature is off (they are dropped: Settings' "convert what is already there" catches up)."""
+        cfg = self.shots_cfg
+        self.journals.nsp_hold = bool(cfg.get("codex")) or any("{subject}" in str(cfg.get(k) or "")
+                                                                for k in ("filename", "subfolder"))
         new, self.journals.shots_new = self.journals.shots_new, []
         if new and not self.shots_why_off():
             for shot in new:
@@ -14046,7 +14626,7 @@ class State:
         S = outrider.screenshots
 
         def work():
-            if not src or not S.wait_ready(src):
+            if not src or not S.wait_ready(src, stop=self.shots_stop):
                 if src and os.path.exists(src):   # there, but still growing after the minute (a slow disk: fourth review)
                     raise TimeoutError(f"{shot.get('original')} was still being written after {S.WAIT_S:.0f} s: "
                                        "Settings' \"Convert the screenshots already there\" converts it once it is done")
@@ -14071,12 +14651,16 @@ class State:
             out = await asyncio.get_running_loop().run_in_executor(None, work)
         except Exception as e:  # noqa: BLE001 -- recorded and said: a folder not writable, a file never written
             err = f"{type(e).__name__}: {e}"
+        if err and self.shots_stop.is_set():   # given up, not failed: no row that says it was
+            print(f"screenshots: {shot.get('original')} not converted: Outrider stopped first")
+            return
         written = (out or {}).get("written") or []
         if (out or {}).get("codex"):
             self._codex_folders = None   # Here's and the checklist's 📷 see it at once
             if not shot.get("backlog") and subject:   # said (the author, 2026-11-08): bio by the Exobiologist, geology
                 # by the Science Officer (page.js rows biopic / geopic); a catch-up's shots are filed quietly
-                self.journals.moment("codex_picture", shot["ts"], what=subject.get("kind"), entry=subject.get("entry"),
+                # stamped now: a phenomenon's shot waits for its codex entry, and a moment over 5 min old is not said
+                self.journals.moment("codex_picture", iso_ts(time.time()), what=subject.get("kind"), entry=subject.get("entry"),
                                      colour=subject.get("colour") or None, group=subject.get("group"),
                                      file=os.path.basename(out["codex"]))
         got = {k: paths[k] if paths.get(k) and paths[k] in written else None for k in ("full", "medium", "small", "crop")}
@@ -14362,6 +14946,21 @@ class State:
         check.knows = knows
         return check
 
+    def geo_pic_check(self):
+        """A test (a codex entry id) -> whether your codex folders hold a picture of that geology formation (Here's 📷
+        beside a "Water Ice Geyser" logged on the body, the author 2026-12-13: own_pic_check covers plants only), filed
+        as a shot of it is (Geology/<group>/<name>: geo_codex.json's); always False without the folders, for an entry
+        the list does not have, or for one off the surface (the Phenomena list's: never filed under Geology)."""
+        S, root = outrider.screenshots, self.shots_folders()[1]
+        have = self.codex_folders()
+        geo = {e["id"]: e for e in self.geo_codex() if (e.get("list") or ("geo" if e.get("kind") == "Geology" else "phen")) == "geo"}
+
+        def check(entry_id):
+            e = geo.get(entry_id) if have else None
+            folder = e and S.codex_dir(root, {"kind": "geo", "group": e.get("group"), "entry": e.get("name")})
+            return bool(folder) and os.path.normcase(folder) in have
+        return check
+
     @staticmethod
     def bio_species_lookup(R):
         """(species id or None, variant codex code or None, the name logged) -> (the rules' species (merged) or None,
@@ -14629,6 +15228,11 @@ class State:
         extra = lambda bid, rec: {"factor": 5 if footfalled.get(bid) == 0 else 1,
                                   "gravity": rec.get("gravity"), "atmosphere": rec.get("atmosphere")}
         bio_pending, seen_codex = [], self.codex_species_seen(id64)
+        # each species not started yet, for the per-species minimum (issue #31; page.js bioCounting, overlay.bio_counting):
+        # its genus, its bonus-free value (None: unpriced) and whether it is new to your codex here / anywhere
+        left_of = lambda bid, groups, started: [{"genus": g["genus"], "value": g.get("value"),
+                                                 "codex_new": codex_new(bid, [g]), "codex_galaxy": codex_galaxy(bid, [g])}
+                                                for g in groups if g["genus"] not in started]
         for bid, rec in bodies.items():
             n_sig = bio_signals.get(rec["name"], 0)
             partial = done.get(bid, {}).get("partial", {})
@@ -14655,9 +15259,17 @@ class State:
                 groups = with_codex_species(groups, seen_codex.get(bid))   # a composition scan's species, exactly
                 possible = with_codex_species(possible, seen_codex.get(bid))
                 val = sum((g.get("value") or 0) for g in groups) or None
+                # the genera the signals could be besides the guessed ones (Here lists them as options): one new to your
+                # codex keeps the body while codex finds count, a DSS settling it (the author, 2026-12-13: C 5's one
+                # signal was Bacterium or a never-logged Fonticulua Campestris - Mauve, and "nothing worth staying for")
+                maybe = maybe_groups(groups, possible) if n_left else []
+                mb_new, mb_gal = codex_new(bid, maybe), codex_galaxy(bid, maybe)
+                gal = codex_galaxy(bid, groups) or mb_gal
                 bio_pending.append({"body": name_of(bid), "signals": n_left, "genera": None, "partial": partial, "potential": val,
-                                    "codex_new": codex_new(bid, groups), "codex_galaxy": codex_galaxy(bid, groups),
-                                    "codex_names": codex_names(bid, groups, known_all if codex_galaxy(bid, groups) else known_codex),
+                                    "left": left_of(bid, groups, partial),
+                                    "codex_new": codex_new(bid, groups) or mb_new, "codex_galaxy": gal,
+                                    "maybe_new": mb_new, "maybe_galaxy": mb_gal,
+                                    "codex_names": codex_names(bid, groups + maybe, known_all if gal else known_codex),
                                     **codex_said(bid, groups, possible), "dist_ls": rec.get("dist_ls"), **place(bid), **extra(bid, rec)})
             elif left or partial:
                 left_val, left_groups = bio_guess(rec, star, sorted(left), ctx) if left else (None, [])
@@ -14665,6 +15277,7 @@ class State:
                 left_val = sum((g.get("value") or 0) for g in left_groups) or left_val
                 bio_pending.append({"body": name_of(bid), "signals": n_sig, "genera": sorted(left),
                                     "partial": partial, "potential": left_val, "codex_new": codex_new(bid, left_groups),
+                                    "left": left_of(bid, left_groups, partial),
                                     "codex_galaxy": codex_galaxy(bid, left_groups),
                                     "codex_names": codex_names(bid, left_groups, known_all if codex_galaxy(bid, left_groups) else known_codex),
                                     **codex_said(bid, left_groups), "dist_ls": rec.get("dist_ls"), **place(bid), **extra(bid, rec)})
@@ -14684,12 +15297,12 @@ class State:
             inc = total = total_bonus = None
             if rec.get("ed") and outrider.unsold:
                 plain = dict(rec["ed"], first_discovered=False, first_mapped=False)
-                total = outrider.unsold.body_value(plain, True, False, True)
+                total = outrider.unsold.body_value(plain, True, True, True)
                 inc = total - outrider.unsold.body_value(plain, False, False, True)
                 # what the page says (the author's choice, review Q5): the body's whole mapped value, without and with
-                # your own first-discovery / first-mapped bonuses (never the efficiency bonus, as everywhere)
+                # your own first-discovery / first-mapped bonuses
                 mine = dict(rec["ed"], first_discovered=rec.get("was_discovered") is False, first_mapped=rec.get("was_mapped") is False)
-                total_bonus = outrider.unsold.body_value(mine, True, False, True)
+                total_bonus = outrider.unsold.body_value(mine, True, True, True)
             unmapped_all.append({"body": name_of(bid), "subtype": rec["subtype"], "terraformable": bool(rec.get("terraformable")),
                                  "increment": inc, "value_mapped": total, "value_mapped_bonus": total_bonus,
                                  "special": special, "dist_ls": rec.get("dist_ls"), **place(bid),
@@ -14797,6 +15410,7 @@ class State:
                WHERE f.system = ?""", (id64,))}
         organics = {}
         own_pic = self.own_pic_check()   # Here's 📷: a picture of that species' colour in your codex folders
+        geo_pic = self.geo_pic_check()   # and of a geology formation
         codes = {(r["body_id"], r["species"]): r["variant"] for r in self.db.execute(
             "SELECT body_id, species, variant FROM bio_spots WHERE system=? AND variant IS NOT NULL ORDER BY ts", (id64,))}
         logged_en = {}   # {body_id: {genus: the variant in English}}: what the codex marks compare (round 10 B3)
@@ -14842,6 +15456,8 @@ class State:
             if row["entry_id"]:   # a plant's entry ("Stratum Paleas - Lime"): 📷 when your codex folders have it
                 row["own_pic"] = own_pic(None, r["code"], r["name"])
                 row["code"] = r["code"]   # S20: the picture on hover asks by it
+            elif geo_pic(r["entry_id"]):   # a formation's ("Water Ice Geyser"): 📷 too (the author, 2026-12-13)
+                row["own_pic"] = True
             codex.setdefault(r["body_id"], []).append(row)
         odyssey = True
         star_row = self.db.execute("SELECT star_class FROM jumps WHERE id64=? ORDER BY ts DESC LIMIT 1", (id64,)).fetchone()
@@ -14935,6 +15551,9 @@ class State:
                                "seen": bool(g.get("seen")),
                                # the colour candidates of the likeliest species ([] when it cannot be told)
                                "variants": g.get("variants") or [], "variant": g.get("variant"),
+                               # the codex entry's code, which page.js seenCx matches in a game not in English
+                               # (round 13 W; Fable round 14: it never reached the page)
+                               "variant_code": g.get("variant_code"),
                                # the likeliest species (its colour variant, when settled) has no codex entry of
                                # yours in this region yet
                                "codex_new": bool(region and g["genus"] not in got and codex_new_group(g, known_codex)),
@@ -15019,6 +15638,18 @@ class State:
                 "value_now": sum(b["value_now"] for b in out), "value_max": sum(b["value_max"] for b in out),
                 "value_max_base": sum(b["value_max_base"] for b in out)}
 
+    async def brief_wait(self, key, start, secs):
+        """What start()'s coroutine returns, or TimeoutError after `secs`: it goes on by itself then (its answer is
+        cached), and the next ask with the same key waits for that one instead of starting another."""
+        task = self._brief_tasks.get(key)
+        if task is None:
+            task = self._brief_tasks[key] = asyncio.ensure_future(start())
+            task.add_done_callback(lambda t: (self._brief_tasks.pop(key, None), t.cancelled() or t.exception()))
+        done, _ = await asyncio.wait({task}, timeout=secs)
+        if not done:
+            raise TimeoutError(f"no answer within {secs} s")
+        return task.result()
+
     async def ensure_records(self, id64):
         """Make sure a system's bodies are known before showing it: a search result or pinned system with
         no cached Spansh dump gets one fetched (and cached) now. Failures leave things as they were."""
@@ -15047,11 +15678,23 @@ class State:
             if self.dump_tries[id64] in (1, DUMP_MAX_TRIES):
                 print(f"body lookup for {name} failed: {type(e).__name__}: {e}", file=sys.stderr)
 
-    async def body_detail(self, id64, body_name):
-        """Everything known about one body: your raw Scan, Spansh's record, and the merged row."""
+    async def _body_dump(self, id64):
+        dump = await self.spansh.lookup(id64)
+        self.dump_cache[id64] = (time.time(), dump)
+        if len(self.dump_cache) > 20:
+            self.dump_cache.clear()
+        return dump
+
+    async def body_detail(self, id64, body_name, quick=False):
+        """Everything known about one body: your raw Scan, Spansh's record, and the merged row. quick (the voice, the
+        tools): Spansh is asked only for a body with no row, and waited for QUICK_WAIT_S at most (a hanging Spansh kept a
+        voice answer up to a minute)."""
         detail = self.system_detail(id64)
         if not detail:
             return None
+        lead = detail["name"].lower() + " "   # the full name given: the rows have the short one
+        if body_name.lower().startswith(lead) and not any(b["name"] == body_name for b in detail["bodies"]):
+            body_name = body_name[len(lead):]
         row = next((b for b in detail["bodies"] if b["name"] == body_name), None)
         # The short name is the full one minus the system prefix, except for named bodies (Earth, a
         # catalogue star in a named system) whose names never carried it: try both forms.
@@ -15064,12 +15707,11 @@ class State:
         cached = self.dump_cache.get(id64)
         if cached and time.time() - cached[0] < 600:
             dump = cached[1]
+        elif quick and row:
+            dump = None
         else:
             try:
-                dump = await self.spansh.lookup(id64)
-                self.dump_cache[id64] = (time.time(), dump)
-                if len(self.dump_cache) > 20:
-                    self.dump_cache.clear()
+                dump = await (self.brief_wait(("dump", id64), lambda: self._body_dump(id64), QUICK_WAIT_S) if quick else self._body_dump(id64))
             except Exception as e:
                 dump, lookup_error = None, f"{type(e).__name__}: {e}"
         if dump:
@@ -15111,6 +15753,10 @@ class State:
             raise
         except Exception as e:  # noqa: BLE001 -- offline, Canonn down or slow: said in the panel, asked again later
             answer, err = None, f"Canonn could not be reached ({type(e).__name__})"
+            if isinstance(e, asyncio.TimeoutError) and timeout < CANONN_SITES_TIMEOUT:
+                # a shorter wait than the panel's (the arrival's NSP_REPORT_TIMEOUT) giving up is not Canonn failing:
+                # not kept, or the body's pins showed it for CANONN_SITES_RETRY without their own ask (Fable round 14)
+                return answer, err
         if id64 not in self.canonn_cache and len(self.canonn_cache) >= CANONN_SITES_SYSTEMS:
             del self.canonn_cache[min(self.canonn_cache, key=lambda k: min(v[0] for v in self.canonn_cache[k].values()))]
         self.canonn_cache.setdefault(id64, {})[part] = (now, answer, err)
@@ -15191,6 +15837,9 @@ class State:
                 reported = outrider.canonn_sites.space_entries(answer, ids)
             except ValueError as e:
                 self._canonn_bad(a["id64"], "poi", e)
+        if reported:   # Now's "Reported by Canonn" line and Here ask again (Fable round 14: keyed on scan_version alone)
+            self.scan_version += 1
+            self.bump()
         self.nsp_report_say(a, reported)
 
     def nsp_reported_entries(self, id64, ids):
@@ -15379,7 +16028,7 @@ class State:
             return None
         found = None
         if self.unsold_login[0] == login and self.unsold_login[1] is not None and isinstance(u.get("total"), (int, float)):
-            found = max(0, int(u["total"] - self.unsold_login[1] + (c.get("earned") or 0)))
+            found = max(0, int(u["total"] - self.unsold_login[1] + c.get("sold", c.get("earned") or 0)))
         return dict(st, found=found)
 
     STREAK_SHOWN = 20    # arrivals in the streak strip
@@ -15459,7 +16108,7 @@ class State:
                 if ed:
                     f = fl.get((r["system"], r["body_id"]))
                     body = dict(ed, first_discovered=bool(f and f["was_discovered"] == 0), first_mapped=bool(f and f["was_mapped"] == 0))
-                    value[r["system"]] += outrider.unsold.body_value(body, (r["system"], r["body_id"]) in mapped, False, True)
+                    value[r["system"]] += outrider.unsold.body_value(body, (r["system"], r["body_id"]) in mapped, True, True)
         arrivals = [{"ts": r["ts"], "id": str(r["id64"]), "name": r["name"], "verdict": r["verdict"],
                      "firsts": firsts.get(r["id64"], 0), "value": value.get(r["id64"], 0)} for r in reversed(shown)]
         out = {"arrivals": arrivals, "new": sum(1 for a in arrivals if a["verdict"] == "new"), "total": len(arrivals),
@@ -15481,11 +16130,26 @@ class State:
         sales = [dict(r) for r in self.db.execute(
             """SELECT e.*, s.estimate FROM sale_events e
                LEFT JOIN sale_estimates s ON s.ts = e.ts AND s.kind = e.kind ORDER BY e.ts, e.source""")]
-        # selling in several batches at one station is one sale: merge carto sales within an hour
+        # since f75c21f the estimate is a station's price, and a fleet carrier pays CARRIER_UC_SHARE of it (what the
+        # journal records): compared at the carrier's price, or every carrier trip read -25 % (Fable round 14). Older
+        # estimates were fitted to carrier sales already
+        for x in sales:
+            if x["kind"] == "carto" and x["estimate"] is not None and x.get("station_type") == "FleetCarrier" \
+                    and x["ts"] >= ESTIMATE_STATION_PRICE_TS:
+                x["estimate"] = round(x["estimate"] * CARRIER_UC_SHARE)
+        # selling in several batches at one station is one sale: merge carto sales within an hour, with no jump between
+        # (review 2026-12-23: a sale at each dock of an evening read as one trip against the first one's estimate)
+        def same_stop(a, b):
+            for k in ("market_id", "station"):
+                if a.get(k) and b.get(k):
+                    if a[k] != b[k]:
+                        return False
+                    break
+            return not self.db.execute("SELECT 1 FROM jumps WHERE ts > ? AND ts <= ? LIMIT 1", (a["ts"], b["ts"])).fetchone()
         carto_sales = []
         for x in (x for x in sales if x["kind"] == "carto"):
             last = carto_sales[-1] if carto_sales else None
-            if last and ts_seconds(x["ts"]) - ts_seconds(last["ts"]) < 3600:
+            if last and ts_seconds(x["ts"]) - ts_seconds(last["ts"]) < 3600 and same_stop(last, x):
                 last.update(ts=x["ts"], total=(last["total"] or 0) + (x["total"] or 0),
                             systems=(last["systems"] or 0) + (x["systems"] or 0),
                             estimate=last["estimate"] if last["estimate"] is not None else x["estimate"])
@@ -15583,7 +16247,7 @@ class State:
             m_aboard = bool(m and m < deaths[i] and (i == 0 or m > deaths[i - 1]))
             body = dict(rec["ed"], first_discovered=bool(f and f["was_discovered"] == 0),
                         first_mapped=bool(f and f["was_mapped"] == 0))
-            yield deaths[i], r["system"], outrider.unsold.body_value(body, m_aboard, False, True), bool(f and f["was_discovered"] == 0)
+            yield deaths[i], r["system"], outrider.unsold.body_value(body, m_aboard, True, True), bool(f and f["was_discovered"] == 0)
 
     def ship_losses(self):
         """What each death cost: the cartographic data that died with the ship (bodies scanned since the previous
@@ -15656,7 +16320,7 @@ class State:
             m = mapped.get((r["system"], r["body_id"]))
             body = dict(rec["ed"], first_discovered=bool(f and f["was_discovered"] == 0),
                         first_mapped=bool(f and f["was_mapped"] == 0))
-            v = outrider.unsold.body_value(body, bool(m), False, True)
+            v = outrider.unsold.body_value(body, bool(m), True, True)
             if len(best) < n or v > best[-1][0]:
                 best.append((v, r, rec, bool(m), body))
                 best.sort(key=lambda t: -t[0])
@@ -15675,7 +16339,7 @@ class State:
     def history(self, days):
         """Your sessions (gaps of 2 h+ split them), newest first, with what each one achieved,
         plus an all-time row that ignores `days`."""
-        since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+        since = since_days(days)
         sessions = self.sessions(since)
         for s_ in sessions:
             # a session owns everything from its login (or first jump) until the next session's window starts
@@ -15997,7 +16661,9 @@ class State:
         marks = [int(r["id"]) for r in rows]
         bookmarked = {b[0] for b in self.db.execute(
             f"SELECT id64 FROM bookmarks WHERE id64 IN ({','.join('?' * len(marks))})", marks)} if marks else set()
-        visited = self.visited or {v[0] for v in self.db.execute("SELECT id64 FROM visits")} | outrider.edsmlog.ids(self.db)
+        # asked now: self.visited follows Nearby's sphere, which stands still around a chosen centre
+        visited = {v[0] for v in self.db.execute(f"SELECT id64 FROM visits WHERE id64 IN ({','.join('?' * len(marks))})", marks)} \
+            | {v["id64"] for v in outrider.edsmlog.rows(self.db, ids=marks)} if marks else set()
         return {"species": name, "colour": colour, "where": pos.get("name"), "count": count, "source": source,
                 "radius": CHECKLIST_FIND_LY,
                 "rows": [dict(r, visited=int(r["id"]) in visited, bookmarked=int(r["id"]) in bookmarked) for r in rows]}
@@ -16037,7 +16703,7 @@ class State:
     def organics(self, days):
         """Every exobiology sample run (newest first) with what it is worth and whether it was banked,
         plus your codex entries over the same period."""
-        since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+        since = since_days(days)
         runs = [dict(r) for r in self.db.execute(
             """SELECT o.*, b.name AS body_name, (1 - f.bio_x5) AS was_footfalled FROM own_organic o
                LEFT JOIN own_bodies b ON b.system = o.system AND b.body_id = o.body_id
@@ -16075,8 +16741,11 @@ class State:
 
     def _unsold_rows(self):
         args = argparse.Namespace(commander=None, since=None, ignore_deaths=False, bonus_rate=None,
-                                  efficiency_bonus=False, no_odyssey=False, top=0)
-        events = outrider.unsold.read_events(LIVE_DIRS + LEGACY_DIRS, self.journals.files_not_mine())
+                                  no_odyssey=False, top=0)
+        try:
+            events = outrider.unsold.read_events(LIVE_DIRS + LEGACY_DIRS, self.journals.files_not_mine())
+        except FileNotFoundError:   # no journals: an empty table, as every other export
+            return []
         return outrider.unsold.analyse(events, args)["exploration"]["rows"]
 
     def export_rows(self, what):
@@ -16860,13 +17529,17 @@ class State:
                 f"refresh failed — retrying in {delay}s"
             self.bump()
 
+    def dumps_given_up(self):
+        """Until when body details that failed too often are not asked for again: a jump asks anew only around you."""
+        return "giving up on them until you " + ("press refresh or change the centre" if self.near_pinned() else "move")
+
     def dump_failed(self, id64, e):
         """A body-detail fetch failed: retry it later unless it has failed DUMP_MAX_TRIES times."""
         n = self.dump_tries[id64] = self.dump_tries.get(id64, 0) + 1
         if n == 1 or n == DUMP_MAX_TRIES:   # say why once, and again when giving up (not every retry)
             name = self.bases.get(id64, (None, {}))[1].get("name", id64)
             print(f"body details for {name} failed ({type(e).__name__}: {e})"
-                  + (" - giving up until you move" if n >= DUMP_MAX_TRIES else ""), file=sys.stderr)
+                  + (f" - {self.dumps_given_up()}" if n >= DUMP_MAX_TRIES else ""), file=sys.stderr)
         if n < DUMP_MAX_TRIES:
             self.failed_dumps.add(id64)
 
@@ -16893,7 +17566,7 @@ class State:
         if failed and self.failed_dumps:
             self.status = f"ok ({failed} Spansh body lookups failed again, retrying in {self.schedule_retry()}s)"
         elif failed:   # every failure has used up its tries: stop retrying, but say so
-            self.status = f"ok ({failed} Spansh body lookups failed; giving up on them until you move)"
+            self.status = f"ok ({failed} Spansh body lookups failed; {self.dumps_given_up()})"
         else:
             self.retry_backoff = 30
             self.status = "ok"
@@ -17048,7 +17721,7 @@ class State:
             if failed and self.failed_dumps:
                 self.status = f"ok ({failed} Spansh body lookups failed, retrying in {self.schedule_retry()}s)"
             elif failed:
-                self.status = f"ok ({failed} Spansh body lookups failed; giving up on them until you move)"
+                self.status = f"ok ({failed} Spansh body lookups failed; {self.dumps_given_up()})"
             else:
                 self.retry_backoff = 30
                 self.status = "ok"
@@ -17243,6 +17916,8 @@ class State:
         other = (self.lease_hold or {}).get(service)
         if other:
             return f"also uploading from {other}"
+        if service == "eddb2" and self.eddb2.get("yield_to"):   # EDDB2's own plugin is connected: it reports there
+            return f"{self.eddb2['yield_to']} is connected: Outrider steps back while it runs (to report from Outrider instead, choose it on your EDDB2 account)"
         e = self.edmc or {}
         if e.get("running") and e.get(service):
             n = outrider.uploads.NAMES.get(service, service)
@@ -17273,6 +17948,8 @@ class State:
             self.clear_key_hold(service)   # held for a commander who no longer plays: the queue goes on (theirs dropped)
         if (self.upload_status.get(service) or {}).get("held"):
             return False
+        if service == "eddb2" and (self.eddb2.get("supported") is False or self.eddb2_waiting()):
+            return False
         return self.upload_conflict(service) is None
 
     def check_upload_start(self, service, confirmed):
@@ -17280,6 +17957,20 @@ class State:
         refuses (worded for a read-only folder too); a folder this instance cannot write asks first, since other
         instances cannot see this one (the author's rules, 2026-10-08)."""
         self.refresh_leases()
+        block = self.upload_start_block(service)
+        if block:
+            return block
+        readonly = bool(self.lease_writable) and not any(self.lease_writable.values())
+        if readonly and not confirmed:
+            return ("confirm_needed", "Is this the only Outrider uploading? Other instances can't see this one")
+        return None
+
+    def upload_start_block(self, service):
+        """check_upload_start's refusals from what was last read, writing nothing (cheap enough for every payload):
+        (code, words) when another live lease claims `service` or EDMC on this PC is running with its own upload of it
+        on, else None. The page's Uploads box says the words under the switch and greys it out, before any click (a
+        Reddit player who runs EDMC, 2026-12-21: the box would not stay ticked, and the reason was only in the note
+        at the box's foot)."""
         readonly = bool(self.lease_writable) and not any(self.lease_writable.values())
         other = next((o for o in self.lease_others.values() if service in o["services"]), None)
         if other:
@@ -17289,13 +17980,14 @@ class State:
         if e.get("running") and e.get(service):
             n = outrider.uploads.NAMES.get(service, service)
             return ("edmc", f"EDMC on this PC is sending to {n}: switch its {n} off first")
-        if readonly and not confirmed:
-            return ("confirm_needed", "Is this the only Outrider uploading? Other instances can't see this one")
         return None
 
     def refresh_leases(self, edmc=...):
         """Write this instance's lease (the services it means to send) in every live journal folder it can write, and
-        read the others' (and EDMC's switches on the game PC). Cheap: a few small files."""
+        read the others' (and EDMC's switches on the game PC). Cheap: a few small files. A change in what the Uploads
+        box shows (a switch greyed out, a hold) bumps the payload: a greyed-out switch cannot be clicked, so nothing
+        else would free it once EDMC's upload is switched off (Fable round 14)."""
+        shown = self.lease_view()
         if self.leases is None:
             iid = meta_get(self.db, "instance_id")
             # the id belongs to this computer and this database file (its path and inode: a copy has another inode,
@@ -17364,6 +18056,12 @@ class State:
         # EDMC on this PC: given by watch_leases (found on a worker thread: on Windows `tasklist` takes a second or two,
         # and it stalled the loop every minute), else looked up here (a switch from the page, the start)
         self.edmc = edmc if edmc is not ... else (outrider.uploads.edmc_uploads() if self.game_pc else None)
+        if self.lease_view() != shown:
+            self.bump()
+
+    def lease_view(self):
+        """What the leases and EDMC make the Uploads box show: each service's start block and conflict."""
+        return [(self.upload_start_block(s), self.upload_conflict(s)) for s in outrider.uploads.SERVICES]
 
     def drop_leases(self):
         """At shutdown: this instance's leases claim nothing any more (another may take over at once), but keep its
@@ -17428,7 +18126,7 @@ class State:
         return end, None
 
     def set_upload(self, service, on):
-        """The page's switch for one service, applied at once and written into the config file ([eddn]/[edsm]
+        """The page's switch for one service, applied at once and written into the config file (its section's
         enabled) for the next start. Switching it on again clears a hold; switching it on from off sets its starting
         mark (upload_start_mark) and catches up from there. A note when the file could not keep it, else None."""
         was = self.upload_wanted(service)
@@ -17458,6 +18156,14 @@ class State:
                 self.uploads_hub.set_mark(service, pos, ts)
                 self.uploads_hub.flush()
                 self.uploads_hub.catch_up(service, LIVE_DIRS, dict(self.journals.offsets))
+        if service == "eddb2":   # asked anew: the version, who else reports, the plan; where you are now if on
+            self.eddb2.update(supported=None, check_at=None, yield_to=None, other=None, used=None, refused=None,
+                              live_gen=self.eddb2["live_gen"] + 1,
+                              etag=None, asked=False, wait_from=time.time())   # the plan judged anew, not a 304
+            self.eddb2_offer_gone()
+            if on and not was:
+                self.eddb2_resync()
+            self.eddb2_kick(status_due=True, plan_due=True)
         self.db.commit()
         self.bump()
         return note
@@ -17472,6 +18178,12 @@ class State:
         rid = next((r for r, state, _, _ in outcome["results"] if state == "held"), None)
         row = self.db.execute("SELECT cmdr FROM upload_queue WHERE id = ?", (rid,)).fetchone() if rid is not None else None
         held_cmdr = row[0] if row else None
+        if service == "eddb2" and self.eddb2.get("supported") is False:
+            # EDDB2's version hold: eddb2_unsupported has set and said it, once (Fable round 14: three times), and a
+            # round that was under way then does not end it
+            self.upload_recent.add(service, outcome)
+            self.bump()
+            return
         self.upload_status[service] = {"error": outcome["error"] or held or dropped, "at": outcome["at"], "held": held,
                                        "held_cmdr": held_cmdr if held else None}
         if held:
@@ -17516,13 +18228,16 @@ class State:
         Nothing else is touched: a Save or Check with no hold keeps a backoff's or Inara's slow-down wait and its words
         (review 2026-10-20 M0)."""
         st = self.upload_status.get(service) or {}
-        if not st.get("held"):
-            return False
+        if not st.get("held") or service == "eddb2" and self.eddb2.get("supported") is False:   # EDDB2's version hold is
+            return False   # not about the key: eddb2_check lifts it (review 2026-12-23: a new key or Try again did)
         if commander and st.get("held_cmdr") and commander != st["held_cmdr"]:   # another commander's key: theirs waits
             return False
         self.upload_status.pop(service, None)
         self.upload_hold_gone(service)
         self.upload_down_clear(service)   # an outage from before the hold is over
+        if service == "eddb2":   # the key asked with again: who reports first, as at a start
+            self.eddb2.update(refused=None, asked=False, wait_from=time.time())
+            self.eddb2_kick(status_due=True, plan_due=True)
         if service in self.upload_wake:
             self.upload_wake[service].set()   # the sender's wait ends at once
         return True
@@ -17535,6 +18250,8 @@ class State:
                 return {"error": "schema: an EDDN message kind on hold (Settings -> Uploads lists them)"}, 404
             self.upload_hold_gone(f"eddn:{schema}")
             print(f"uploads: EDDN's {schema} sent again (Try again)")
+        elif service == "eddb2" and self.eddb2.get("supported") is False:
+            return {"error": "EDDB2 no longer takes this version of Outrider: it is asked again once an hour"}, 409
         elif not self.clear_key_hold(service):
             return {"error": f"{outrider.uploads.NAMES[service]} is not on hold"}, 409
         else:
@@ -17672,6 +18389,8 @@ class State:
                                 wanted=self.upload_wanted(service),   # the page's box: what the player switched
                                 available=service in self.upload_senders, error=st.get("error"),
                                 held=st.get("held") or (self.upload_conflict(service) if self.upload_wanted(service) else None),
+                                # switched off and cannot be switched on now: why, under the switch (upload_start_block)
+                                start_block=None if self.upload_wanted(service) else (self.upload_start_block(service) or (None, None))[1],
                                 key_held=st.get("held"),   # a refused key: Try again (a conflict is not the player's to retry)
                                 blocked=self.BLOCKED_WORDS.get(blocked) if blocked in ("beta", "legacy", "crew") else None,
                                 recent=self.upload_recent.recent(service), catchup=self.upload_recent.catchup.get(service))
@@ -17682,6 +18401,7 @@ class State:
         out["edsm"]["backfill"] = self.edsm_backfill_summary()
         out["edsm"]["import"] = self.edsm_import_summary()
         out["inara"].update(dry_run=outrider.inara.dry_run(), dev=outrider.inara.dev_mode(), accounts=self.inara_account_list())
+        out["eddb2"].update(self.eddb2_summary())
         out["readonly"] = bool(self.lease_writable) and not any(self.lease_writable.values())
         out["simulate"] = bool(self.simulate)
         return out
@@ -17716,6 +18436,8 @@ class State:
             text = (await resp.text())[:300]
             status = resp.status
         state, retry = outrider.eddn.outcome(status)
+        if state == "sent":
+            self.eddb2_mark(r)   # EDDB2 finds your own EDDN messages by these (its switch)
         if state == "dropped":
             self.eddn_hold.refused(name, time.time(), f"{status} {text}", status)
             print(f"EDDN refused a {name} message: {status} {text}", file=sys.stderr)
@@ -17815,17 +18537,20 @@ class State:
         return {"ok": True, "accounts": self.edsm_account_list()}, 200
 
     def edsm_account_list(self):
-        """For the page: [{commander, name, set, hint}], the commander in the journals first if missing. Never the key:
+        """For the page: [{commander, name, set, hint}], the commander in the journals first if missing (and, under
+        [journals] commander, the one who plays: their uploads wait for a key). Never the key:
         hint is its first and last four characters and its length, enough to compare with EDSM's settings page (the
         page may be open to the whole network without a password)."""
         accounts = self.edsm_accounts()
         hint = lambda k: f"{k[:4]}…{k[-4:]} ({len(k)} characters)" if k and len(k) >= 16 else None
         out = [{"commander": c, "name": a.get("name") or c, "set": bool(a.get("key")), "hint": hint(a.get("key"))}
                for c, a in sorted(accounts.items())]
-        cur = (self.journals.commander or {}).get("name")
-        if cur and cur not in accounts:
-            out.insert(0, {"commander": cur, "name": cur, "set": False, "hint": None})
+        out[:0] = [{"commander": c, "name": c, "set": False, "hint": None} for c in self.keyless_commanders(accounts)]
         return out
+
+    def keyless_commanders(self, accounts):
+        """The journals' commander and the one playing now, those with no account yet: Settings shows each an empty row."""
+        return [c for c in dict.fromkeys(((self.journals.commander or {}).get("name"), self.commander_playing())) if c and c not in accounts]
 
     def inara_build(self, ev, session):
         """What a live journal line sends to the commander's Inara profile (outrider.inara.build: only what changed)."""
@@ -18183,9 +18908,11 @@ class State:
         busy = self.edsm_bf_busy()
         if busy:
             return {"error": busy}, 409
-        # what EDSM's live stream has (or had queued) is never sent again
+        # what EDSM's live stream has (or had queued) is never sent again; a row dropped here ("not sent: no EDSM
+        # account...") never reached EDSM: that gap is what this fills
         skip = {r[0] for r in self.db.execute("SELECT source FROM upload_queue WHERE service = 'edsm' AND created >= ? "
-                                              "AND created < ?", (iso_ts(s), iso_ts(e)))}
+                                              "AND created < ? AND NOT (state = 'dropped' AND coalesce(last_status, '') "
+                                              "LIKE 'not sent: %')", (iso_ts(s), iso_ts(e)))}
         dirs, discard, left_out = self.backfill_dirs(), self.edsm_discard, {}
         try:
             rows, files = await asyncio.get_running_loop().run_in_executor(
@@ -18324,9 +19051,14 @@ class State:
     def edsm_import(self):
         """The import's progress (meta edsm_import, live-only): {state: running | stopped | done | failed, commander,
         start (the game's launch), end (the oldest journal when it began), cursor (read back to here), weeks, weeks_done,
-        entries (new entries kept), started, finished?, why?}, or None before the first one and after Remove."""
+        entries (new entries kept), imported (the commanders whose whole log was read), started, finished?, why?}, or
+        None before the first one and after Remove."""
         v = meta_get(self.db, "edsm_import")
-        return v if isinstance(v, dict) else None
+        if not isinstance(v, dict):
+            return None
+        if v.get("state") == "done" and v.get("commander") not in (v.get("imported") or []):   # done before it was kept
+            v["imported"] = [*(v.get("imported") or []), v.get("commander")]
+        return v
 
     def edsm_import_set(self, **changes):
         p = dict(self.edsm_import() or {}, **changes)
@@ -18397,15 +19129,16 @@ class State:
         if self.upload_session is None:
             return {"error": "Outrider is still starting"}, 503
         prev = self.edsm_import()
-        if prev and prev.get("state") == "done":
-            return {"error": "your EDSM flight log is imported already: Remove them first to import it again"}, 409
+        imported = (prev or {}).get("imported") or []
+        if commander in imported:
+            return {"error": f"CMDR {commander}'s EDSM flight log is imported already: Remove them first to import it again"}, 409
         if not (prev and prev.get("commander") == commander and prev.get("cursor") and prev.get("start")):
             cut = el.cutoff(self.db)
             end = ts_seconds(cut) if cut else time.time()
             start = ts_seconds(el.GAME_LAUNCH)
             prev = {"commander": commander, "start": el.GAME_LAUNCH, "end": iso_ts(end), "cursor": iso_ts(end),
                     "weeks": len(outrider.backfill.windows(start, end, outrider.readclient.EDSM_LOGS_WINDOW_S)),
-                    "weeks_done": 0, "entries": 0, "started": time.time()}
+                    "weeks_done": 0, "entries": 0, "started": time.time(), "imported": imported}
         prev.update(state="running", why=None, finished=None)
         meta_set(self.db, "edsm_import", prev)
         self.db.commit()
@@ -18457,7 +19190,7 @@ class State:
                 self.bump()
                 await asyncio.sleep(IMPORT_GAP_S)
             await self.edsm_import_resolve(el.unlocated(self.db))
-            self.edsm_import_set(state="done", why=None, finished=time.time())
+            self.edsm_import_set(state="done", why=None, finished=time.time(), imported=[*(p.get("imported") or []), commander])
             self.db.commit()
             self.edsm_visited_changed()
         except asyncio.CancelledError:
@@ -18542,15 +19275,804 @@ class State:
         return None
 
     def inara_account_list(self):
-        """For the page: [{commander, set, hint}], the commander in the journals first if missing. Never the key: hint is
+        """For the page: [{commander, set, hint}], as edsm_account_list. Never the key: hint is
         its first and last four characters and its length (the page may be open to the network without a password)."""
         accounts = self.inara_accounts()
         hint = lambda k: f"{k[:4]}…{k[-4:]} ({len(k)} characters)" if k and len(k) >= 16 else None
         out = [{"commander": c, "set": bool(a.get("key")), "hint": hint(a.get("key"))} for c, a in sorted(accounts.items())]
-        cur = (self.journals.commander or {}).get("name")
-        if cur and cur not in accounts:
-            out.insert(0, {"commander": cur, "set": False, "hint": None})
+        out[:0] = [{"commander": c, "set": False, "hint": None} for c in self.keyless_commanders(accounts)]
         return out
+
+    # ---- EDDB2 (eddb2.io; outrider/eddb2.py): reports to the player's own account, and its flight plans ----
+
+    def eddb2_opts(self):
+        """The player's EDDB2 switches (Settings -> Uploads, [eddb2] in the config)."""
+        return outrider.eddb2.options(self.upload_cfg.get("eddb2"))
+
+    def eddb2_account(self):
+        """{key: the API key or None, ids: {in-game commander: their 16-hex id}, typed: the commanders whose id the player
+        saved} (meta eddb2_account, live-only). One key for the account, whose commanders each have an id. Never served:
+        the page sees the key's ends only."""
+        a = meta_get(self.db, "eddb2_account")
+        a = a if isinstance(a, dict) else {}
+        ids = a.get("ids") if isinstance(a.get("ids"), dict) else {}
+        return {"key": a["key"] if isinstance(a.get("key"), str) and a["key"] else None,
+                "ids": {str(c): i for c, i in ids.items() if outrider.eddb2.cmdr_id_ok(i)},
+                "typed": [str(c) for c in a.get("typed") or []] if isinstance(a.get("typed"), list) else []}
+
+    def eddb2_cmdr_id(self, cmdr, create=True):
+        """The commander's id for EDDB2, made (random) and stored the first time it is needed. The caller commits."""
+        a = self.eddb2_account()
+        cid = a["ids"].get(cmdr)
+        if cid or not create or not cmdr:
+            return cid
+        a["ids"][cmdr] = cid = outrider.eddb2.new_cmdr_id()
+        meta_set(self.db, "eddb2_account", a)
+        return cid
+
+    def eddb2_kick(self, **due):
+        """Wake the EDDB2 watch now: status_due (step back or not), plan_due (fetch the flight plan), check_due."""
+        self.eddb2.update({k: True for k, v in due.items() if v})
+        if self.eddb2_wake is not None:
+            self.eddb2_wake.set()
+
+    def set_eddb2(self, body):
+        """POST /api/uploads/eddb2: {api_key} the account's key (an empty one keeps the stored), {remove: true} forgets it,
+        {options: {name: bool}} the switches (written into [eddb2]), {commander, cmdr_id} a commander's id (the one
+        EDDB2's EDMC plugin shows, so both report one commander). (answer, status)."""
+        a = self.eddb2_account()
+        if body.get("remove") is True:
+            a["key"] = None
+            meta_set(self.db, "eddb2_account", a)
+            self.eddb2.update(yield_to=None, other=None, used=None, refused=None, live_gen=self.eddb2["live_gen"] + 1)
+            meta_set(self.db, "eddb2_matching", None)
+            self.clear_key_hold("eddb2")   # it was about the key that is gone
+        elif "api_key" in body:
+            key = str(body.get("api_key") or "").strip() or a["key"]
+            if not outrider.eddb2.key_ok(key):
+                return {"error": "api_key: the key from eddb2.io -> Account -> API keys"}, 400
+            outrider.serverlog.hide(key)
+            if key != a["key"]:
+                self.eddb2.update(live_gen=self.eddb2["live_gen"] + 1, etag=None, asked=False, other=None, used=None,
+                                  resync_due=True,   # another account knows nothing of where you are
+                                  wait_from=time.time())   # the live link reconnects with it, once the status is in
+                meta_set(self.db, "eddb2_matching", None)   # the matches waiting were the other account's
+            a["key"] = key
+            self.eddb2["refused"] = None
+            meta_set(self.db, "eddb2_account", a)
+            self.clear_key_hold("eddb2")   # a new key: try again
+            self.eddb2_kick(status_due=True, plan_due=True)
+        elif isinstance(body.get("options"), dict):
+            opts = body["options"]
+            bad = [k for k, v in opts.items() if k not in outrider.eddb2.OPTIONS or not isinstance(v, bool)]
+            if bad or not opts:
+                return {"error": "options: {" + ", ".join(outrider.eddb2.OPTIONS) + "}: true or false"}, 400
+            was = self.eddb2_opts()
+            self.upload_cfg.setdefault("eddb2", {}).update(opts)
+            out, status = self.config_save({"eddb2": dict(opts)}, hidden=True)
+            note = None if status == 200 else f"EDDB2's switches hold until Outrider stops, but the config file could not keep them: {out.get('error')}"
+            if opts.get("eddn") is False and was["eddn"]:   # who sent matches is owed one "0" (eddb2_send)
+                m = meta_get(self.db, "eddb2_matching")
+                meta_set(self.db, "eddb2_matching", {i: "off" for i in m} if isinstance(m, dict) and m else None)
+            if opts.get("copy") is not None and opts["copy"] != was["copy"]:
+                self.eddb2["live_gen"] += 1   # the live link asks for copies, or no longer, at once
+            if opts.get("plans") is not None and opts["plans"] != was["plans"]:
+                self.eddb2["etag"] = None   # switched on again: the plan is judged anew, not answered 304
+            new = [k for k in ("location", "ship") if opts.get(k) and not was[k]]
+            if new:   # switched on: told now, not at the next jump or outfitting
+                self.eddb2_resync(new)
+            if opts.get("plans") is False:
+                self.eddb2_offer_gone()
+            elif opts.get("plans") and not was["plans"]:
+                self.eddb2_kick(plan_due=True)
+            self.db.commit()
+            self.bump()
+            return dict(self.uploads_summary()["eddb2"], **({"note": note} if note else {})), 200
+        elif "commander" in body:
+            cmdr = str(body.get("commander") or "").strip()
+            cid = str(body.get("cmdr_id") or "").strip().lower()
+            if not cmdr or len(cmdr) > 64:
+                return {"error": "commander: the in-game commander's name"}, 400
+            if not outrider.eddb2.cmdr_id_ok(cid):
+                return {"error": "cmdr_id: 16 characters, 0-9 and a-f (as EDDB2's EDMC plugin shows it)"}, 400
+            a["ids"][cmdr] = cid
+            a["typed"] = sorted(set(a["typed"]) | {cmdr})
+            meta_set(self.db, "eddb2_account", a)
+        else:
+            return {"error": "expected {api_key}, {remove: true}, {options: {...}} or {commander, cmdr_id}"}, 400
+        self.db.commit()
+        self.bump()
+        return self.uploads_summary()["eddb2"], 200
+
+    def eddb2_build(self, ev, session):
+        """What a live journal line sends to EDDB2 (outrider.eddb2.build: the kinds switched on, the line itself)."""
+        return outrider.eddb2.build(ev, session, self.eddb2_opts())
+
+    def eddb2_idle(self, session):
+        """A NavRoute whose NavRoute.json came late (outrider.eddb2.idle)."""
+        return outrider.eddb2.idle(session)
+
+    async def eddb2_send(self, rows):
+        """Send the leading rows of one commander (outrider.eddb2.same_batch) to EDDB2 in one request, with the account's
+        key and the commander's id. No key: held while that commander plays, else dropped (as Inara's). EDDB2's answer
+        settles them (outrider.eddb2.outcome): a 5xx raises (the loop's backoff), 429 waits its Retry-After, 401 and 426
+        hold the sending until the player acts. The switches as they are now decide, not as they were when a row was
+        queued: a row waiting out a hold does not go once its kind is switched off.
+
+        X-Eddb2-EDDN: 1 while the player wants their EDDN messages found, and left out otherwise, but for one 0 after it
+        was switched off, to each commander id that had sent a 1 (meta eddb2_matching, live-only: {id: "on", or "off"
+        while owed}): 0 deletes all of that commander's waiting matches, another program's too."""
+        opts = self.eddb2_opts()
+        off = [r for r in rows if not outrider.eddb2.allowed(r, opts)]
+        gone = [(r["id"], "dropped", "not sent: switched off in Settings -> Uploads", None) for r in off]
+        skip = {r["id"] for r in off}
+        batch = outrider.eddb2.same_batch([r for r in rows if r["id"] not in skip])
+        if not batch:
+            return gone
+        cmdr = batch[0]["cmdr"]
+        key = self.eddb2_account()["key"]
+        if not key:
+            held = self.no_key_hold("eddb2", cmdr, batch, "no EDDB2 API key: add it in Settings -> Uploads")
+            if held:
+                return gone + held
+            return gone + [(r["id"], "dropped", "not sent: no EDDB2 API key (Settings -> Uploads)", None) for r in batch]
+        self.upload_no_key.pop("eddb2", None)
+        cid = self.eddb2_cmdr_id(cmdr)
+        self.db.commit()   # a new id is kept before it is sent: lost, the next would be another commander there
+        body = outrider.eddb2.request(batch, cid, cmdr if opts["name"] else None)
+        body["events"] = [outrider.eddb2.strip(e, opts) for e in body["events"]]
+        headers = {"Authorization": f"Bearer {key}", "X-Eddb2-Copy": "0", "Content-Type": "application/json"}
+        matching = meta_get(self.db, "eddb2_matching")
+        matching = matching if isinstance(matching, dict) else {}
+        if opts["eddn"]:
+            headers["X-Eddb2-EDDN"] = "1"
+        elif cid in matching:
+            headers["X-Eddb2-EDDN"] = "0"
+        async with self.upload_session.post(outrider.eddb2.BASE_URL + outrider.eddb2.EVENTS_PATH,
+                                            data=outrider.eddb2.encode(body), headers=headers) as resp:
+            status = resp.status
+            if status >= 500:
+                raise outrider.health.HttpError(status, f"EDDB2 answered HTTP {status}")
+            try:
+                reply = await resp.json(content_type=None)
+            except ValueError:
+                reply = None
+            wait = outrider.eddb2.retry_after(resp.headers.get("Retry-After"))
+        state, retry, held = outrider.eddb2.outcome(status)
+        said = reply.get("error") if isinstance(reply, dict) and isinstance(reply.get("error"), str) else ""
+        if status == 429:
+            retry = wait
+        if status == 426:
+            self.eddb2_unsupported(held)
+        if status == 401:
+            self.eddb2["refused"] = key
+        if state == "sent":
+            self.eddb2_matched(cid, headers.get("X-Eddb2-EDDN"))
+            self.eddb2_next(reply)
+        elif state != "queued":
+            print(f"EDDB2 refused {len(batch)} event{'' if len(batch) == 1 else 's'}: {status} {said}".rstrip(), file=sys.stderr)
+        text = held or f"{status} {said[:200]}".strip()
+        return gone + [(r["id"], "held" if held else state, text, retry) for r in batch]
+
+    def eddb2_matched(self, cid, sent):
+        """A request EDDB2 took with X-Eddb2-EDDN `sent` for commander id `cid`: a 1 is remembered, a 0 is owed no more
+        (meta eddb2_matching, read anew: a switch may have changed it during the request)."""
+        if sent is None:
+            return
+        m = meta_get(self.db, "eddb2_matching")
+        m = dict(m) if isinstance(m, dict) else {}
+        was = dict(m)
+        if sent == "1":
+            m[cid] = "on" if self.eddb2_opts()["eddn"] else "off"
+        else:   # whatever it says: "on" still, when the switch went off in the config file
+            m.pop(cid, None)
+        if m != was:
+            meta_set(self.db, "eddb2_matching", m or None)
+            self.db.commit()
+
+    def eddb2_next(self, reply):
+        """An events answer's `next` (the active flight plan's next stop): a plan other than the one in the slot, or
+        none where one was, is fetched (the live link may not be open). `used` false (the player chose another program on
+        EDDB2) says nothing of the plan; that answer changing asks plugin/status at once, which names the program."""
+        used = reply.get("used") if isinstance(reply, dict) else None
+        if isinstance(used, bool):
+            if (self.eddb2.get("used") is not False) != used:
+                self.eddb2_kick(status_due=True)
+            self.eddb2["used"] = used
+            if not used:
+                return
+        nx = reply.get("next") if isinstance(reply, dict) else None
+        plan = nx.get("plan") if isinstance(nx, dict) else None
+        if plan != self.eddb2.get("next_plan"):
+            self.eddb2["next_plan"] = plan
+            if self.eddb2_opts()["plans"]:
+                self.eddb2_kick(plan_due=True)
+
+    def eddb2_mark(self, row):
+        """An EDDN message Outrider just sent (its outbox row), as a mark for EDDB2 to find your own EDDN messages by
+        (outrider.eddb2.mark): queued only with the switch on and EDDB2 queueing, and while EDDB2 still looks for it
+        (MARK_LATE_S after the event). It waits HOLD_S for company: a scan is several messages. In the EDDN sender's
+        transaction."""
+        if not self.eddb2_opts()["eddn"] or not self.upload_queueing("eddb2"):
+            return False
+        s = next((s for s in self.uploads_hub.sessions.values() if s.system and s.cmdr and s.cmdr == row.get("cmdr")), None)
+        m = outrider.eddb2.mark(row.get("schema"), row.get("message"), s.system if s else None)
+        if not m:
+            return False
+        now = time.time()
+        try:
+            if now - ts_seconds(m["timestamp"]) > outrider.eddb2.MARK_LATE_S:
+                return False
+        except (TypeError, ValueError):
+            return False
+        who = types.SimpleNamespace(cmdr=row.get("cmdr"), gameversion=row.get("gameversion") or "",
+                                    gamebuild=row.get("gamebuild") or "")
+        return outrider.uploads.enqueue(self.db, "eddb2", "EDDNMark", f"eddn#{row['id']}", m["timestamp"], who, m,
+                                        outrider.uploads.deadline(self.db, "eddb2") or now + outrider.eddb2.HOLD_S)
+
+    def eddb2_refused(self, key):
+        """EDDB2 answered 401 to a call other than the reports' (whose own rows hold): on hold until the player acts, and
+        nothing asks with that key again (its rule). Not stepped back any more: who reports is not known without it."""
+        self.eddb2.update(refused=key, yield_to=None, other=None)
+        if not (self.upload_status.get("eddb2") or {}).get("held"):
+            words = outrider.eddb2.outcome(401)[2]
+            self.upload_status["eddb2"] = {"error": words, "at": time.time(), "held": words, "held_cmdr": None}
+            self.upload_hold_said("eddb2", "eddb2", f"EDDB2 uploads on hold: {words}")
+        self.bump()
+
+    def eddb2_resync(self, kinds=("location", "ship")):
+        """EDDB2 starts hearing from Outrider mid-session (switched on, back from stepping back, chosen as the program it
+        uses, a start, a kind switched on: `kinds`): where you are and your ship, while the game is live (the switches still decide). The game's own last
+        lines, with their own times, never one made up here: by them EDDB2 knows a commander another program reported
+        under another id (outrider.eddb2.track)."""
+        if not self.upload_queueing("eddb2") or not (self.journals.status_json or {}).get("live"):
+            return 0
+        s = self.uploads_prime()
+        if s.blocked():
+            return 0
+        opts, now = self.eddb2_opts(), time.time()
+        opts.update({k: False for k in ("location", "ship") if k not in kinds})
+        lines = outrider.eddb2.where_lines(s, opts)
+        if opts["ship"] and s.ship_id is not None:
+            row = self.db.execute("SELECT loadout FROM fleet_loadouts WHERE ship_id = ?", (s.ship_id,)).fetchone()
+            try:
+                lo = json.loads(row[0]) if row and row[0] else None
+            except (TypeError, ValueError):
+                lo = None
+            if isinstance(lo, dict) and lo.get("event") == "Loadout":
+                lines.append(outrider.eddb2.strip(lo, opts))
+        waiting = {(r[0], r[1]) for r in self.db.execute(   # a start's catch-up has queued it already
+            "SELECT schema, created FROM upload_queue WHERE service = 'eddb2' AND state = 'queued'")}
+        lines = [ev for ev in lines if (ev["event"], ev.get("timestamp")) not in waiting]
+        lines.sort(key=lambda ev: str(ev.get("timestamp") or ""))   # oldest first (EDDB2's rule)
+        n = sum(1 for i, ev in enumerate(lines) if outrider.uploads.enqueue(
+            self.db, "eddb2", ev["event"], f"resync:{now:.3f}#{i}", ev.get("timestamp"), s, ev))
+        self.db.commit()
+        return n
+
+    def uploads_prime(self):
+        """The uploads' session for the journal being read now, primed from its top to where the reader is when no
+        line has fed it yet: with every upload off the reader passes the hub nothing (Fable round 14: EDDB2 switched on
+        as the only upload found an empty session, and sent nothing until the next jump and Loadout)."""
+        hub = self.uploads_hub
+        offs = {p: o for p, o in self.journals.offsets.items() if os.path.basename(p).startswith("Journal.")}
+        if not offs:
+            return hub.session
+        path = max(offs, key=lambda p: (outrider.uploads.name_key(os.path.basename(p)), offs[p]))
+        here = outrider.uploads.folder_key(path)
+        hub.dir = hub.file_dir.setdefault(os.path.basename(path), here)
+        if path not in hub.primed and hub.dir == here:
+            hub.prime(path, offs[path])
+        return hub.session
+
+    def eddb2_waiting(self):
+        """Whether reports and the live link still wait for the first plugin/status (EDDB2's own plugin may be the one
+        reporting): a key, not asked yet, and less than FIRST_STATUS_S since the start, the switch or the key (Fable
+        round 14: Outrider sent the last hour's lines and showed connected ~5 s before stepping back)."""
+        return (bool(self.eddb2_account()["key"]) and not self.eddb2.get("asked")
+                and time.time() - (self.eddb2.get("wait_from") or 0) < outrider.eddb2.FIRST_STATUS_S)
+
+    def eddb2_unsupported(self, words):
+        """EDDB2 no longer takes this version (a 426, or the check's supported false): every call stops, the sending is
+        held (a card says to update), the check asks again at most hourly."""
+        already = self.eddb2.get("supported") is False and (self.upload_status.get("eddb2") or {}).get("held")
+        self.eddb2.update(supported=False, check_at=time.time(), live_gen=self.eddb2["live_gen"] + 1)
+        st = self.upload_status.setdefault("eddb2", {})
+        text = f"EDDB2 uploads on hold: {words}"
+        if not already:
+            self.upload_status["eddb2"] = {"error": words, "at": time.time(), "held": words, "held_cmdr": None}
+            self.upload_hold_said("eddb2", "eddb2", text)
+        elif st.get("held") != words:
+            # the same hold, its words grown (the check's version to update to): the card follows, nothing said again
+            # (Fable round 14: a 426, its rows and the hourly check said one hold three times)
+            st.update(error=words, held=words)
+            if "eddb2" in self.upload_held_said:
+                self.upload_held_said["eddb2"] = text
+                self.notices.set("upload_held:eddb2", text, "warn", "open:uploads")
+        self.bump()
+
+    async def eddb2_get(self, path, key=None, headers=None):
+        """A GET of EDDB2's plugin API: (status, JSON or None, headers)."""
+        h = dict(headers or {})
+        if key:
+            h["Authorization"] = f"Bearer {key}"
+        async with self.upload_session.get(outrider.eddb2.BASE_URL + path, headers=h) as resp:
+            try:
+                j = await resp.json(content_type=None) if resp.status == 200 else None
+            except ValueError:
+                j = None
+            return resp.status, j, resp.headers
+
+    async def eddb2_check(self):
+        """plugin/check (no key): whether EDDB2 still takes this version. Supported again: the hold goes."""
+        self.eddb2["check_at"] = time.time()
+        try:
+            status, j, _ = await self.eddb2_get(outrider.eddb2.CHECK_PATH)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 -- unreachable: asked again later, nothing else stops
+            self.eddb2["check_error"] = f"{type(e).__name__}: {e}"[:200]
+            return None
+        if status == 404:   # a site without the check takes every version (EDDB2's own plugin reads it so)
+            j = {"supported": True}
+        if status not in (200, 404) or not isinstance(j, dict) or not isinstance(j.get("supported"), bool):
+            self.eddb2["check_error"] = f"HTTP {status}"
+            return None
+        self.eddb2.update(check_error=None, latest=j.get("latest") or None, url=j.get("url") or None)
+        if j["supported"]:
+            was = self.eddb2.get("supported")
+            self.eddb2["supported"] = True
+            if was is False:
+                self.clear_key_hold("eddb2")
+                print("uploads: EDDB2 takes this version of Outrider again")
+                self.eddb2["live_gen"] += 1
+                self.bump()
+        else:
+            self.eddb2_unsupported("EDDB2 no longer takes this version of Outrider: update Outrider"
+                                   + (f" (to {j['latest']} or later)" if j.get("latest") else ""))
+        return j["supported"]
+
+    async def eddb2_status(self, key):
+        """plugin/status: step back while EDDB2's own EDMC or EDDiscovery plugin is connected, unless the player chose a
+        program there (outrider.eddb2.yield_to, used_instead). Once EDDB2 uses Outrider's reports again, where you are and
+        your ship are sent anew (eddb2_resync)."""
+        try:
+            status, j, _ = await self.eddb2_get(outrider.eddb2.STATUS_PATH, key)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 -- unreachable: the last answer stands until the next minute
+            self.eddb2.update(status_error=f"{type(e).__name__}: {e}"[:200], asked=True)   # no answer: no wait
+            return
+        self.eddb2["asked"] = True
+        if status == 426:
+            self.eddb2_unsupported("EDDB2 no longer takes this version of Outrider: update Outrider")
+            return
+        if status != 200 or not isinstance(j, dict):
+            self.eddb2["status_error"] = "the API key was not accepted" if status == 401 else f"HTTP {status}"
+            if status == 401:
+                self.eddb2_refused(key)
+            return
+        self.eddb2.update(status_error=None, status_at=time.time(),
+                          programs=[p for p in j.get("programs") or [] if isinstance(p, dict)][:10])
+        now, other, instead = outrider.eddb2.yield_to(j), self.eddb2.get("other"), outrider.eddb2.used_instead(j)
+        unused = bool(self.eddb2.get("yield_to") or other)
+        if instead != other:
+            self.eddb2["other"] = instead
+            print(f"uploads: EDDB2 uses {instead}'s reports, not Outrider's (chosen on EDDB2)" if instead else
+                  "uploads: EDDB2 uses Outrider's reports")
+            self.bump()
+        if now != self.eddb2.get("yield_to"):
+            was, self.eddb2["yield_to"] = self.eddb2.get("yield_to"), now
+            self.eddb2["live_gen"] += 1
+            print(f"uploads: EDDB2: {now} is connected: Outrider steps back" if now else
+                  f"uploads: EDDB2: {was} is gone: Outrider reports again")
+            if now:   # what waits in the outbox is that plugin's to report (the start's catch-up); EDDN marks stay
+                self.db.execute("UPDATE upload_queue SET state = 'dropped', last_status = ?, done_at = ? WHERE "
+                                "service = 'eddb2' AND state = 'queued' AND schema != 'EDDNMark'",
+                                (f"not sent: {now} reports it", time.time()))
+                self.db.commit()
+            self.bump()
+        # at a start too: a last jump over an hour old is not in the catch-up, and it is still where you are
+        first, self.eddb2["resync_due"] = self.eddb2["resync_due"], False
+        if (unused or first) and not (now or instead):
+            self.eddb2_resync()
+
+    def eddb2_slot(self):
+        """The survey slot as plan_decision reads it: {kind, source, plan, fp, done, busy}."""
+        rc = meta_get(self.db, "riches") or {}
+        e = rc.get("eddb2") if isinstance(rc.get("eddb2"), dict) else {}
+        return {"kind": kind_of(rc) if rc else None, "source": "eddb2" if e.get("plan") else None, "plan": e.get("plan"),
+                "fp": e.get("fp"), "done": bool(rc.get("done_ts")),
+                "busy": bool(self.riches_task and not self.riches_task.done()),
+                "dismissed": meta_get(self.db, "eddb2_dismissed")}
+
+    def eddb2_offer_gone(self):
+        if self.eddb2.get("offer"):
+            self.eddb2["offer"] = None
+            self.notices.clear("eddb2_plan")
+            self.bump()
+
+    async def eddb2_plan_sync(self, key):
+        """The active flight plan (plugin/flight-plans/active, its ETag): loaded into the survey slot, offered while
+        the slot holds a route of yours (plan_decision), or, ended on the site, its trade route cleared when it was
+        stopped there (one done stays as Outrider's own finish left it)."""
+        gone = meta_get(self.db, "eddb2_dismissed")
+        if gone != self.eddb2["etag_for"]:   # cleared or finished since: judged anew (offered), not a 304
+            self.eddb2["etag"] = None
+        status, j, h = await self.eddb2_get(outrider.eddb2.PLAN_PATH.format(id="active"), key,
+                                            {"If-None-Match": self.eddb2["etag"]} if self.eddb2.get("etag") else None)
+        if status == 304:
+            self.eddb2["plan_error"] = None
+            return None
+        if status != 200 or not isinstance(j, dict):
+            self.eddb2["plan_error"] = f"HTTP {status}"
+            if status == 401:
+                self.eddb2_refused(key)
+            elif status == 426:
+                self.eddb2_unsupported("EDDB2 no longer takes this version of Outrider: update Outrider")
+            elif status == 429:
+                self.eddb2["plan_wait"] = time.time() + outrider.eddb2.retry_after(h.get("Retry-After"))
+            return None
+        if not (self.eddb2_opts()["plans"] and self.eddb2_active() and self.eddb2_account()["key"] == key):
+            return "unsure"   # switched off, or another key, while EDDB2 answered
+        d = await self.eddb2_take_plan(j.get("plan"), key)   # raising, it leaves plan_error: looked again (watch_eddb2)
+        if d != "unsure":   # the ETag only once the plan was dealt with: a failed look is asked again
+            self.eddb2.update(plan_error=None, etag=h.get("ETag"), etag_for=meta_get(self.db, "eddb2_dismissed"))
+        return d
+
+    async def eddb2_take_plan(self, plan, key):
+        """What a fetched active plan does (see eddb2_plan_sync). Returns the decision."""
+        slot = self.eddb2_slot()
+        on = lambda: (self.eddb2_opts()["plans"], self.eddb2_active(), self.eddb2_account()["key"])   # noqa: E731
+        was = on()
+        if not isinstance(plan, dict):
+            self.eddb2_offer_gone()
+            if slot["source"] == "eddb2" and not slot["done"]:
+                status, j, _ = await self.eddb2_get(outrider.eddb2.PLAN_PATH.format(id=slot["plan"]), key)
+                if status == 404:   # deleted on the site: ended there by you, as one stopped
+                    j = {"plan": {"status": "stopped"}}
+                elif status != 200 or not isinstance(j, dict):
+                    self.eddb2["plan_error"] = f"HTTP {status}"
+                    return "unsure"   # stopped or done is not known: asked again (the ETag not kept)
+                if on() != was:   # switched off, or another key, meanwhile
+                    return "unsure"
+                ended = j.get("plan")
+                if isinstance(ended, dict) and ended.get("status") == "stopped" and self.eddb2_slot()["plan"] == slot["plan"]:
+                    self.riches_clear(plot=False)   # a route you are plotting meanwhile goes on
+                    self.journals.moment("trade", iso_ts(time.time()), what="eddb2", text="EDDB2 flight plan stopped: trade route cleared.")
+                    print("uploads: EDDB2: the flight plan was stopped on the site: its trade route cleared")
+                    return "cleared"
+            return "none"
+        d = outrider.eddb2.plan_decision(plan, slot)
+        if d in ("load", "reload"):
+            coords = await self.eddb2_coords(plan)
+            if on() != was:
+                return "unsure"
+            d = outrider.eddb2.plan_decision(plan, self.eddb2_slot())   # your own route may have come in meanwhile
+            if d in ("load", "reload"):
+                self.eddb2_load_plan(plan, coords)
+        if d == "offer":
+            said, self.eddb2["offer"] = not self.eddb2_offer_differs(plan), plan   # the newest copy: its progress too
+            if not said:
+                self.notices.set("eddb2_plan", f"EDDB2 flight plan ready ({outrider.eddb2.plan_words(plan)}): load it as "
+                                 "your trade route? It replaces the route you have now.", "info", "eddb2:load")
+                self.bump()
+        elif d == "same":
+            self.eddb2_offer_gone()
+        return d
+
+    def eddb2_offer_differs(self, plan):
+        """Whether a plan offered is not the one offered already: another id, or the same plan changed on the site
+        (its stops, goods or profit). Fable round 14: an edit kept the first copy, which Load it then loaded."""
+        old = self.eddb2.get("offer") or {}
+        X = outrider.eddb2
+        return (old.get("id") != plan["id"] or X.plan_fingerprint(old) != X.plan_fingerprint(plan)
+                or X.plan_words(old) != X.plan_words(plan))
+
+    async def eddb2_coords(self, plan):
+        """{id64: (x, y, z)} for the plan's systems: from what Outrider knows (locate), else Spansh's record, all asked
+        together and at most COORDS_S: a stop without one is only not drawn on the map."""
+        out, ask = {}, set()
+        for s in outrider.eddb2.plan_stops(plan):
+            id64 = s.get("system_id64")
+            if not isinstance(id64, int) or id64 in out or id64 in ask:
+                continue
+            got = self.locate(id64)
+            if got and None not in got[1:4]:
+                out[id64] = tuple(got[1:4])
+            else:
+                ask.add(id64)
+
+        async def look(id64):
+            try:
+                c = (((await self.spansh.lookup(id64)) or {}).get("system") or {}).get("coords") or {}
+            except Exception:  # noqa: BLE001 -- Spansh away: the stop goes without a place on the map
+                return
+            if all(isinstance(c.get(k), (int, float)) for k in "xyz"):
+                out[id64] = (c["x"], c["y"], c["z"])
+        if ask:
+            try:
+                await asyncio.wait_for(asyncio.gather(*(look(i) for i in ask)), outrider.eddb2.COORDS_S)
+            except asyncio.TimeoutError:   # those that answered are kept
+                pass
+        return dict(out)
+
+    def eddb2_load_plan(self, plan, coords):
+        """An EDDB2 flight plan as the survey slot's trade route (outrider.eddb2.plan_rows): Outrider follows it with its
+        own tracker from here (the tonnes at each market, undocking), the next system copied, a word said."""
+        rows = outrider.eddb2.plan_rows(plan, coords)
+        if not rows:
+            return False
+        first = rows[0]
+        self.riches_store(rows, {"kind": "trade", "options": {"source": "eddb2", "station": first["station"],
+                                                               "profit": plan.get("profit")},
+                                 "eddb2": {"plan": plan["id"], "fp": outrider.eddb2.plan_fingerprint(plan)}},
+                          outrider.eddb2.plan_progress(plan))
+        meta_set(self.db, "eddb2_dismissed", None)
+        self.eddb2_offer_gone()
+        self.riches_copy_next(force=True)
+        text = f"EDDB2 flight plan loaded as your trade route: {outrider.eddb2.plan_words(plan, 'credits')}."
+        self.journals.moment("trade", iso_ts(time.time()), what="eddb2", text=text)
+        self.db.commit()
+        print(f"uploads: {text}")
+        self.bump()
+        return True
+
+    async def eddb2_load_offer(self):
+        """POST /api/uploads/eddb2/plan: the plan offered (the slot held a route of yours) loaded now. (answer, status)."""
+        plan = self.eddb2.get("offer")
+        if not plan:
+            return {"error": "no EDDB2 flight plan is waiting"}, 404
+        plotting = lambda: self.riches_task and not self.riches_task.done()   # noqa: E731
+        if plotting():
+            return {"error": "a route is being plotted: wait for it, or clear it first"}, 409
+        was, coords = (meta_get(self.db, "riches") or {}).get("id"), None
+        while coords is None:
+            coords = await self.eddb2_coords(plan)
+            if self.eddb2_slot()["plan"] == plan["id"]:   # a second press while the first one looked: it is loaded
+                return self.uploads_summary()["eddb2"], 200
+            if plotting() or (meta_get(self.db, "riches") or {}).get("id") != was:
+                return {"error": "your route has changed meanwhile: press Load again to replace it"}, 409
+            asked, plan = plan, self.eddb2.get("offer")   # as it is now: flown on, edited, or gone
+            if not plan:
+                return {"error": "no EDDB2 flight plan is waiting"}, 404
+            if outrider.eddb2.plan_fingerprint(plan) != outrider.eddb2.plan_fingerprint(asked):
+                coords = None   # other stops: their places too
+        if not self.eddb2_load_plan(plan, coords):
+            return {"error": "that flight plan has no route Outrider can follow"}, 422
+        return self.uploads_summary()["eddb2"], 200
+
+    def eddb2_active(self):
+        """Whether Outrider talks to EDDB2 at all now: switched on, never in --simulate, the uploads' session open."""
+        return self.upload_wanted("eddb2") and self.upload_session is not None
+
+    async def watch_eddb2(self):
+        """EDDB2's side of things while it is on: the version check (at start, again at most hourly while refused, a
+        minute after it could not be asked), plugin/status at start and once a minute (step back or not), the flight
+        plan (when the live link or an events answer says it changed, else every PLAN_POLL_S without the link)."""
+        E, X = self.eddb2, outrider.eddb2
+        last_status = last_plan = 0.0
+        while True:
+            try:
+                now = time.time()
+                key = self.eddb2_account()["key"]
+                if not self.eddb2_active():
+                    E.update(yield_to=None, other=None, used=None)
+                    last_status = last_plan = 0.0
+                else:
+                    if E.get("supported") is None and now - (E.get("check_at") or 0) >= 60 \
+                            or E.get("supported") is False and now - (E.get("check_at") or 0) >= X.CHECK_EVERY_S:
+                        await self.eddb2_check()   # taken: the status in the same round (the reports wait on it)
+                    # a check that could not be asked refuses nothing (EDDB2's own plugin reads it so): only its "no" does.
+                    # A key answered 401 is not asked with again until the player acts
+                    if key and E.get("supported") is not False and E["refused"] != key:
+                        if E.pop("status_due", False) or now - last_status >= X.STATUS_EVERY_S:
+                            last_status = now
+                            await self.eddb2_status(key)
+                        if self.eddb2_opts()["plans"] and E["refused"] != key and now >= E["plan_wait"] and (
+                                E.pop("plan_due", False) or meta_get(self.db, "eddb2_dismissed") != E["etag_for"] or (
+                                E["live"]["state"] != "connected" and now - last_plan >= X.PLAN_POLL_S)):
+                            last_plan, E["plan_error"] = now, "not answered"
+                            E["plan_wait"] = now + X.PLAN_RETRY_S
+                            try:
+                                await self.eddb2_plan_sync(key)
+                            finally:
+                                if E["plan_error"]:   # failed: again after plan_wait, the live link open or not
+                                    E["plan_due"] = True
+                                else:
+                                    E["plan_wait"] = 0
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001 -- never stop watching; the next round asks again
+                print(f"uploads: EDDB2: {type(e).__name__}: {e}", file=sys.stderr)
+            wake = self.eddb2_wake
+            try:
+                await asyncio.wait_for(wake.wait(), 5)
+            except asyncio.TimeoutError:
+                pass
+            wake.clear()
+
+    def eddb2_live_wanted(self):
+        """Whether the live link should be open: on, a key, a version EDDB2 takes, not stepped back, the key not
+        refused."""
+        held = (self.upload_status.get("eddb2") or {}).get("held")
+        return (self.eddb2_active() and bool(self.eddb2_account()["key"]) and self.eddb2.get("supported") is not False
+                and not self.eddb2.get("yield_to") and not held and not self.eddb2_waiting())
+
+    def eddb2_can_copy(self):
+        """The site's copies may come to this PC's clipboard: the switch on, a game PC with a clipboard tool."""
+        cb = self.clipboard
+        return bool(self.eddb2_opts()["copy"] and self.game_pc and cb is not None and cb.tool)
+
+    def eddb2_live_set(self, state, error=None):
+        live = self.eddb2["live"]
+        if live.get("state") != state or live.get("error") != error:
+            self.eddb2["live"] = {"state": state, "since": time.time(), "error": error}
+            self.bump()
+
+    async def watch_eddb2_live(self):
+        """EDDB2's live link (plugin/live, server-sent events) while eddb2_live_wanted: open, it shows Outrider connected
+        on the site; a flight-plan event fetches the plan, a copy one puts the name on the clipboard. Reconnects after
+        1-2 s when the site closes it (hourly), after LIVE_SILENT_S of silence, backing off up to 5 min after errors."""
+        X, fails = outrider.eddb2, 0
+        while True:
+            if not self.eddb2_live_wanted():
+                self.eddb2_live_set("off")
+                await asyncio.sleep(2)
+                continue
+            gen, started, wait = self.eddb2["live_gen"], time.time(), 1 + random.random()
+            try:
+                status = await self.eddb2_live_once(gen)
+                if status == 200:
+                    self.eddb2_live_set("closed")
+                    if time.time() - started > 60:
+                        fails = 0
+                    elif self.eddb2["live_gen"] == gen and self.eddb2_live_wanted():   # closed at once, not by Outrider:
+                        fails += 1                                # once is nothing, again and again backs off
+                        if fails > 1:
+                            wait = X.live_wait(None, fails - 1)
+                else:
+                    fails += 1
+                    wait = X.live_wait(status, fails, self.eddb2.pop("live_retry", None))
+                    if status == 401:
+                        self.eddb2_live_set("error", "the API key was not accepted")
+                        self.eddb2_refused(self.eddb2_account()["key"])
+                    elif status == 426:
+                        self.eddb2_unsupported("EDDB2 no longer takes this version of Outrider: update Outrider")
+                    elif status == 429:
+                        self.eddb2_live_set("error", "EDDB2 has too many links open for this account (5 at most)")
+                    else:
+                        self.eddb2_live_set("error", f"EDDB2 answered HTTP {status}")
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001 -- unreachable, or silent too long: again after a wait
+                fails = 1 if time.time() - started > 60 else fails + 1   # it had worked: not one more failure in a row
+                wait = X.live_wait(None, fails)
+                kind, _ = outrider.health.classify(e)
+                heard = self.eddb2["live"].get("state") == "connected"   # else it never opened (a connect timeout)
+                self.eddb2_live_set("error", "no ping for 45 s" if heard and isinstance(e, asyncio.TimeoutError) else
+                                    outrider.readclient.reach_words(e) if kind else f"{type(e).__name__}")
+            end = time.time() + wait
+            while time.time() < end and self.eddb2_live_wanted() and self.eddb2["live_gen"] == gen:
+                await asyncio.sleep(min(1, max(0.05, end - time.time())))
+
+    async def eddb2_live_once(self, gen):
+        """One live link until the site closes it, a line is not heard for LIVE_SILENT_S, or what it was opened with
+        changed (live_gen: the key, the copy switch, stepping back). The answer's status."""
+        X = outrider.eddb2
+        key = self.eddb2_account()["key"]
+        headers = {"Authorization": f"Bearer {key}", "Accept": "text/event-stream", "Accept-Encoding": "identity",
+                   "X-Eddb2-Clipboard": "1" if self.eddb2_can_copy() else "0"}
+        self.eddb2_live_set("connecting")
+        timeout = ClientTimeout(total=None, sock_connect=15, sock_read=X.LIVE_SILENT_S)
+        async with self.upload_session.get(X.BASE_URL + X.LIVE_PATH, headers=headers, timeout=timeout) as resp:
+            if resp.status != 200:
+                self.eddb2["live_retry"] = resp.headers.get("Retry-After") if resp.status == 429 else None
+                return resp.status
+            self.eddb2_live_set("connected")
+            if self.eddb2_opts()["plans"]:   # what changed while the link was closed (Outrider off, the hourly
+                self.eddb2_kick(plan_due=True)   # reconnect) is asked for now: no event comes for it (Fable round 14)
+            sse = X.SSE()
+            async for raw in resp.content:
+                if self.eddb2["live_gen"] != gen or not self.eddb2_live_wanted():
+                    break
+                if len(raw) > X.LINE_MAX:
+                    continue
+                got = sse.feed(raw)
+                if got:
+                    await self.eddb2_live_event(got[0], got[1], key)
+            return 200
+
+    async def eddb2_live_event(self, event, data, key):
+        """One event of the live link: flight-plan fetches the plan; copy puts the site's text on this PC's clipboard
+        (checked first: outrider.eddb2.copy_ok, at most COPY_RATE) and says so within 4 s (plugin/copied)."""
+        X = outrider.eddb2
+        if event == "flight-plan":
+            if self.eddb2_opts()["plans"]:
+                self.eddb2_kick(plan_due=True)
+        elif event == "copy" and isinstance(data.get("id"), str) and len(data["id"]) <= 64:
+            text, now = data.get("text"), time.time()
+            recent = [t for t in self.eddb2["copies"] if now - t < X.COPY_RATE[1]]
+            ok = self.eddb2_can_copy() and X.copy_ok(text) and len(recent) < X.COPY_RATE[0]
+            if ok:
+                self.eddb2["copies"] = recent + [now]
+                try:
+                    ok = bool(await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(
+                        None, functools.partial(self.clipboard.copy, text, force=True)), 3))
+                except (asyncio.TimeoutError, OSError):
+                    ok = False
+            if ok:
+                self.eddb2["last_copy"] = {"text": text, "at": now}
+                self.bump()
+            print(f"uploads: EDDB2 copy: {text!r} on the clipboard" if ok else "uploads: EDDB2 copy refused")
+            try:
+                async with self.upload_session.post(X.BASE_URL + X.COPIED_PATH, json={"id": data["id"], "ok": ok},
+                                                    headers={"Authorization": f"Bearer {key}"}) as resp:
+                    await resp.read()
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001 -- the site only waits for it: a lost answer costs nothing
+                print(f"uploads: EDDB2 copy's answer not sent ({type(e).__name__})", file=sys.stderr)
+
+    async def eddb2_key_check(self, key=None):
+        """Settings' Check: does EDDB2 accept this key (the typed one, else the stored)? plugin/status, which reads only.
+        One per KEY_CHECK_S. A success with the stored key clears its hold. (answer, status)."""
+        stored = self.eddb2_account()["key"]
+        typed = str(key or "").strip()
+        key = typed or stored
+        if not key:
+            return {"error": "api_key: type the key from eddb2.io, or save one first"}, 400
+        if not outrider.eddb2.key_ok(key):
+            return {"error": "api_key: the key from eddb2.io -> Account -> API keys"}, 400
+        now = time.time()
+        wait = KEY_CHECK_S - (now - self.key_checked.get("eddb2", -KEY_CHECK_S))
+        if wait > 0:
+            return {"error": f"one check every {KEY_CHECK_S} s: try again in {math.ceil(wait)} s", "retry_in": math.ceil(wait)}, 429
+        if self.upload_session is None:
+            return {"error": "Outrider is still starting"}, 503
+        self.key_checked["eddb2"] = now
+        outrider.serverlog.hide(key)
+        out = {"service": "eddb2", "at": now}
+        try:
+            status, j, _ = await self.eddb2_get(outrider.eddb2.STATUS_PATH, key)
+            if status == 200 and isinstance(j, dict):
+                progs = [p for p in j.get("programs") or [] if isinstance(p, dict)]
+                names = ", ".join(f"{p.get('name') or p.get('app')}{' (connected)' if p.get('connected') else ''}" for p in progs[:5])
+                out.update(ok=True, text="EDDB2 accepts this key" + (f": {names}" if names else ": no program has reported yet"))
+            else:
+                out.update(ok=False, text="EDDB2 refused the key" if status == 401 else
+                           "EDDB2 no longer takes this version of Outrider" if status == 426 else f"EDDB2 answered HTTP {status}")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 -- the kind only: an error's text can carry the URL
+            out.update(ok=False, text=f"Couldn't reach EDDB2: {outrider.readclient.reach_words(e)}")
+        if out["ok"] and (not typed or typed == stored) and self.clear_key_hold("eddb2"):
+            out["cleared"] = True
+            self.bump()
+        print(f"uploads: EDDB2 key check: {'ok' if out['ok'] else out['text']}")
+        return out, 200
+
+    def eddb2_summary(self):
+        """The page's EDDB2 block: the key (its ends only), each commander's id, the switches, the live link, stepping
+        back, the version check, the plan offered and the one loaded."""
+        a, E = self.eddb2_account(), self.eddb2
+        k = a["key"]
+        hint = f"{k[:4]}…{k[-4:]} ({len(k)} characters)" if k and len(k) >= 16 else ("set" if k else None)
+        ids = [{"commander": c, "id": i} for c, i in sorted(a["ids"].items())]
+        ids[:0] = [{"commander": c, "id": None} for c in self.keyless_commanders(a["ids"])]
+        cur = {c for c in ((self.journals.commander or {}).get("name"), self.commander_playing()) if c}
+        offer = E.get("offer")
+        slot = self.eddb2_slot()
+        # EDDB2's own plugin on this account too, and the commander's id made here: two ids are two commanders there
+        twin = outrider.eddb2.own_plugin(E.get("programs")) if k and cur - set(a["typed"]) else None
+        return {"key_set": bool(k), "hint": hint, "ids": ids, "options": self.eddb2_opts(), "live": dict(E["live"]),
+                "yield_to": E.get("yield_to"), "other": E.get("other"), "twin": twin, "supported": E.get("supported"), "latest": E.get("latest"),
+                "status_error": E.get("status_error"), "plan_error": E.get("plan_error"),
+                "offer": {"id": offer["id"], "words": outrider.eddb2.plan_words(offer)} if offer else None,
+                "plan": slot["plan"] if slot["source"] == "eddb2" else None,
+                "copy_available": bool(self.game_pc and self.clipboard is not None and self.clipboard.tool),
+                "eddn_sending": self.upload_on("eddn"), "last_copy": E.get("last_copy"),
+                "account_url": outrider.eddb2.ACCOUNT_URL}
 
     def catch_up_uploads(self):
         """At start: each service that is on queues what was played while Outrider was not running (from its mark to
@@ -18605,7 +20127,8 @@ class State:
                   "watch_codex_images": "The checklists' picture links", "watch_overlay_window": "The overlay window",
                   "button": "The co-pilot button", "bio_rules": "The exobiology rules check", "leases": "The upload leases",
                   "edsm_discard": "EDSM's discard list", "upload:eddn": "EDDN sending", "upload:edsm": "EDSM sending",
-                  "upload:inara": "Inara sending", "upload:edsm_bf": "The EDSM backfill",
+                  "upload:inara": "Inara sending", "upload:eddb2": "EDDB2 sending", "upload:edsm_bf": "The EDSM backfill",
+                  "eddb2": "EDDB2's checks and flight plans", "eddb2_live": "EDDB2's live link",
                   "watch_sights": "The catalogued sights check"}   # every name watch_task is given (a test checks)
 
     def watch_task(self, task, name):
@@ -18637,7 +20160,7 @@ class State:
                                                      "edsm_discard")
         for service, send in self.upload_senders.items():
             if service not in self.upload_tasks:
-                batch = {"eddn": 1, "inara": outrider.inara.BATCH}.get(service, outrider.edsm.BATCH)   # EDDN: one per request
+                batch = {"eddn": 1, "inara": outrider.inara.BATCH, "eddb2": outrider.eddb2.BATCH}.get(service, outrider.edsm.BATCH)   # EDDN: one per request
                 self.upload_wake[service] = asyncio.Event()
                 bf = service == "edsm_bf"   # the backfill: only while it runs, one request every SEND_GAP_S, its own report
                 self.upload_tasks[service] = asyncio.get_running_loop().create_task(outrider.uploads.upload_loop(
@@ -18646,6 +20169,10 @@ class State:
                     min_gap=outrider.backfill.SEND_GAP_S if bf else 0,
                     gate=self.inara_gate if service == "inara" else None, wake=self.upload_wake[service]))
                 self.watch_task(self.upload_tasks[service], f"upload:{service}")
+        if self.eddb2_task is None:   # EDDB2's checks and flight plans, and its live link (each idle while EDDB2 is off)
+            self.eddb2_wake = asyncio.Event()
+            self.eddb2_task = self.watch_task(asyncio.get_running_loop().create_task(self.watch_eddb2()), "eddb2")
+            self.eddb2_live_task = self.watch_task(asyncio.get_running_loop().create_task(self.watch_eddb2_live()), "eddb2_live")
 
     def set_autohonk(self, enabled):
         """Switch auto honk on or off (the page's toggle; remembered over restarts)."""
@@ -18980,6 +20507,76 @@ class State:
                 "jump_range": (self.journals.jump_range or {}).get("ly"),
                 "supercharge": self.supercharge_now(),
                 "carrier": self.carrier_summary()}
+
+    GALAXY_COLUMNS = ("ts", "id", "name", "x", "y", "z", "kind", "verdict", "ride")
+
+    GALAXY_CARRIER_COLUMNS = ("ts", "id", "name", "x", "y", "z", "kind", "ly", "burned")
+
+    def galaxy_carrier(self):
+        """Your fleet carrier's path for the Map's Galaxy mode (the author, 2026-12-12): outrider.cargo.carrier_path's
+        stops with a position (`locate`; one nothing here places is left out, counted in `missing`), as rows of
+        GALAXY_CARRIER_COLUMNS: `ly` the jump's length from the stop before (None after a stop left out, and for "start"
+        and "seen"), `burned` its measured tritium (carrier_burns, when depot readings bracket it). `key` changes with
+        the carrier's history (the page sends it back and gets None while it holds). Cached on that history, but not
+        while a stop is left out: a later visit, route or lookup can place it (review round 13 N), and the row count in
+        the key then tells the page. The key carries RUN_ID, as carrier_version restarts with the server (round 13 O: an
+        open page's key from the last run matched a different history). A `ly` over a carrier's longest jump is None:
+        a move between the two was missed (carrier_burns' guard; round 13 M)."""
+        cid = (self.journals.carrier or {}).get("id")
+        base = f"{RUN_ID}:{cid}:{self.journals.carrier_version}"
+        if self._galaxy_carrier[0] == base and not self._galaxy_carrier[1]["missing"]:
+            return self._galaxy_carrier[1]
+        rows, missing = [], 0
+        if cid is not None:
+            events = [(r["ts"], json.loads(r["data"])) for r in
+                      self.db.execute("SELECT ts, data FROM cargo_events WHERE market = ? ORDER BY ts", (cid,))]
+            places = {}
+
+            def where(id64):
+                if id64 not in places:
+                    w = self.locate(id64) if isinstance(id64, int) else None
+                    places[id64] = w if w and None not in w[1:4] else None
+                return places[id64]
+            burns = {b["ts"]: b["burned"] for b in
+                     outrider.cargo.carrier_burns(cid, events, lambda i: (lambda w: w and tuple(w[1:4]))(where(i)))}
+            before = None
+            for st in outrider.cargo.carrier_path(cid, events):
+                w = where(st["id64"])
+                if not w:
+                    missing += 1
+                    before = None
+                    continue
+                jump = st["kind"] == "jump"
+                ly = round(math.dist(before, w[1:4]), 1) if jump and before else None
+                if ly is not None and ly > outrider.cargo.CARRIER_JUMP_LY + 1:
+                    ly = None
+                rows.append([st["ts"], str(st["id64"]), st["name"] or w[0], w[1], w[2], w[3], st["kind"], ly,
+                             burns.get(st["ts"]) if jump else None])
+                before = tuple(w[1:4])
+        out = {"columns": list(self.GALAXY_CARRIER_COLUMNS), "key": f"{base}:{len(rows)}", "rows": rows, "missing": missing}
+        self._galaxy_carrier = (base, out)
+        return out
+
+    def galaxy_path(self, have=0, last=None, carrier_key=None):
+        """Your whole path for the Map's Galaxy mode (issue #30, project/PLAN-galaxy-map-2026-12-11.md): every arrival
+        with a position, oldest first, as rows of GALAXY_COLUMNS (`id` the id64 as a string, as with_id). The page
+        keeps what it has and asks again with `have` (its row count) and `last` (its last row's ts): the rows after
+        those come back. When the page's last row is no longer the server's row there (a journal re-read rebuilt the
+        table, or a late journal slotted an arrival in earlier) everything comes back with `reset`."""
+        total = self.db.execute("SELECT COUNT(*) FROM jumps WHERE x IS NOT NULL").fetchone()[0]
+        have = have if isinstance(have, int) and 0 < have <= total else 0
+        if have:
+            at = self.db.execute("SELECT ts FROM jumps WHERE x IS NOT NULL ORDER BY ts, id64 LIMIT 1 OFFSET ?",
+                                 (have - 1,)).fetchone()
+            if not at or at[0] != last:
+                have = 0
+        rows = [[r["ts"], str(r["id64"]), r["name"], r["x"], r["y"], r["z"], r["kind"], r["verdict"], 1 if r["ride"] else 0]
+                for r in self.db.execute("SELECT ts, id64, name, x, y, z, kind, verdict, ride FROM jumps WHERE x IS NOT NULL "
+                                         "ORDER BY ts, id64 LIMIT -1 OFFSET ?", (have,))]
+        # your carrier's path (galaxy_carrier): None while the page's `carrier_key` is still its key
+        car = self.galaxy_carrier()
+        return {"columns": list(self.GALAXY_COLUMNS), "from": have, "reset": not have, "total": total, "rows": rows,
+                "carrier": None if carrier_key == car["key"] else car}
 
     def supercharge_now(self):
         """The ship flown's neutron supercharge (4, the SCO Mk II's 6) for the Map's boosted ring and card (complete review
@@ -19485,7 +21082,11 @@ class State:
         return sp
 
     def speech_notice(self, sp):
-        if not sp["version"]:
+        if sp["error"] != self._speech_error:   # an edit that broke the file while Outrider runs: in the log too, once
+            if sp["error"] and self._speech_error is not False:
+                print(f"spoken alerts: {sp['error']}", file=sys.stderr)
+            self._speech_error = sp["error"]
+        if not sp["version"] or sp["error"]:
             self.notices.set("speech", f"Spoken alerts: {sp['error']}", action="open:log")
         elif sp["problems"]:
             n = len(sp["problems"])
@@ -20028,16 +21629,39 @@ class State:
 
     def boxel_code_stats(self):
         """Your own figures per mass code (the recommendations' "from your scans"): {code: {systems, bio (systems with a
-        biological signal), elw, ww, aw, terraformable}}."""
+        biological signal), elw, ww, aw, hmc, terraformable (bodies), has {key: systems with at least one}}}, `has` in
+        outrider.boxel_codes' keys so the table's cells can set yours beside everyone's. Worked out again only when your
+        scans, signals or visits change (Fable round 14: a whole pass over own_bodies on the event loop for every
+        refetch, each Spansh answer included, which stuttered with a few hundred thousand bodies)."""
+        stamp = (tuple(self.db.execute("SELECT max(rowid), count(*), max(ts) FROM own_bodies").fetchone()),
+               tuple(self.db.execute("SELECT max(rowid), count(*), sum(bio > 0), sum(geo > 0) FROM own_signals").fetchone()),
+               tuple(self.db.execute("SELECT max(rowid), count(*) FROM visits").fetchone()))
+        if getattr(self, "_boxel_stats", (None,))[0] == stamp:
+            return self._boxel_stats[1]
         bio = {r[0] for r in self.db.execute("SELECT DISTINCT system FROM own_signals WHERE bio > 0")}
-        kinds = {}
-        for system, sub, terra in self.db.execute("SELECT system, json_extract(record, '$.subtype'), json_extract(record, '$.terraformable') FROM own_bodies"):
-            k = kinds.setdefault(system, {"elw": 0, "ww": 0, "aw": 0, "terraformable": 0})
-            k["elw"] += sub == "Earth-like world"
-            k["ww"] += sub == "Water world"
-            k["aw"] += sub == "Ammonia world"
-            k["terraformable"] += bool(terra)
-        out = {c: {"systems": 0, "bio": 0, "elw": 0, "ww": 0, "aw": 0, "terraformable": 0} for c in outrider.boxel.CODES}
+        geo = {r[0] for r in self.db.execute("SELECT DISTINCT system FROM own_signals WHERE geo > 0")}
+        counts, has = {}, {}
+        for system, sub, terra, rings in self.db.execute(
+                "SELECT system, json_extract(record, '$.subtype'), json_extract(record, '$.terraformable'), "
+                "json_extract(record, '$.rings') FROM own_bodies"):
+            k = counts.setdefault(system, {"elw": 0, "ww": 0, "aw": 0, "hmc": 0, "terraformable": 0})
+            got = has.setdefault(system, set())
+            for key, word in BOXEL_OWN_KINDS:
+                if sub == word or (word.endswith("*") and str(sub or "").startswith(word[:-1])):
+                    got.add(key)
+                    if key in k:
+                        k[key] += 1
+            if terra:
+                k["terraformable"] += 1
+                got.add("tf")
+            try:
+                types = {r.get("type") for r in json.loads(rings or "[]") if isinstance(r, dict)}
+            except ValueError:
+                types = set()
+            got.update(key for key, ring in (("ring_met", "Metallic"), ("ring_mr", "Metal Rich"), ("ring_icy", "Icy")) if ring in types)
+        keys = sorted({key for key, _ in BOXEL_OWN_KINDS} | {"tf", "bio", "geo", "ring_met", "ring_mr", "ring_icy"})
+        out = {c: {"systems": 0, "bio": 0, "elw": 0, "ww": 0, "aw": 0, "hmc": 0, "terraformable": 0, "has": dict.fromkeys(keys, 0)}
+               for c in outrider.boxel.CODES}
         for id64, name in self.db.execute("SELECT id64, name FROM visits"):
             p = outrider.boxel.parse(name)
             if not p:
@@ -20045,16 +21669,19 @@ class State:
             o = out[p["mc"]]
             o["systems"] += 1
             o["bio"] += id64 in bio
-            for k, v in (kinds.get(id64) or {}).items():
+            for k, v in (counts.get(id64) or {}).items():
                 o[k] += v
+            for key in (has.get(id64) or set()) | ({"bio"} if id64 in bio else set()) | ({"geo"} if id64 in geo else set()):
+                o["has"][key] += 1
+        self._boxel_stats = (stamp, out)
         return out
 
     def boxel_nearby(self):
         """The recommended boxels near you (outrider.boxel.nearby, sectors you have systems in), each with how many of its
         systems you have been to; and per mass code what it tends to hold and your own figures."""
         pos = self.journals.pos
-        if not pos or pos.get("x") is None:
-            return {"boxels": [], "finished": [], "codes": {}}
+        if not pos or pos.get("x") is None:   # the table still (the author, 2026-12-13: shown without nearby boxels)
+            return {"boxels": [], "finished": [], "codes": {}, "table": outrider.boxel_codes.table()}
         boxels, finished, per = [], [], {}
         cands = outrider.boxel.nearby(pos, self.boxel_sectors(), per_code=BOXEL_NEAR_LOOK)
         seen = self.boxel_visited_many([b["prefix"] for b in cands])   # one pass per sector, not per boxel (S3-S2)
@@ -20074,7 +21701,8 @@ class State:
                      kind=outrider.boxel.KINDS[b["mc"]], size=outrider.boxel.size(b["mc"]))
         stats = self.boxel_code_stats()
         return {"boxels": boxels, "finished": finished, "codes": {c: {"kind": outrider.boxel.KINDS[c], "size": outrider.boxel.size(c), "yours": stats[c]}
-                                            for c in outrider.boxel.CODES}}
+                                            for c in outrider.boxel.CODES},
+                "table": outrider.boxel_codes.table()}
 
     def boxel_sector(self, mc=None, layer=None):
         """The sector you are in as a grid of mass code `mc`'s boxels (b..h; a's 128 x 128 per layer is left out), one Y
@@ -20699,7 +22327,8 @@ class State:
             else:
                 kind, nx = "highway", self.highway_next(meta, rr)
             at = None if meta.get("off_route") else meta.get("at")
-            start = at if at is not None else nx
+            # a loop's start again (rc["resume"]): from the next stop, not the rows already flown
+            start = at if at is not None and not (nx is not None and meta.get("resume")) else nx
             for r in rr[start:] if start is not None else []:
                 if len(navroute) + len(rows) >= MAP_ROUTE_MAX:
                     break
@@ -20860,8 +22489,7 @@ class State:
 
     def highway_view(self):
         """GET /api/highway: the route with its progress (the next HIGHWAY_AHEAD rows and the HIGHWAY_DONE most recent
-        done above them), the plot under way, the fleet, the clipboard and auto-target; game_target (S9-S33: the
-        system the game aims at, for the form's "← destination")."""
+        done above them), the plot under way, the fleet, the clipboard and auto-target."""
         hw, rows = self.highway_state()
         route = None
         if hw:
@@ -20882,7 +22510,6 @@ class State:
         return {"route": route, "plotting": self.highway_plotting, "fleet": self.fleet_list(),
                 "ship_id": (self.journals.ship or {}).get("ship_id"), "cargo": (self.journals.cargo or {}).get("count"),
                 "position": with_id(pos), "clipboard": cb,
-                "game_target": (lambda g: {"name": g["name"], "id": str(g["id64"])} if g and g.get("name") else None)(self.game_target()),
                 "autotarget": self.autotarget_info(),
                 "defaults": {k: self.highway_cfg[k] for k in ("efficiency", "conservative", "conservative_ly")},
                 "background": self.highway_background()}
@@ -21282,6 +22909,8 @@ class State:
             at = rc.get("at")
             base = at if at is not None else (nx if nx is not None else len(rows))
             first = max(0, base - RICHES_DONE)
+            if nx is not None and nx >= first + RICHES_DONE + RICHES_AHEAD:
+                first = nx - RICHES_DONE   # back at a long loop's start: the next stop is far down the list, and listed
             route = dict({k: rc.get(k) for k in ("id", "options", "created_ts", "at", "furthest", "off_route",
                                                   "arrival_ts", "done_ts")},
                          **{"kind": kind_of(rc), "from": rows[0]["system"], "to": rows[-1]["system"],
@@ -21500,8 +23129,10 @@ class State:
             p["ended"] = iso_ts(time.time())
             self.bump()
 
-    def riches_store(self, rows, meta):
-        """A new route replaces the old one: its rows and bodies, and its meta with where you are on it now."""
+    def riches_store(self, rows, meta, near=None):
+        """A new route replaces the old one: its rows and bodies, and its meta with where you are on it now. near: the
+        stop reached already (an EDDB2 plan loaded part-way; None: none yet): a system on it twice is the one from there
+        on."""
         self.cancel_autotarget(route="survey")   # a 🎯 run aimed at the old route's system
         self.db.execute("DELETE FROM riches_route")
         self.db.execute("DELETE FROM riches_bodies")
@@ -21524,9 +23155,10 @@ class State:
             [(i, n, k, x["genus"], x["species"], x["value"], x["count"])
              for i, r in enumerate(rows) for n, b in enumerate(r["bodies"]) for k, x in enumerate(b.get("species") or [])])
         pos = self.journals.pos
-        i = riches_match(rows, pos["id64"], pos["name"]) if pos else None
+        i = riches_match(rows, pos["id64"], pos["name"], near or 0) if pos else None
         now = time.time()
-        rc = dict(meta, id=f"{now:.6f}", created_ts=iso_ts(now), since_ts=(pos or {}).get("ts"), at=i, furthest=i,
+        rc = dict(meta, id=f"{now:.6f}", created_ts=iso_ts(now), since_ts=(pos or {}).get("ts"), at=i,
+                  furthest=max(i or 0, near) if near is not None else i,
                   off_route=None, arrival_ts=None, done_ts=None, said_done=None)
         meta_set(self.db, "riches", rc)
         self.db.commit()
@@ -21616,6 +23248,9 @@ class State:
             cur = self.db.execute("INSERT INTO surface_pins (system, body, sysname, name, lat, lon, ord, created_ts) "
                                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (system, bname, sysname, name, lat, lon, (n[1] or 0) + 1,
                                                                          iso_ts(time.time())))
+            h = self.surface_here()   # 📍 by the ship you stand at, as Pin here
+            if act == "here" or h and (h["system"], h["name"]) == (system, bname) and self.pin_reached(h, {"lat": lat, "lon": lon}):
+                self._pins_at.add(cur.lastrowid)   # to come back to: no arrival before you have left it
             if body.get("active") is True:
                 meta_set(self.db, "pin_active", {"system": system, "body": bname, "id": cur.lastrowid})
         else:
@@ -21626,10 +23261,15 @@ class State:
                 return {"error": "no such pin"}, 404
             system, bname = row["system"], row["body"]
             if act == "delete":
+                self._pins_at.discard(pid)
                 self.db.execute("DELETE FROM surface_pins WHERE id=?", (pid,))
             elif act == "reset":
+                self._pins_at.add(pid)   # as a new one: reset where it is, it was reached again at once
                 self.db.execute("UPDATE surface_pins SET reached_ts=NULL WHERE id=?", (pid,))
             elif act == "activate":
+                h = self.surface_here()
+                if h and (h["system"], h["name"]) == (system, bname) and self.pin_reached(h, row):
+                    self._pins_at.add(pid)   # 📍 by the ship you stand at, pinned already: to come back to
                 self.db.execute("UPDATE surface_pins SET reached_ts=NULL WHERE id=?", (pid,))
                 meta_set(self.db, "pin_active", {"system": system, "body": bname, "id": pid})
             elif act == "rename":
@@ -21657,9 +23297,18 @@ class State:
         return {"ok": True, "pins": [{"id": p["id"], "name": p["name"], "lat": p["lat"], "lon": p["lon"], "reached": bool(p["reached_ts"])}
                                      for p in self.pins_body(system, bname)]}, 200
 
+    def pin_reached(self, h, p):
+        """You (surface_here's h) are at pin p: PIN_ARRIVE_M on foot or in the SRV, or in the ship, there through the air
+        with Status.json's altitude: passing over a pin high up is no arrival (complete review 2026-10-30: it was
+        "arrived" at 30 km, and the next pin took over)."""
+        ground = bool(h["flags"] & FLAG_IN_SRV or h["flags2"] & 1)
+        alt = h.get("alt") if not ground and isinstance(h.get("alt"), (int, float)) else 0
+        return math.hypot(self.pin_where(h, p)["dist"], alt) <= PIN_ARRIVE_M["ground" if ground else "ship"]
+
     def pin_watch(self):
         """Each tick: the active pin's guidance. Said (moment "pin", the Navigator's): when it becomes active with you on
-        its body ("set"), as you pass PIN_BANDS, and on arrival (PIN_ARRIVE_M: then the next one is active). True when
+        its body ("set"), as you pass PIN_BANDS, and on arrival (PIN_ARRIVE_M: then the next one is active); a pin made
+        (or reset) where you are says nothing until you have been away from it (_pins_at). True when
         the page should hear of a new distance or turn (the line under the map moves from orbit down)."""
         h = self.surface_here()
         if not h:
@@ -21674,10 +23323,15 @@ class State:
         d, ts = w["dist"], iso_ts(time.time())
         band = sum(1 for b in PIN_BANDS if d < b)
         ground = bool(h["flags"] & FLAG_IN_SRV or h["flags2"] & 1)
-        # in the ship the distance through the air, with Status.json's altitude: passing over a pin high up is no arrival
-        # (complete review 2026-10-30: it was "arrived" at 30 km, and the next pin took over)
         alt = h.get("alt") if not ground and isinstance(h.get("alt"), (int, float)) else 0
-        if math.hypot(d, alt) <= PIN_ARRIVE_M["ground" if ground else "ship"]:
+        if self._pins_at:   # left once out of the arrival's reach (the ship's, wherever you are: boarding is no trip)
+            left = {p["id"] for p in pins if math.hypot(self.pin_where(h, p)["dist"], alt) > PIN_ARRIVE_M["ship"]}
+            if act["id"] in self._pins_at & left:
+                self._pin_left = act["id"]
+            self._pins_at -= left
+        if act["id"] in self._pins_at:
+            self._pin_seen = (act["id"], band)
+        elif self.pin_reached(h, act):
             self.db.execute("UPDATE surface_pins SET reached_ts=? WHERE id=?", (ts, act["id"]))
             nxt = self.pin_active(h["system"], h["name"])
             nw = self.pin_where(h, nxt) if nxt else None
@@ -21688,8 +23342,10 @@ class State:
             self._pin_seen = (act["id"], band)
             self.journals.moment("pin", ts, what="set", name=act["name"], **w)
         elif band > self._pin_seen[1]:
-            self._pin_seen = (act["id"], band)
+            self._pin_seen, self._pin_left = (act["id"], band), None
             self.journals.moment("pin", ts, what="near", name=act["name"], **w)
+        elif self._pin_left == act["id"]:   # so the way back is said ("1 kilometer"), once each
+            self._pin_seen = (act["id"], band)
         step = 10 if d < 1000 else 100 if d < 10000 else 1000
         key = (act["id"], round(d / step), None if w["turn"] is None else round(w["turn"] / 10))
         changed, self._pin_key = key != self._pin_key, key
@@ -21740,6 +23396,13 @@ class State:
                 # said estimated (bug check #23: the button could only ever answer "no carrier statistics read yet")
                 flown = sum(x.get("fuel") or 0 for x in t["legs"][1:at + 1])
                 body["fuel"], estimated = max(0, req["fuel"] - flown), True
+                # nor the hold: what the trip was planned with, less what the legs took beyond the depot (review 2026-12-23
+                # #52: it was planned again for an empty carrier, which burns far less)
+                hold0 = req.get("hold") or 0
+                hold = min(hold0, max(0, req["fuel"] + hold0 - flown - body["fuel"]))
+                body["hold"] = d["hold"] or hold
+                if d["used"] in (None, d["hold"]):   # no more known than that tritium
+                    body["used"] = max((req.get("used") or 0) - (hold0 - hold), body["hold"])
         frm, to, via = name(body.get("from")) or d["from"] or "", name(body.get("to")), name(body.get("via"))
         if not frm:
             return {"error": "no carrier seen yet: give the system it is in"}, 400
@@ -21793,9 +23456,12 @@ class State:
                 raise HighwayError("Spansh's answer was no carrier route")
             legs, totals = got
             c = self.journals.carrier or {}
+            # still cooling down from the jump that brought it here: the trip's line counts that down too
+            dep = (c.get("jumped") or {}).get("departure")
+            cooling = dep and not c.get("planned") and 0 <= time.time() - ts_seconds(dep) < CARRIER_COOLDOWN_S
             meta_set(self.db, "carrier_trip", {"id": int(time.time() * 1000), "created_ts": iso_ts(time.time()),
                                                "request": request, "legs": legs, "totals": totals, "at": 0,
-                                               "arrived_ts": None, "seen_id64": c.get("id64"), "off": None, "done_ts": None})
+                                               "arrived_ts": dep if cooling else None, "seen_id64": c.get("id64"), "off": None, "done_ts": None})
             self.db.commit()
             p.update(state="done")
         except HighwayError as e:
@@ -21878,19 +23544,22 @@ class State:
                        "ready_at": ready, "sure": not c.get("assumed")}
         return out
 
-    def riches_clear(self):
-        """POST /api/riches/clear: forget the route (and stop a plot under way)."""
-        if self.riches_task and not self.riches_task.done():
+    def riches_clear(self, plot=True):
+        """POST /api/riches/clear: forget the route (and, with `plot`, stop a plot under way)."""
+        if plot and self.riches_task and not self.riches_task.done():
             self.riches_task.cancel()
             if self.riches_plotting:
                 self.riches_plotting.update(state="failed", error="cancelled")
         self.cancel_autotarget(route="survey")
+        remember_dismissed_plan(self.db, meta_get(self.db, "riches"))
         self.db.execute("DELETE FROM riches_route")
         self.db.execute("DELETE FROM riches_bodies")
         self.db.execute("DELETE FROM riches_species")
         self.db.execute("DELETE FROM trade_stops")
         meta_set(self.db, "riches", None)
         self.db.commit()
+        if self.upload_wanted("eddb2"):   # an EDDB2 plan cleared here is offered again now
+            self.eddb2_kick(plan_due=True)
         self.bump()
 
     def survey_summary(self):
@@ -22196,16 +23865,23 @@ class State:
             tc, rid, nx = self.survey_target_check(rc, rows), (rc or {}).get("id"), self.survey_jump_next(rc, rows) if rc else None
         else:
             return False
+        if tc and tc["ok"]:
+            self._tc_run_said = None
         if not tc or tc["ok"] or tc["ahead"] or self.autotarget_busy():
             return False
         key = (kind, rid, nx, tc["id"])
+        run_said, self._tc_run_said = self._tc_run_said, None
         if key in self._tc_said:
             return False
         self._tc_said[key] = True
         while len(self._tc_said) > WRONG_TARGET_KEEP:
             self._tc_said.popitem(last=False)
+        # an auto-target run that ended on it has said so: the page then leaves the words out, where its own row spoke. The
+        # run names Status.json's Destination, the first hop of a route plotted in game; this check its end
+        after = run_said is not None and time.monotonic() - run_said[1] < 60 and str(run_said[0]) in (str(tc["id"]), str((st["destination"] or {}).get("System")))
         now = time.time() if now is None else now
-        self.journals.moment("wrong_target", iso_ts(now), system=tc["name"], next=tc["next"], route=kind)
+        self.journals.moment("wrong_target", iso_ts(now), system=tc["name"], next=tc["next"], route=kind,
+                             **({"after_run": True} if after else {}))
         self.bump()
         return True
 
@@ -22347,6 +24023,13 @@ class State:
             return None
         return math.dist((pos["x"], pos["y"], pos["z"]), where[1:])
 
+    def entry_ways(self, fresh=True):
+        """(keyboard layout, clipboard tool): what the automatic entry of a name goes by (Targeter.ways)."""
+        if fresh:
+            window = self.game_window.window if sys.platform == "win32" and self.game_window else None
+            self._kb_layout = outrider.target.keyboard_layout(window=window)
+        return self._kb_layout, self.clipboard.tool if self.clipboard else None
+
     def autotarget_info(self):
         """The Plot Route tab's auto-target block (in the payload, so the result shows as it comes). sequence: the
         galaxy map's steps and timings as configured, and defaults: outrider.target's own (Settings -> Auto-target, its
@@ -22371,13 +24054,13 @@ class State:
         if not t.available:
             info["status"] = h.status if h else "not started"
             return info
-        steps, missing = t.plan()
+        win = sys.platform == "win32"   # S7-S1: read once (a subprocess; each run reads it again), on the game PC only; on Windows, cheap and per window: the game's once a run has found it
+        layout, tool = self.entry_ways(fresh=self._kb_layout is ... or win)
+        info["entry_now"] = outrider.target.entry_for(cfg.get("autotarget_entry"), layout, tool)
+        steps, missing = t.plan(entry=info["entry_now"])
         info["missing"] = [{"key": n, "why": w} for n, w in missing]
         info["steps"] = t.describe(steps)
-        win = sys.platform == "win32"   # S7-S1: read once (a subprocess), on the game PC only; on Windows, cheap and per window: the game's once a run has found it
-        if self._kb_layout is ... or win:
-            self._kb_layout = outrider.target.keyboard_layout(window=self.game_window.window if win and self.game_window else None)
-        info["entry_check"] = outrider.target.entry_check(self._kb_layout, self.clipboard.tool if self.clipboard else None)
+        info["entry_check"] = outrider.target.entry_check(layout, tool)
         info["status"] = ("off" if not cfg["autotarget"] else "dry run: logs the steps, presses nothing" if info["dry_run"]
                           else h.device_error or "the virtual keyboard is not open" if not h.ready
                           else "not ready: a key has no keyboard binding" if missing
@@ -22495,7 +24178,7 @@ class State:
         if not ctx:
             return {"error": f"no rail now: {why}"}, 409
         if ctx != context:
-            return {"error": f"you are not in the {context} now ({outrider.rail.CONTEXT_LABEL[ctx]})"}, 409
+            return {"error": f"you are not {outrider.rail.CONTEXT_PLACE.get(context, 'there')} now ({outrider.rail.CONTEXT_LABEL[ctx]})"}, 409
         b = next((x for x in self.rail_info()["buttons"] if x["id"] == id_), None)
         if not b:
             return {"error": "no such button in this set"}, 404
@@ -22519,7 +24202,7 @@ class State:
         def still():   # under the keyboard's lock, just before the key: still in that context, game live and in front
             c, w = outrider.rail.context_of(self.journals.status_json, (self.journals.vehicle or {}).get("srv_type"))
             if c != context:
-                return f"no longer in the {context}" + (f" ({w})" if w else "")
+                return f"no longer {outrider.rail.CONTEXT_PLACE[context]}" + (f" ({w})" if w else "")
             return front() if front else None
         try:
             await asyncio.get_running_loop().run_in_executor(None, lambda: self.honker.tap(keys, check=still))
@@ -22589,15 +24272,16 @@ class State:
     def background_tasks(self):
         """The State's own background tasks, all cancelled at shutdown before the database closes (a survey or trade
         plot can run up to TRADE_PLOT_TIMEOUT: review 2026-10-08 #7, it was left running into the closed session)."""
-        # every *_task attribute but the backup's (finish_backup waits for those): a test checks it (complete review
-        # 2026-10-30: the carrier trip's plot, the Boxel view's Spansh asks, the colours' Retry and the screenshot
-        # converter ran on into the closed session and database)
+        # every *_task attribute but the backup's and the screenshots' (finish_backup and finish_shot wait for those): a
+        # test checks it (complete review 2026-10-30: the carrier trip's plot, the Boxel view's Spansh asks and the
+        # colours' Retry ran on into the closed session and database)
         return [t for t in (self.refresh_task, self.target_task, self.unsold_task, self.seller_task, self.carrier_task,
                             self.sc_task, self.sc_locate_task, self.searcher.task, self.honk_test_task, self.honk_run_task,
-                            self.highway_task, self.riches_task, self.carrier_trip_task, self.bio_colours_task, self.shots_task,
+                            self.highway_task, self.riches_task, self.carrier_trip_task, self.bio_colours_task,
                             self.autotarget_task, self.autotarget_test_task, self.lease_task, self.edsm_discard_task,
                             self.edsm_bf_task, self.edsm_import_task, self.reported_task, self.route_task, self.route_list_task,
-                            self.nsp_report_task, *self.upload_tasks.values(), *self.boxel_tasks) if t]
+                            self.nsp_report_task, self.eddb2_task, self.eddb2_live_task, *self.upload_tasks.values(),
+                            *self.boxel_tasks) if t]
 
     def arrival_danger_until(self, now=None, st=None):
         """The game sets Status.json's in-danger flag on every use of the FSD, from the charge until some 16-26 s after
@@ -22625,6 +24309,13 @@ class State:
         co-pilot button asked for. Only one may run at a time (review 2026-10-08 #1: a supercharge during Target next
         started a second run that overwrote the first's cancel token)."""
         return any(t and not t.done() for t in (self.autotarget_task, self.autotarget_test_task))
+
+    def autotarget_already(self, tgt):
+        """The system is the game's target now, as the run itself judges it (a one-jump stop: never a plotted route
+        that merely ends there)."""
+        end = None if tgt.get("one_jump") else lambda: self.journals.navroute_end
+        g = outrider.target.guard(self.status_now() or {}, tgt["id64"], end, self.music_now())
+        return bool(g) and g[0] == "already"
 
     def start_autotarget_test(self):
         """The Highway tab's "test now": one run against the nearest system a plain jump away (autotarget_test_target),
@@ -22667,10 +24358,13 @@ class State:
         if not dry and not h.open("target-test"):
             return {"error": h.device_error or h.status}, 400
         wait = self.autotarget_test_countdown if countdown is None else countdown
+        already = self.autotarget_already(tgt)
+        if already and fallback:   # no key to come: the page's answer at once, the game's window left alone
+            wait = 0
         test = {"seq": (self.autotarget_test or {}).get("seq", 0) + 1, "kind": kind, "state": "counting",
                 "system": tgt["name"], "why": None, "in": wait}
         gw = self.game_window
-        if fallback and gw is not None and gw.why_not() is None:   # brought forward at once; the countdown if not
+        if fallback and not already and gw is not None and gw.why_not() is None:   # brought forward at once; the countdown if not
             test.update({"in": 0, "front": True, "fallback": wait or self.autotarget_test_countdown})
         cancel = None
         if kind == "next":   # a cleared or replaced route stops it (cancel_autotarget)
@@ -22717,6 +24411,10 @@ class State:
             self.bump()
         if self._autotarget_stale(tgt, test, cancel):
             return   # switched off or the route changed meanwhile: nothing to say
+        # asked for and the target already: said now, not after waiting out the danger flag or auto honk for no key
+        if test and (self.journals.pos or {}).get("id64") == tgt["here"] and self.autotarget_already(tgt):
+            return self._autotarget_done(tgt, {"ok": False, "code": "already", "phase": 0, "label": "check before starting",
+                                               "dry_run": bool(self.highway_cfg.get("autotarget_dry_run"))}, test)
         # pressed in the first seconds after a jump or entering supercruise: the game's in-danger flag is still on
         # (arrival_danger_until). Said once, then waited out
         until = self.arrival_danger_until()
@@ -22814,8 +24512,14 @@ class State:
         print(f"highway auto-target{' test' if kind == 'test' else ' (target next)' if kind == 'next' else ''}: " + (
             f"targeted {name}" + (" (dry run, nothing pressed)" if res.get("dry_run") else "") if ok else
             f"{name} {why}" if already else f"failed to target {name} at step {res.get('phase')} ({res.get('label')}): {why}"))
+        # already the target: said when you asked for it (nothing else shows why no key was pressed: the author,
+        # 2026-12-23), not after a supercharge or a boxel's jump, where nobody waits for an answer
+        if say and already and test:
+            self.journals.moment("autotarget", iso_ts(time.time()), ok=True, what="already", system=name,
+                                 text=f"{name} is already the target.")
         if say and not already and not res.get("dry_run"):
             wrong = res.get("wrong") if res.get("code") == "wrong" else None   # said by name: you must not jump to it (Q3)
+            self._tc_run_said = (res.get("wrong_id"), time.monotonic()) if wrong and not end else None
             self.journals.moment("autotarget", iso_ts(time.time()), ok=ok, system=name, phase=res.get("phase"), why=why,
                                  text=(f"{name} was not found. That is probably the end of the boxel." if end
                                        else f"Not targeting {name}: Elite is not the active window. Click into the game."
@@ -22850,9 +24554,8 @@ class State:
         services the newer of a Docked there and Spansh's (`squadron`, never `yours`: it cannot come to you). The DSSA's
         carriers (issue #28: the kept copy of EDAstro's list, `dssa_sellers`) count as places to fly to as stations do:
         stationed for explorers, they stay put; Spansh's report of one gives way to the list's (`dssa`). `uc_share`: what
-        Universal Cartographics pays at another player's carrier, 75 % (Hiner399's sale at a DSSA carrier, 2026-12-01,
-        and Pioneer's figure; Vista Genomics paid in full there); None for a station, your carrier (paid in full: the
-        author's sales) and your squadron's (unknown)."""
+        Universal Cartographics pays at a fleet carrier, yours and your squadron's too: 75 % (Vista Genomics pays in
+        full); None for a station."""
         cur, pos = meta_get(self.db, "sellers"), self.journals.pos
         if not pos:
             return None
@@ -22901,7 +24604,7 @@ class State:
                 x["yours"] = bool(c.get("callsign") and x.get("name") == c.get("callsign"))
                 x["squadron"] = is_squad(x)
                 x["dssa"] = bool(x.get("dssa"))
-                x["uc_share"] = CARRIER_UC_SHARE if x["carrier"] and not x["yours"] and not x["squadron"] else None
+                x["uc_share"] = CARRIER_UC_SHARE if x["carrier"] else None
                 out.append(x)
             out.sort(key=lambda x: x["distance"])
             # a carrier reported under ~an hour ago has age_days 0.0: only None (no date) means unknown
@@ -23465,7 +25168,7 @@ def unsold_total_at(ts, skip=frozenset()):
     try:
         cut = outrider.unsold.parse_ts(ts)
         args = argparse.Namespace(commander=None, since=None, ignore_deaths=False, bonus_rate=None,
-                                  efficiency_bonus=False, no_odyssey=False, top=0)
+                                  no_odyssey=False, top=0)
         result = outrider.unsold.analyse([e for e in outrider.unsold.read_events(LIVE_DIRS + LEGACY_DIRS, skip) if e[0] < cut], args)
     except (Exception, SystemExit):
         return None
@@ -23476,7 +25179,7 @@ def compute_unsold(skip=frozenset()):
     """outrider.unsold's estimate of the cartographic and exobiology data on board, trimmed for the page. skip: the
     journal files left out, another commander's under [journals] commander (Journals.files_not_mine)."""
     args = argparse.Namespace(commander=None, since=None, ignore_deaths=False, bonus_rate=None,
-                              efficiency_bonus=False, no_odyssey=False, top=0)
+                              no_odyssey=False, top=0)
     started = iso_ts(time.time())   # before the journals are read: a sale stamped after it may not be counted
     result = outrider.unsold.analyse(outrider.unsold.read_events(LIVE_DIRS + LEGACY_DIRS, skip), args)
     ex, bio = result["exploration"], result["exobiology"]
@@ -23794,7 +25497,7 @@ def match_system(system, records, crit):
                 if found:
                     hits.append({"t": f"{r['name']} {x['name']} ({x['type']}): " +
                                  ", ".join(f"{m} {n}" for m, n in sorted(found.items(), key=lambda kv: -kv[1])),
-                                 "body": r["name"]})
+                                 "body": r["name"], "ring": f"{r['name']} {x['name']}", "minerals": [HOTSPOT_CIDS.get(m, m.lower()) for m in found]})
         if hits:
             out["hotspots"] = hits
     if crit.get("mining") is not None:
@@ -24009,7 +25712,7 @@ class Searcher:
             if crit["bio"] is not None and all(k in m for k in sections if k != "bio"):
                 # price from the fullest record we have: a cached Spansh dump plus your scans beats the
                 # search result (which lacks volcanism and the system's stars)
-                bio_recs = records if source == "local" else (self.local_records(id64, name, db) or records)
+                bio_recs = records if source == "local" else (self.local_records(id64, name, db, records) or records)
                 hits = bio_hits(db, id64, name, x, y, z, bio_recs, crit["bio"])
                 if hits:
                     m["bio"] = hits
@@ -24048,13 +25751,17 @@ class Searcher:
             out[id64] = (name, x, y, z, merge_records(records, own, hotspots))
         return out
 
-    def local_records(self, id64, name, db):
-        """A system's cached Spansh dump merged with your scans, or None if nothing full is cached."""
+    def local_records(self, id64, name, db, found=()):
+        """A system's cached Spansh dump merged with your scans, or None if nothing full is cached. found: a search's own
+        records, what your scans are merged with when no full dump is cached (the star scanned as you arrived hid the
+        planets Spansh had just answered: review 2026-12-23)."""
         _, base = cached_base(db, id64)
         own, hotspots, _ = own_data(db, id64, name)
         recs = (base or {}).get("records") or []
-        if not (any(r.get("full") for r in recs) or own):
-            return None
+        if not any(r.get("full") for r in recs):
+            if not own:
+                return None
+            recs = list({r["name"]: r for r in [*recs, *(found or ())]}.values())
         return merge_records(recs, own, hotspots)
 
     async def online(self, seq, pos, radius, crit):
@@ -24219,6 +25926,24 @@ def stamps(now=None, fresh=False):
 def restart_needed(now=None):
     """Whether the server's code on disk differs from the code running (checked at most every PAGE_STAMP_S)."""
     return stamps(now)["restart_needed"]
+
+
+OBS_SCRIPT_TAG = '<script src="/static/obs.js"></script>'
+
+
+def load_obs_page():
+    """GET /obs (issue #32): static/obs.html with static/obs.js inlined, so the starting app serves it whole too (its
+    other paths are 503 until the journals are read) and an OBS Browser Source opened then still waits and draws."""
+    with open(os.path.join(STATIC_DIR, "obs.html"), encoding="utf-8") as f:
+        html = f.read()
+    with open(os.path.join(STATIC_DIR, "obs.js"), encoding="utf-8") as f:
+        js = f.read()
+    # only "</script" would end the inlined script early (obs.js's own "</" in its markup and regexes must stay)
+    return html.replace(OBS_SCRIPT_TAG, "<script>\n" + re.sub(r"</(script)", r"<\\/\1", js, flags=re.I) + "</script>")
+
+
+async def obs_view(_):
+    return web.Response(text=load_obs_page(), content_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 def load_page(tablet=False):
@@ -24460,10 +26185,40 @@ def listen_info(host, port, addresses=(), container=False, platform=None):
     return dict(out, urls=[f"http://{x}:{port}/tablet" for x in hosts], firewall=platform == "win32")
 
 
+async def listen_loopback(runner, host, port, overlay):
+    """127.0.0.1 as well as `host`, where loopback_too says so. `overlay`: the overlay window runs."""
+    if not loopback_too(host):
+        return
+    try:
+        await web.TCPSite(runner, "127.0.0.1", port).start()
+    except OSError as e:
+        if overlay:
+            outrider.notices.warn("overlay_bind", f"cannot listen on 127.0.0.1:{port} for the in-game overlay window: "
+                                  f"{e.strerror or e}")
+        else:   # only the MCP bridge and this PC's own browser miss it: no card
+            print(f"cannot listen on 127.0.0.1:{port} as well: {e.strerror or e}", file=sys.stderr)
+
+
+# SQLite's result codes for a database that is whole but cannot be used now: no right to it, locked, no space
+DB_ACCESS_CODES = {sqlite3.SQLITE_PERM, sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_READONLY,
+                   sqlite3.SQLITE_FULL, sqlite3.SQLITE_CANTOPEN}
+
+
+def db_open_words(path, e, restore):
+    """What to say when the database cannot be opened (sqlite3.DatabaseError `e`): a file or folder Outrider may not
+    use is not a damaged one, and no backup helps with it (review 15 #66); else how to put a backup back."""
+    head = f"The database {path} cannot be opened ({e}). "
+    if (getattr(e, "sqlite_errorcode", None) or 0) & 0xff in DB_ACCESS_CODES:
+        return head + ("Nothing says it is damaged: check that you may write to the file and its folder, that the disk is "
+                       "not full and that no other program holds it.")
+    return head + (f"A backup can be put back: {restore} "
+                   "(--list-backups lists them; the restore keeps the damaged file beside it).")
+
+
 def loopback_too(host):
-    """Whether Outrider listens on 127.0.0.1 as well as `host`: the overlay window talks to this PC's loopback (where no
-    sign-in is asked), and a [server] host set to one LAN address does not listen there, nor IPv6's own loopback ::1
-    (complete review 2026-10-30: the window was never answered)."""
+    """Whether Outrider listens on 127.0.0.1 as well as `host`: the overlay window and the MCP bridge talk to this PC's
+    loopback (where no sign-in is asked), and a [server] host set to one LAN address does not listen there, nor IPv6's
+    own loopback ::1 (complete review 2026-10-30: the window was never answered; review 15 #149: nor the bridge)."""
     if ":" in str(host or "") and outrider.auth.is_loopback(host):
         return True
     return host not in WILDCARD_HOSTS and host != "localhost" and not outrider.auth.is_loopback(host)
@@ -24501,6 +26256,9 @@ def allowed_hosts(host, port, extra=(), own=own_addresses):
     return out
 
 
+PRIVATE_FILE_RE = re.compile(r"\.(zip|sqlite|toml|log|bak)(?![a-z])", re.IGNORECASE)
+
+
 def request_guard(allowed):
     """Middleware: answer only the expected Host names (`allowed`; None skips that check), and refuse a
     state-changing request sent by another site. A plain cross-origin form POST or sendBeacon needs no
@@ -24531,6 +26289,8 @@ def request_guard(allowed):
             site = request.headers.get("Sec-Fetch-Site")
             if site and site not in ("same-origin", "none"):
                 return web.json_response({"error": "refused: the request came from another web site"}, status=403)
+        if request.path.startswith("/static/") and PRIVATE_FILE_RE.search(request.path):
+            raise web.HTTPNotFound()   # nothing the page needs: a backup or a database an older setting put there
         resp = await handler(request)
         if getattr(resp, "content_type", None) == "text/html":
             # no other site may frame a page (review 2026-10-23 S4-B16: the loopback page, signed in by being this
@@ -24797,6 +26557,7 @@ def make_app(state, hosts=None):
 
     app.router.add_get("/", index)
     app.router.add_get("/tablet", index)
+    app.router.add_get("/obs", obs_view)   # the overlay for a stream (issue #32)
     app.router.add_get("/help/autotarget", autotarget_help)
     app.router.add_get("/userfonts/{name}", user_font)
     app.router.add_static("/static/", STATIC_DIR, show_index=False)
@@ -24877,6 +26638,17 @@ def make_app(state, hosts=None):
         boost = request.query.get("boost") in ("1", "true")
         return web.json_response(await state.map_payload(radius, path_len, boost))
 
+    async def galaxy_path_view(request):
+        """GET /api/map/galaxy?have=&last=&ckey=: your whole path for the Map's Galaxy mode (State.galaxy_path), only the rows
+        after the page's own when it has some, compressed (a long history is a few MB once)."""
+        try:
+            have = max(0, int(request.query.get("have", 0)))
+        except ValueError:
+            have = 0
+        resp = web.json_response(state.galaxy_path(have, request.query.get("last"), request.query.get("ckey")), dumps=lambda o: json.dumps(o, separators=(",", ":")))
+        resp.enable_compression()
+        return resp
+
     async def species_picture_view(request):
         """GET /api/species/picture?species=&variant=&name=&avoid=: a picture of a species' colour (State.species_picture),
         the surface map legend's hover."""
@@ -24898,7 +26670,13 @@ def make_app(state, hosts=None):
             id64 = parse_id64(request.match_info["id64"])
         except ValueError:
             return web.json_response({"error": "bad id"}, status=400)
-        await state.ensure_records(id64)
+        if request.query.get("quick") == "1":   # the voice's and the tools' own ask: never kept waiting by Spansh
+            try:
+                await state.brief_wait(("records", id64), lambda: state.ensure_records(id64), QUICK_WAIT_S)
+            except TimeoutError:
+                pass
+        else:
+            await state.ensure_records(id64)
         d = state.system_detail(id64)
         if not d:
             return web.json_response({"error": "unknown system"}, status=404)
@@ -24930,7 +26708,7 @@ def make_app(state, hosts=None):
             name = request.query["name"][:200]
         except (KeyError, ValueError):
             return web.json_response({"error": "bad request"}, status=400)
-        d = await state.body_detail(id64, name)
+        d = await state.body_detail(id64, name, quick=request.query.get("quick") == "1")
         if not d:
             return web.json_response({"error": "unknown system"}, status=404)
         return web.json_response(d)
@@ -25009,7 +26787,7 @@ def make_app(state, hosts=None):
         "system": lambda s: s["system"] or "",
         "fuel": lambda s: f"fuel {s['fuel_pct']}%" if s["fuel_pct"] is not None else "",
         "target": lambda s: f"-> {s['target']['name']} ({s['target']['status']})" if s["target"] else "",
-        "unsold": lambda s: f"unsold {s['unsold'] / 1e6:.1f}M cr" if s["unsold"] else "",
+        "unsold": lambda s: f"unsold {outrider.overlay.credits(s['unsold'])} cr" if s["unsold"] else "",
         "region": lambda s: s["region"] or "",
         "body": lambda s: f"on {s['on_body']}" if s["on_body"] else "",
         "sampling": lambda s: (f"{s['sampling']['genus']} {s['sampling']['samples']}/3 " +
@@ -25136,6 +26914,13 @@ def make_app(state, hosts=None):
         if body is None:
             return web.json_response({"error": "expected a JSON object"}, status=400)
         out, status = state.pins_post(body)
+        return web.json_response(out, status=status)
+
+    async def mining_post_view(request):
+        body = await json_object(request)
+        if body is None:
+            return web.json_response({"error": "expected a JSON object"}, status=400)
+        out, status = state.mining_post(body)
         return web.json_response(out, status=status)
 
     async def carrier_trip_view(request):
@@ -25643,10 +27428,10 @@ def make_app(state, hosts=None):
         return web.json_response(state.autohonk_info())
 
     async def uploads_view(request):
-        """POST /api/uploads {service: "eddn" | "edsm" | "inara", on: bool}: the page's switch for one uploader."""
+        """POST /api/uploads {service: "eddn" | "edsm" | "inara" | "eddb2", on: bool}: the page's switch for one uploader."""
         body = await json_object(request)
         if body is None or body.get("service") not in outrider.uploads.SERVICES or not isinstance(body.get("on"), bool):
-            return web.json_response({"error": "expected {service: \"eddn\", \"edsm\" or \"inara\", on: true or false}"},
+            return web.json_response({"error": "expected {service: \"eddn\", \"edsm\", \"inara\" or \"eddb2\", on: true or false}"},
                                      status=400)
         if body["on"]:
             why = state.check_upload_start(body["service"], body.get("confirm") is True)
@@ -25674,6 +27459,28 @@ def make_app(state, hosts=None):
         if body is None:
             return web.json_response({"error": "expected a JSON object"}, status=400)
         out, status = state.set_inara_account(body.get("commander"), body.get("api_key"), remove=body.get("remove") is True)
+        return web.json_response(out, status=status)
+
+    async def eddb2_account_view(request):
+        """POST /api/uploads/eddb2 {api_key} | {remove: true} | {options: {name: bool}} | {commander, cmdr_id}: EDDB2's
+        account key (it stays here; nothing answers with it), its switches, a commander's id."""
+        body = await json_object(request)
+        if body is None:
+            return web.json_response({"error": "expected a JSON object"}, status=400)
+        out, status = state.set_eddb2(body)
+        return web.json_response(out, status=status)
+
+    async def eddb2_check_view(request):
+        """POST /api/uploads/eddb2/check {api_key?}: does EDDB2 accept the typed key, else the stored one (reads only)."""
+        body = await json_object(request)
+        if body is None:
+            return web.json_response({"error": "expected a JSON object"}, status=400)
+        out, status = await state.eddb2_key_check(body.get("api_key"))
+        return web.json_response(out, status=status)
+
+    async def eddb2_plan_view(_):
+        """POST /api/uploads/eddb2/plan: load the EDDB2 flight plan offered as your trade route (it replaces yours)."""
+        out, status = await state.eddb2_load_offer()
         return web.json_response(out, status=status)
 
     async def edsm_account_view(request):
@@ -25887,8 +27694,10 @@ def make_app(state, hosts=None):
     async def pronounce_view(_):
         """GET /api/pronounce: how the voice says the words espeak gets wrong: [{word, say, source: "shipped" | "yours",
         shipped?}] (resources/pronounce.json, your data/pronounce.json on top), and `sectors`: the sectors you have
-        visited most as the voice reads them (State.sector_names; procedural sector names are read by rule)."""
+        visited most as the voice reads them (State.sector_names; procedural sector names are read by rule); `error`:
+        why your file cannot be read, or null."""
         return web.json_response({"words": outrider.tts.PRONOUNCE.entries(), "file": "data/pronounce.json",
+                                  "error": outrider.tts.PRONOUNCE.error(),
                                   "sectors": state.sector_names()})
 
     async def pronounce_set_view(request):
@@ -25900,6 +27709,8 @@ def make_app(state, hosts=None):
             return web.json_response({"error": "expected {word, say} (say: a respelling, or null)"}, status=400)
         try:
             ok = outrider.tts.PRONOUNCE.save(body["word"], body["say"])
+        except ValueError as e:   # your file is broken: nothing written over it
+            return web.json_response({"error": str(e)}, status=409)
         except OSError as e:
             return web.json_response({"error": f"could not write data/pronounce.json: {e}"}, status=500)
         if not ok:
@@ -26120,6 +27931,7 @@ def make_app(state, hosts=None):
     app.router.add_post("/api/auth/signout", signout_view)
     app.router.add_get("/signin", signin_page)
     app.router.add_get("/api/map", map_view)
+    app.router.add_get("/api/map/galaxy", galaxy_path_view)
     app.router.add_get("/api/route/list", route_list_view)
     app.router.add_get("/api/species/picture", species_picture_view)
     app.router.add_get("/api/system/{id64}", system_view)
@@ -26137,6 +27949,7 @@ def make_app(state, hosts=None):
                      ("sessions", state.commander_sessions)):   # the Commander view's tabs, read from the database
         app.router.add_get(f"/api/commander/{part}", commander_view(fn))
     app.router.add_get("/api/mining/hotspots", commander_view(state.mining_hotspots))   # mining B: Here's rings use it too
+    app.router.add_post("/api/mining/hotspots", mining_post_view)   # your word on a trip's hotspot, a note on one
     app.router.add_get("/api/commander/earnings", commander_earnings_view)   # its period in the query (not an AI tool yet)
     app.router.add_post("/api/cargo/recount", cargo_recount_view)
     app.router.add_get("/api/cargo/lookup", cargo_lookup_view)
@@ -26229,6 +28042,9 @@ def make_app(state, hosts=None):
     app.router.add_post("/api/uploads/edsm/backfill", edsm_backfill_view)
     app.router.add_post("/api/uploads/edsm/import", edsm_import_view)
     app.router.add_post("/api/uploads/inara/check", key_check_view("inara"))
+    app.router.add_post("/api/uploads/eddb2", eddb2_account_view)
+    app.router.add_post("/api/uploads/eddb2/check", eddb2_check_view)
+    app.router.add_post("/api/uploads/eddb2/plan", eddb2_plan_view)
     app.router.add_post("/api/autohonk/test", pc_only(autohonk_test_view))
     app.router.add_post("/api/autohonk/forget", pc_only(autohonk_forget_view))
     app.router.add_get("/api/autohonk/check", pc_only(autohonk_check_view))   # S69: looks, never presses
@@ -26374,6 +28190,7 @@ def make_starting_app(starting, hosts=None):
     app.router.add_get("/tablet", page)
     app.router.add_get("/static/zh-cn.js", language_asset)
     app.router.add_get("/static/i18n.js", language_asset)
+    app.router.add_get("/obs", obs_view)   # waits: api/overlay is 503 until the real app answers
     app.router.add_get("/api/starting", starting_view)
     app.router.add_get("/api/version", version_view)
     app.router.add_get("/api/serverlog", serverlog_view)
@@ -26536,7 +28353,7 @@ def service_args(args):
     if getattr(args, "config", None) and os.path.abspath(args.config) != os.path.abspath(CONFIG_PATH):
         out += ["--config", os.path.abspath(args.config)]
     if getattr(args, "db", None):
-        out += ["--db", os.path.abspath(args.db)]
+        out += ["--db", os.path.abspath(os.path.expanduser(args.db))]   # as settings_from reads it
     for flag in ("host", "port", "radius"):
         if getattr(args, flag, None) is not None:
             out += [f"--{flag}", f"{getattr(args, flag):g}" if flag == "radius" else str(getattr(args, flag))]
@@ -26946,7 +28763,7 @@ def startup_notices(st, config_path):
 
 
 async def run(args, st):
-    global LIVE_DIRS, LEGACY_DIRS, UNSOLD_WARN, UNSOLD_URGENT, BIO_MIN, SOUNDS_DEFAULT, BODY_HIGHLIGHT, BIO_HIGHLIGHT, MAX_INCLUDE_BONUS, RADIUS_CHOICES, VOICE, VOICE_FALLBACK, BACKUP_DIR
+    global LIVE_DIRS, LEGACY_DIRS, UNSOLD_WARN, UNSOLD_URGENT, BIO_MIN, BIO_SPECIES_MIN, BIO_MIN_FOOTFALL, SOUNDS_DEFAULT, BODY_HIGHLIGHT, BIO_HIGHLIGHT, MAX_INCLUDE_BONUS, RADIUS_CHOICES, VOICE, VOICE_FALLBACK, BACKUP_DIR
     global SPEECH_STYLES, SPEECH_PROFANITY, SPEECH_NAMES, SPEECH_SPEED, SPEAK_BIO_SIGNALS, SPEAK_GEO_SIGNALS, SPEECH_PROFANITY_PCT, SPEAK_CODEX_SIGNALS
     global SPEAK_MAPPED, CODEX_INTERESTING
     global SPEECH_DANGER_BUSINESS, HIGH_GRAVITY, MODULE_WARN, BACKUP_KEEP, BACKUP_EVERY_DAYS
@@ -26957,6 +28774,7 @@ async def run(args, st):
     LIVE_DIRS = unique_dirs(d for d in st["live"] if os.path.isdir(d))
     LEGACY_DIRS = [d for d in st["legacy"] if os.path.isdir(d)]
     UNSOLD_WARN, UNSOLD_URGENT, BIO_MIN, SOUNDS_DEFAULT = st["unsold_warn"], st["unsold_urgent"], st["bio_min"], st["sounds"]
+    BIO_SPECIES_MIN, BIO_MIN_FOOTFALL = st["bio_species_min"], st["bio_min_footfall"]
     BODY_HIGHLIGHT, BIO_HIGHLIGHT, MAX_INCLUDE_BONUS = st["body_highlight"], st["bio_highlight"], st["max_include_bonus"]
     HIGH_GRAVITY, MODULE_WARN = st["high_gravity"], st["module_warn"]
     SURFACE_ALT, RIG_SPACING, SURFACE_MAP_MIN = st["surface_alt"], st["rig_spacing"], st["surface_map_min"]
@@ -26974,7 +28792,7 @@ async def run(args, st):
     radius_flag = args.radius   # --radius on the command line beats a radius chosen on the page
     # what --restore needs besides the zip's name to find this database (S44's command): the --config and --db given
     restore_extra = ([] if os.path.abspath(args.config) == os.path.abspath(CONFIG_PATH) else ["--config", os.path.abspath(args.config)]) \
-        + (["--db", os.path.abspath(args.db)] if args.db else [])
+        + (["--db", os.path.abspath(os.path.expanduser(args.db))] if args.db else [])
     service = service_args(args)   # S70: what the service starts Outrider with, as given now (not the config's values)
     args.host, args.port, args.radius, args.db = st["host"], st["port"], st["radius"], st["db"]
     if outrider.unsold:
@@ -27070,9 +28888,7 @@ async def run(args, st):
     except sqlite3.DatabaseError as e:
         # a damaged database (review 2026-10-23 S4-S2: a traceback, and the starting page went "not reachable"): what to
         # do, in the terminal and on the starting page for a little while, then the exit
-        why = (f"The database {args.db} cannot be opened ({e}). A backup can be put back: "
-               f"{restore_command(None, install_kind(), os.name == 'nt', extra=restore_extra)} "
-               "(--list-backups lists them; the restore keeps the damaged file beside it).")
+        why = db_open_words(args.db, e, restore_command(None, install_kind(), os.name == "nt", extra=restore_extra))
         print(f"cannot start: {why}", file=sys.stderr)
         starting.phase, starting.why = "failed", why
         try:
@@ -27102,6 +28918,8 @@ async def run(args, st):
                 await stopped_starting(reread_stop_words(args.rescan, old, filter_changed))
                 return None
         reset_journal_data(db)
+        if filter_changed:
+            forget_last_played(db)
     meta_set(db, "commander_filter", st["commander"])
     journals = Journals(db)
     journals.commander_filter = st["commander"]
@@ -27231,7 +29049,8 @@ async def run(args, st):
             state.highway_cfg["autotarget_delay"] = min(60.0, max(0.0, float(saved["delay"])))
     state.clipboard = Clipboard(st["highway"]["clipboard"])
     state.targeter = outrider.target.Targeter(state.honker, LIVE_DIRS, state.autotarget_cfg(),
-                                              copy=lambda text: state.clipboard.copy(text, force=True))
+                                              copy=lambda text: state.clipboard.copy(text, force=True),
+                                              ways=state.entry_ways)
     if state.game_pc and not state.simulate:   # never on a server: there is no game window there
         state.game_window = outrider.game_window.GameWindow()
     if not state.game_pc:
@@ -27302,12 +29121,7 @@ async def run(args, st):
         await spansh.close()
         await state.upload_session.close()
         raise SystemExit(1)
-    if state.overlay_runner and loopback_too(args.host):
-        try:
-            await web.TCPSite(runner, "127.0.0.1", args.port).start()
-        except OSError as e:
-            outrider.notices.warn("overlay_bind", f"cannot listen on 127.0.0.1:{args.port} for the in-game overlay window: "
-                                  f"{e.strerror or e}")
+    await listen_loopback(runner, args.host, args.port, bool(state.overlay_runner))
     # a wildcard address is not a place a browser can go (and not a name the Host check answers): loopback is (shown)
     print(f"serving on http://{shown}:{args.port}/ (Ctrl-C to stop)")
     # the automatic backup that covers crashes (no Shutdown event, so no quit backup): at start, when due
@@ -27342,6 +29156,7 @@ async def run(args, st):
             t.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         db.commit()      # first: an impatient second Ctrl-C must not lose what the page changed
+        await finish_shot(state)
         await finish_backup(state)
         state.bump()     # answer the pages' pending long polls now, or cleanup waits them out (up to 25 s)
         if state.player:
@@ -27390,6 +29205,20 @@ def sweep_backup_leftovers(folder, db_path=None):
     return removed
 
 
+async def finish_shot(state):
+    """At shutdown: the screenshot being converted is finished and recorded before the database closes (its worker thread
+    writes the pictures and deletes the BMP whatever is done here: cancelled, the shot had no record, and nothing could
+    convert it again). One whose file has not come yet is given up; those waiting keep their BMP for Settings' "Convert
+    the screenshots already there"."""
+    left, state.shots_queue[:] = len(state.shots_queue), []
+    state.shots_stop.set()
+    t = state.shots_task
+    if t and not t.done():
+        await asyncio.gather(t, return_exceptions=True)
+    if left:
+        print(f"screenshots: {left} still waiting: Settings -> Screenshots' \"Convert the screenshots already there\" converts them")
+
+
 async def finish_backup(state, wait=None):
     """At shutdown: a quit backup still in its SHUTDOWN_BACKUP_DELAY starts now (closing Outrider right after the
     game used to drop it: review F32); a running backup finishes and its result is recorded before the database
@@ -27413,8 +29242,19 @@ async def finish_backup(state, wait=None):
         await asyncio.gather(t, return_exceptions=True)
 
 
+def to_systemd_journal(stream, env=None):
+    """Whether `stream` goes to systemd's journal, which adds its own times: JOURNAL_STREAM names it (device:inode).
+    The variable alone says nothing: a terminal opened from a desktop that runs as a systemd unit inherits it."""
+    try:
+        st = os.fstat(stream.fileno())
+    except (AttributeError, OSError, ValueError):   # no stream (pythonw), or one without a file
+        return False
+    return (os.environ if env is None else env).get("JOURNAL_STREAM") == f"{st.st_dev}:{st.st_ino}"
+
+
 def main(argv=None):
-    sys.stdout.reconfigure(line_buffering=True)
+    if sys.stdout is not None:   # None under pythonw on Windows, which has no console
+        sys.stdout.reconfigure(line_buffering=True)
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                 epilog=__doc__.split("\n\n", 1)[1],
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -27455,7 +29295,7 @@ def main(argv=None):
     # Outrider's own log (S5b): the server's lines from here on, for Show log and <db dir>/outrider.log (opened in
     # run()); put back when main() ends, so a test calling it leaves nothing behind. The terminal's lines start with
     # the time, their subjects lined up (outrider.serverlog.Console; no times under systemd, whose journal has its own)
-    console = outrider.serverlog.Console(times=not os.environ.get("JOURNAL_STREAM"))
+    console = outrider.serverlog.Console(times=not to_systemd_journal(sys.stdout))
     restore_streams = outrider.serverlog.install(console=console) if serving else None
     restart = None
     try:

@@ -55,14 +55,15 @@ let reloadPage = () => location.reload();   // the smoke test replaces it
 // no answer for this long: Outrider has most likely stopped (a damaged database, a full disk, a port taken): said, and
 // the page keeps asking, so a slow start that answers again carries on (review 2026-10-23 S5-S1)
 const QUIET_MS = 20000;
-let lastAnswer = Date.now();
+let lastAnswer = Date.now(), failed = false;   // failed: Outrider said it could not start, and what to do
 function draw(s) {
   const pct = typeof s.pct === "number" ? s.pct : null;
   const progress = s.phase === "journals" && pct !== null;
   const month = Array.isArray(s.journal_month) ? uiText("starting.month", "", {year: s.journal_month[0], month: s.journal_month[1]}) : "";
   $("text").textContent = uiText(progress ? "starting.progress" : "starting.phase." + s.phase,
     s.text || uiText("starting.initial", "Starting…"), {month, pct});
-  $("bar").classList.toggle("busy", pct === null);
+  failed = s.phase === "failed";
+  $("bar").classList.toggle("busy", pct === null && !failed);
   $("bar").firstElementChild.style.width = pct === null ? "" : `${pct}%`;
   $("why").textContent = s.why || "";
   $("logBtn").hidden = s.since === null || s.since === undefined;   // details (and the log) only for a signed-in device
@@ -75,12 +76,13 @@ async function tick() {
       const s = await r.json();
       if (s.phase === "ready") { reloadPage(); return; }
       lastAnswer = Date.now();
-      $("readyHint").textContent = uiText("starting.hint", "The page opens by itself when Outrider is ready.");
       draw(s);
+      $("readyHint").textContent = failed ? uiText("starting.retry", "Do the above, then start Outrider again: this page opens by itself once it runs.")
+        : uiText("starting.hint", "The page opens by itself when Outrider is ready.");
     }
   } catch {}   // between the two apps for a moment, or Outrider stopped: ask again
   const quiet = Date.now() - lastAnswer;
-  if (quiet > QUIET_MS) {
+  if (quiet > QUIET_MS && !failed) {   // after a failed start its words stay: they say what to do
     $("bar").classList.remove("busy");
     const seconds = Math.round(quiet / 1000);
     $("text").textContent = uiText("starting.wait", `Outrider has not answered for ${seconds} s`, {seconds});

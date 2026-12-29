@@ -14,7 +14,7 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   added to one must also be in `WANTED`.
   `outrider/unsold.py` has its own list (`INTERESTING`); `outrider/log.py` reads every line for the Log. The uploads
   (`outrider/uploads.py`) see every line of a live folder before this filter (`self.uploads.line(...)` in
-  `read_file`), so EDDN, EDSM and Inara get events Outrider itself never parses.
+  `read_file`), so EDDN, EDSM, Inara and EDDB2 get events Outrider itself never parses.
 - Only complete lines are consumed (the game may be mid-write). Offsets are stored per file in
   `journal_files`; the same file seen in two folders (a copied legacy folder, two Proton prefixes) is read
   once (`twins`).
@@ -24,7 +24,7 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
 
 | Events | What for |
 |---|---|
-| `FSDJump`, `CarrierJump`, `Location` | `Population` (`system_population`: no x5 bio bonus where people live). Visits, the jump path (`jumps`), current and previous position, region crossings. `FSDJump` `JumpDist`/`FuelUsed`/`FuelLevel` feed the fuel model (not when `BoostUsed`). `Taxi`/`Multicrew` mark rides that are not your ship's fuel or honk. A `Location` in the system you are already in is a relog, not an arrival (an older line, from a legacy folder read late, is judged against the arrival before it, not today's position). A session that starts docked (a login, a respawn) writes no `Docked`: its `Location` has `Docked: true` with `StationName`, `StationType`, `MarketID` and `StationServices`, and counts as the dock (the docked state, the hold's market for `CargoTransfer`). `FSDJump`/`CarrierJump`, and a `Location` that moves you (a respawn, a login elsewhere; not a relog), also move the Neutron Highway along its route (`highway_arrival`). A `Location`'s `OnFoot` (Odyssey: true on foot, the key left out aboard) sets or clears being on foot (`track_foot`, the Sessions' "On foot"), so a respawn decides it as a login does. |
+| `FSDJump`, `CarrierJump`, `Location` | `Population` (`system_population`: no x5 bio bonus where people live). Visits, the jump path (`jumps`), current and previous position, region crossings. `FSDJump` `JumpDist`/`FuelUsed`/`FuelLevel` feed the fuel model (not when `BoostUsed`). `Taxi`/`Multicrew` mark rides that are not your ship's fuel or honk. A `Location` in the system you are already in is a relog, not an arrival (an older line, from a legacy folder read late, is judged against the arrival before it, not today's position). A session that starts docked (a login, a respawn) writes no `Docked`: its `Location` has `Docked: true` with `StationName`, `StationType`, `MarketID` and `StationServices`, and counts as the dock (the docked state, the hold's market for `CargoTransfer`). `FSDJump`/`CarrierJump`, and a `Location` that moves you (a respawn, a login elsewhere; not a relog), also move the Neutron Highway along its route (`highway_arrival`). A `Location`'s `OnFoot` (Odyssey: true on foot, the key left out aboard) sets or clears being on foot (`track_foot`, the Sessions' "On foot"), so a respawn decides it as a login does. `SystemSecurity`, `SystemFaction` and its `Factions[]` `MyReputation`: the overlay strip's and the Where I am tile's security and standing (`system_standing`, a populated system only; the colour by `SECURITY_KINDS`, from the symbol, as the words follow the game's language). Since 4.5 (Law & Disorder) `$GAlAXY_MAP_INFO_state_anarchy;` ("Un-policed", "Anarchy" before) is an unpopulated system's only, and a populated anarchy (`$government_Anarchy;`, now shown "Criminal") has `$GALAXY_MAP_SECURITY_low_criminal;`, `_medium_criminal;` or `_high_criminal;` (EDDN's traffic since 4.5, checked 2026-12-12; `SECURITY_WORDS`). |
 | `Fileheader` | A game launch (its `part` 1; a later part continues the session): from it, or a `LoadGame`, until the session's `Location` the game is loading (meta `game_load`, `Journals.loading`) and the overlay shows nothing. Never counts as play (`LOGIN_EVENTS`). |
 | `FSDTarget` | The targeted system (sound verdict, "leaving unfinished work" check) and its star class. `RemainingJumpsInRoute`: the route plotted in game's jumps left, this one included (1 for a lone target): the overlay's Target panel says "next jump of your route · N to go" above 1. |
 | `StartJump` | Star class of the destination. `JumpType: Hyperspace` is written as the FSD starts charging, at the start of the countdown (before the game's own countdown call): the jump card and the speech queue clearing happen here, but the jump line's words wait for Status.json's FsdJump flag (bit 30, the tunnel: a "hyperspace" moment) or 8 s. |
@@ -107,8 +107,9 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   Limpet Basic `Synthesis` adds 4 (`SYNTH_LIMPETS`, `outrider/cargo.py`): after one the game writes only a count-only
   `Cargo` too (the author's journals, 2024-10-13: 4, then 8 after the next).
 - **Market.json** (`read_market`): the market you last opened, with `MarketID`, `StationType` and `Items[]`
-  (`Name` as `$platinum_name;`, `Name_Localised`, `BuyPrice`, `SellPrice`, `Stock`, `Demand`). Only your own
-  carrier's is kept (`carrier_markets`): the game overwrites the file at the next market.
+  (`Name` as `$platinum_name;`, `Name_Localised`, `BuyPrice`, `SellPrice`, `Stock`, `Demand`, `Category` as
+  `$MARKET_category_metals;`). Only your own carrier's is kept (`carrier_markets`): the game overwrites the file at the next
+  market. The categories of goods `outrider.cargo.CATEGORY_WORDS` lacks are learned from any market (meta `commodity_categories`).
 - **Controls bindings** (`outrider/honk.py`): the active preset's `.binds` file in the game's Options/Bindings folder,
   for Primary Fire's keyboard binding and auto-target's (`GalaxyMapOpen`, `UI_Right`/`Left`/`Up`/`Down`, `UI_Select`,
   `UI_Back`, `CycleNextPanel`, and the galaxy map camera's `CamYaw*`, `CamZoom*`, `CamTranslate*`). `StartPreset.4.start` names a preset per line (General, Ship, SRV, On foot): the controls the
@@ -160,7 +161,17 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   departure time a `CarrierLocation` (only while the game runs; otherwise the next login's) and, only when you are
   aboard, a `CarrierJump` a minute later. `CarrierJump` has **no CarrierID** (its `MarketID` is the carrier's, with
   `StationType` FleetCarrier) and carries `StarPos`; `CarrierLocation` has none. Of the author's 248 requests, 172 have
-  a CarrierJump. A squadron's carrier writes `CarrierLocation` too (`CarrierType` SquadronCarrier, at every login).
+  a CarrierJump. Timings (2026-12-12, the author's 248 bookings): the departure 15:10 to 18:14 after the booking
+  mostly, up to 64 minutes in a busy system (`DepartureTime` already holds the delay); the 4 cancels 13-16 minutes
+  before the departure; aboard, `CarrierJump` 60-63 s after it; the next booking never sooner than 296 s after the
+  departure before (the cooldown). Nothing is written at the cancel cut-off, the lockdown or the cooldown's end.
+  So Outrider clocks them from `DepartureTime` (page.js `carrierStage`): too late to cancel at T−10:00 and lockdown
+  at T−3:20 (both the wiki's; the journals cannot confirm them), jumping for 60 s, the cooldown over at T+5:00 (296 s
+  is the shortest seen: the "ready" line may come up to 4 s late).
+  A carrier books one jump at a time: a new `CarrierJumpRequest` after the last one's departure, with no
+  `CarrierJumpCancelled` between, means that jump was made even with no `CarrierLocation` or `CarrierJump` for it
+  (`outrider.cargo.booking_made`, the Map's carrier path).
+  A squadron's carrier writes `CarrierLocation` too (`CarrierType` SquadronCarrier, at every login).
   At a login (the author's journals, 2025-11 to 2026-10, checked 2026-10-30): `SquadronStartup`, then the squadron
   carrier's `CarrierLocation`, 0-17 s later (all 93 such logins), before or after `Location`: the order varies. Some
   logins have neither line though you are still a member (2026-07-01 and -04). So only a session with
@@ -236,12 +247,17 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   `Name_Localised` is the words, "Alexandrite Hotspot", which `State.destination` shows instead of the symbol), so a
   hotspot is a ring and a mineral (five of one mineral in a ring cannot be told apart). Status.json in a ring has no
   Latitude / Longitude / Altitude. The SRV's `MiningRefined` stays out of a ring's stint.
-- The game logs nothing when a Rhino mining rig is deployed, fills, is picked up (empty or full) or is targeted
-  (preparing one only opens a panel: `GuiFocus` 2; checked again live on 2026-11-15, game 4.4.2.1: Status.json
-  only shows the cargo scoop opening during a pickup). Outrider therefore marks rigs with the co-pilot button
-  (`State.mark_rig`). Frontier usually adds journal events some weeks after a feature ships, so rig events are
-  expected eventually (look again once the game version changes): route them into `mark_rig` and the pickup path
-  and make the button optional.
+- **Cores**: `AsteroidCracked` has only the ring's `Body`: no mineral, no id; nothing is written for the scanner, the
+  fissures or the charges. The minerals only cores give (`outrider.mining.CORE_ONLY`) are never in a
+  `ProspectedAsteroid`'s `Materials`, only its `MotherlodeMaterial`. In the author's journals (2023-05 to 2025-11): 47
+  found, 41 cracked, 12 to 19 t each (15.6 on average), all refined within about 7 minutes of the crack, a ton at a time.
+- The game logs nothing when a Rhino mining rig is placed, fills, is picked up (empty or full), is placed again or is
+  targeted (preparing one only opens a panel: `GuiFocus` 2). Checked live on 2026-11-15, game 4.4.2.1 (Status.json
+  only shows the cargo scoop opening during a pickup), and again on 2026-12-12, game 4.5.0.0 (build r337337: two rigs,
+  one full and one at 8 of 12, one picked up and placed again): still nothing, and no new event name anywhere in that
+  build's journals. Outrider therefore marks rigs with the co-pilot button (`State.mark_rig`). Frontier often adds
+  journal events some weeks after a feature ships, but two versions have now gone by without them: look again after
+  the next game update, then route them into `mark_rig` and the pickup path and make the button optional.
 - Collecting from a rig writes one `MiningRefined` per ton (plus an SRV `Cargo`, and some raw-material
   `MaterialCollected` lines such as nickel, manganese, niobium and sulphur, which go to the materials inventory like
   any other) at a fixed spot right over the
@@ -270,7 +286,8 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
 
 **Discovery flags**
 - `WasDiscovered`, `WasMapped` and `WasFootfalled` are kept from your *first* scan of a body: after you sell,
-  a rescan says "discovered". Older journals lack `WasFootfalled`; treat it as unknown, not false.
+  a rescan says "discovered". Older journals lack `WasFootfalled`; treat it as unknown, not false,
+  until a later scan of the body says false (a later true may be you, so it stays unknown).
 
 **Spansh and EDSM**
 - Spansh stamps bodies uploaded through EDDN with the journal's own event time. Your own upload therefore looks
@@ -306,7 +323,8 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   fuel model does; `fleet_loadouts` rows stay as of their Loadout).
   Jet-cone boosts wear modules but health only updates at the next `Loadout`.
 
-**Uploads** (EDDN, EDSM and Inara: `outrider/uploads.py`, `outrider/eddn.py`, `outrider/inara.py`)
+**Uploads** (EDDN, EDSM, Inara and EDDB2: `outrider/uploads.py`, `outrider/eddn.py`, `outrider/inara.py`,
+`outrider/eddb2.py`)
 - Logged in docked, `Location` names the station as its `Body` (`BodyType` "Station"): the session takes a body from
   it only when it is a planet or a star (or the line has no `BodyType`), as EDMC does.
 - `Docked` names no body. A station on a planet's surface (`eddn.PLANETARY_STATIONS`) gets the body you approached as
@@ -327,6 +345,9 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   from 5 s before the event's to `FILE_LATE_S` (30 s) after it and their `MarketID` is the event's (`_wait_check`): NFS
   can serve an older file, and the game can write the file well after its line (a fleet carrier's first market of a
   docking, 2026-10-11: no commodity went with the old 5 s window). A live wait ends after `FILE_WAIT_S` and says so.
+- EDDB2 gets the position lines, `Loadout`, `NavRoute` and `NavRouteClear` as the game wrote them (less the ship's names,
+  unless shared). NavRoute.json is matched within 10 s of its line (`ROUTE_WINDOW_S`); after 30 s (`ROUTE_WAIT_S`) the line
+  goes without a route, and the file is still looked for up to 300 s (`ROUTE_LATE_S`): found, the line goes again with it.
 - Inara: a login's start-up lines (ranks, inventory, the ship...) end with the ship's `Cargo`, which sends them as one
   batch. A login docked (`Location` with `Docked`) or a ship swap may be followed by a `Docked` that is no new
   docking, and docking again where you undocked without leaving is none either; a hyperspace jump can start from

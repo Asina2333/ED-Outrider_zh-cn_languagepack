@@ -5,7 +5,9 @@
 ## 📦 Cargo and your carrier
 
 The **Materials** tab starts with your **Cargo**: your ship's hold and your fleet carrier's. The **Carrier tile**
-shows your carrier's tritium, its trip to you, its services and its upkeep.
+shows your carrier's tritium, its trip to you, its services, its upkeep and a booked jump's stages (departs,
+**locked in**, **lockdown**, jumping, **cooldown**; see [the Carrier tile](views.md#the-carrier-tile)). Map → **Galaxy**
+draws your carrier's own jumps in purple, with each one's length and tritium (see [Galaxy](views.md#galaxy)).
 
 ### Your ship's hold
 
@@ -16,7 +18,12 @@ shows your carrier's tritium, its trip to you, its services and its upkeep.
 
 ### Your carrier's hold
 
-Your fleet carrier's hold is not written anywhere whole, so Outrider tracks it. Each line carries a mark:
+Your fleet carrier's hold is not written anywhere whole, so Outrider tracks it: each commodity with its category in the
+game's market and its tons. The most tons come first. Click **Commodity** or **Category** to sort by it, again to reverse,
+a third time to go back; **Stock** turns the order round. A rare good's category shows once you have opened a market that
+lists it.
+
+Each line carries a mark:
 
 - ✓ **confirmed**: a commodity on a **sell order** at your carrier. Opening its commodity market lists every sell
   order with its stock, and that stock is the count.
@@ -107,6 +114,10 @@ Genomics) on.
 - **Your squadron's carrier** is among them the same way, as "your squadron's carrier". It is placed where the
   Carrier tile places it (your journal's word at your last login, or Spansh's newer report), with no carrier jumps:
   it cannot come to you.
+- **DSSA carriers** count as stations do, marked **DSSA**: they are stationed for explorers for months (see
+  [Nearest place to dock](plot-route.md#-nearest-place-to-dock)).
+- **UC 75%:** at a fleet carrier, your own included, Universal Cartographics pays 75% of what a station pays, and the
+  line says so. Vista Genomics pays in full there.
 
 ### 🎯 and 🛣 to your carrier
 

@@ -4623,6 +4623,114 @@
     "{carrier} arrived on schedule. Damn punctual."
    ]
   },
+  "carrier_locked": {
+   "naval_rn": [
+    "{carrier} jump now committed. Ten minutes to departure.",
+    "Be advised: carrier jump can no longer be cancelled. Destination {system}.",
+    "{name}, the carrier is committed to {system}. Approximately ten minutes.",
+    "Jump locked in. {carrier} departs for {system} in ten minutes.",
+    "Report: carrier jump past the point of cancellation.",
+    "Very good. {carrier} is committed. Destination {system}.",
+    "Carrier departure in ten minutes, {name}. Jump cannot be recalled.",
+    "{carrier} jump sequence committed. Course set for {system}.",
+    "Be advised: ten minutes to carrier departure. Committed.",
+    "Carrier jump locked. Proceeding to {system} as planned.",
+    "{name}, {carrier} is now committed to the jump.",
+    "Notice: carrier jump can no longer be stood down. Ten minutes.",
+    "{carrier} cleared for departure. {system} in approximately ten minutes.",
+    "Carrier committed, {name}. Destination {system}.",
+    "Jump confirmed and locked. Ten minutes to departure."
+   ],
+   "naval_rn_profane": [
+    "Carrier jump committed, {name}. Ten minutes. No bloody going back.",
+    "{carrier} is past the point of cancellation. Destination {system}. Damn well committed.",
+    "Be advised: we are committed to {system}. Bloody good.",
+    "Ten minutes to departure. {carrier} jump is locked. Hell of a thing.",
+    "Report: the jump to {system} is locked. Damn tidy.",
+    "{name}, {carrier} is committed. Bloody right.",
+    "Jump cannot be recalled. Departure in approximately ten damn minutes.",
+    "Course for {system} confirmed and locked. Bloody marvellous.",
+    "{carrier} jump sequence committed. Ten minutes.",
+    "Notice: carrier jump locked in. Damn fine. {system} next.",
+    "Carrier departs in ten minutes, {name}. Locked. Bloody well happening.",
+    "Be advised: no cancelling now. {carrier} bound for {system}.",
+    "{carrier} cleared for departure. Ten minutes. Hell, here we go.",
+    "Committed to {system}, {name}. Damn good.",
+    "Jump locked. {carrier} departs in roughly ten minutes. Bloody excellent."
+   ]
+  },
+  "carrier_lockdown": {
+   "naval_rn": [
+    "{carrier} entering pre-flight lockdown. Services going offline.",
+    "Be advised: carrier lockdown in effect. Departure for {system} in approximately three minutes.",
+    "{name}, pre-flight lockdown has begun. Three minutes to departure.",
+    "Lockdown. Carrier services are standing down.",
+    "{carrier} secured for jump. Destination {system}.",
+    "Report: carrier services offline. Departure in just over three minutes.",
+    "Very good. Lockdown has begun. Next port of call, {system}.",
+    "{carrier} is in lockdown, {name}. Three minutes.",
+    "Notice: carrier secured for departure. Services unavailable.",
+    "Pre-flight lockdown in progress. Destination {system}.",
+    "{name}, services are closing aboard {carrier}. Jump in three minutes.",
+    "Carrier lockdown confirmed. Stand by for departure to {system}.",
+    "Be advised: {carrier} is locking down. Approximately three minutes.",
+    "All services standing down for the jump, {name}.",
+    "Lockdown in effect. {carrier} departs for {system} shortly."
+   ],
+   "naval_rn_profane": [
+    "{carrier} entering lockdown. Services offline. Bloody punctual.",
+    "Be advised: lockdown in effect. {system} in about three minutes. Damn good.",
+    "{name}, pre-flight lockdown. Three minutes to departure. Hell of a send-off.",
+    "Lockdown. Every bloody service standing down.",
+    "{carrier} secured for the jump to {system}. Damn tidy.",
+    "Report: services offline. Departure in just over three damn minutes.",
+    "Lockdown has begun. Next port of call, {system}. Bloody lovely.",
+    "{carrier} is locked down, {name}. Three minutes.",
+    "Notice: carrier secured. Shops shut. Damn shame.",
+    "Pre-flight lockdown. Course for {system}. Bloody marvellous.",
+    "{name}, services closing aboard {carrier}. Three minutes. Hell, here we go.",
+    "Lockdown confirmed. Stand by for {system}. Damn fine.",
+    "Be advised: {carrier} locking down. Roughly three minutes. Bloody good show.",
+    "All services standing down, {name}. Damn quiet now.",
+    "Lockdown in effect. {carrier} bound for {system}."
+   ]
+  },
+  "carrier_ready": {
+   "naval_rn": [
+    "{carrier} cooldown complete. Available for the next jump.",
+    "Be advised: carrier ready to jump again. Current position {system}.",
+    "{name}, the carrier may be booked for another jump.",
+    "Carrier jump drive ready. Holding at {system}.",
+    "Report: {carrier} cooldown complete.",
+    "Very good. The carrier is ready for further orders.",
+    "{carrier} standing by in {system}. Ready for the next jump.",
+    "Notice: carrier available for departure at your convenience.",
+    "{name}, {carrier} is ready to jump again.",
+    "Cooldown complete. Carrier holding at {system}, awaiting orders.",
+    "Carrier ready, {name}. Next jump at your discretion.",
+    "{carrier} reports ready for the next jump.",
+    "Advisory: carrier may jump again. Position {system}.",
+    "Carrier cooldown ended. Ready when you are.",
+    "{carrier} at {system}. Available for further jumps."
+   ],
+   "naval_rn_profane": [
+    "{carrier} cooldown complete. Ready to go. Bloody good.",
+    "Be advised: carrier ready to jump again from {system}. Damn fine.",
+    "{name}, the carrier can be booked again. About bloody time.",
+    "Carrier drive ready. Holding at {system}. Damn quiet.",
+    "Report: {carrier} cooled down. Bloody marvellous.",
+    "Very good. The carrier awaits further orders. Damn tidy.",
+    "{carrier} standing by in {system}. Ready for the next bloody jump.",
+    "Notice: carrier available whenever you damn well please.",
+    "{name}, {carrier} is ready to jump again. Hell of a ship.",
+    "Cooldown done. Holding at {system}, awaiting orders.",
+    "Carrier ready, {name}. Next jump at your bloody discretion.",
+    "{carrier} reports ready. Damn good.",
+    "Advisory: carrier may jump again from {system}. Bloody lovely.",
+    "Cooldown ended. Ready when you are. Damn fine.",
+    "{carrier} at {system}. Fit for another jump, and bloody keen."
+   ]
+  },
   "upkeep_low": {
    "naval_rn": [
     "{name}, {carrier}'s funds are low. Roughly {weeks} of upkeep remaining.",
@@ -4765,6 +4873,42 @@
     "Nothing to select, {name}: {why}.",
     "Cannot target the next system, as {why}.",
     "{name}, unable to target. Reason given: {why}."
+   ]
+  },
+  "autotarget_already": {
+   "naval_rn": [
+    "{system} already targeted, {name}.",
+    "Target already set: {system}. No action taken.",
+    "Be advised, {system} is the current target.",
+    "Report: {system} was already selected.",
+    "{name}, the target is already {system}.",
+    "No change. {system} remains targeted.",
+    "Course already laid in for {system}.",
+    "Request acknowledged. {system} already set.",
+    "Very good. {system} is already the target.",
+    "Target check complete. {system}, as before.",
+    "{system} already selected, {name}. Ready to jump.",
+    "Nothing further required. Target is {system}.",
+    "Confirmed, {name}. {system} is already targeted.",
+    "Target holds at {system}. No keys pressed.",
+    "Advisory: that system is already targeted."
+   ],
+   "naval_rn_profane": [
+    "{system} was targeted already, {name}.",
+    "Target is set: {system}. Not a damn thing to do.",
+    "Be advised, {name}: {system} is targeted already.",
+    "Report: no action. {system} was the target.",
+    "{name}, you have {system} targeted as it is.",
+    "Unchanged. The target is {system}.",
+    "Already laid in, {name}: {system}.",
+    "Acknowledged. {system} was set before you asked.",
+    "Quite right, {name}. {system} is already targeted.",
+    "Target verified: {system}. Same as before.",
+    "{system} stands selected. Ready when you are.",
+    "No damn need, {name}. {system} is the target.",
+    "Confirmed: {system}, already targeted.",
+    "Target still {system}. Nothing pressed.",
+    "That one is already set, {name}. Clear to jump."
    ]
   },
   "wrong_target": {
@@ -5613,6 +5757,42 @@
     "Final sample of {species}. {value} credits. Bloody good, back aboard.",
     "{species}, {value} credits. That's the lot, damn it.",
     "All done, {name}. {species}, {value} credits. Bloody good run ashore."
+   ]
+  },
+  "bio_done_enough": {
+   "naval_rn": [
+    "{species} complete, {value} credits. Only {left} remaining. Not worth the time. Recommend we proceed.",
+    "{name}, {species} sampled. {value} credits. The remainder is {left}. Carry on.",
+    "Third sample logged. {species}, {value} credits. Only {left} left. Ready to weigh anchor.",
+    "{species} done, {value} credits. Left aboard this body: {left}. Not worth our while.",
+    "Very good. {species} for {value} credits. Only {left} remain. Return to ship.",
+    "{name}, {species} secured. {value} credits. What remains is {left}. Proceeding to the next target.",
+    "{species}, three of three. {value} credits. {left} left. Shall we make way?",
+    "{species} complete. {value} credits. Only {left} remain, below your minimum.",
+    "Well done. {species}, {value} credits. The rest is {left}. Nothing worth staying for.",
+    "{name}, {species} logged. {value} credits. Only {left} left. Recommend we get under way.",
+    "{species} finished, {value} credits. All that's left is {left}. Carry on.",
+    "Splendid. {species}, {value} credits. Only {left} remaining. Back to the ship.",
+    "{species} sampled in full. {value} credits. The remainder, {left}, can wait. Indefinitely.",
+    "{name}, {species}, {value} credits. {left} left here. Not worth the shore leave.",
+    "{species} done. {value} credits. Only {left} left. Ready when you are."
+   ],
+   "naval_rn_profane": [
+    "{species} done, {value} credits. Bloody good. Only {left} left. Not worth it. Proceed.",
+    "{name}, {species} complete. {value} credits. The remainder is {left}. Sod it, carry on.",
+    "Third sample, {species}. {value} credits. Only {left} left. Bugger that, weigh anchor.",
+    "{species} done, {value} credits. Left here: {left}. Not worth a damn.",
+    "Bloody fine. {species} for {value} credits. Only {left} remain. Back to the ship.",
+    "{name}, {species} secured. {value} credits. What remains is {left}. Hell with it.",
+    "{species}, three of three. {value} credits. {left} left. Shall we make bloody way?",
+    "{species} complete. {value} credits. Only {left} remain. Damned poor pickings.",
+    "Well done. {species}, {value} credits. The rest is {left}. Not worth a bloody walk.",
+    "{name}, {species} logged. {value} credits. Only {left} left. Let's get the hell under way.",
+    "{species} finished, {value} credits. All that's left is {left}. Bugger them. Carry on.",
+    "Bloody splendid. {species}, {value} credits. Only {left} remaining. Back aboard.",
+    "{species} sampled in full. {value} credits. The remainder, {left}, can go hang.",
+    "{name}, {species}, {value} credits. {left} left. Damn cheap. Next target.",
+    "{species} done. {value} credits. Only {left} left. Sod this rock, let's go."
    ]
   },
   "tank_full": {

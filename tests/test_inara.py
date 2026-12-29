@@ -671,6 +671,32 @@ class Server(unittest.TestCase):
         self.state.game_pc = True   # EDMC is looked for on the game PC
         with unittest.mock.patch.object(U, "edmc_uploads", lambda: dict(self.state.edmc)):
             self.assertEqual(self.state.check_upload_start("inara", False)[0], "edmc")
+        self.assertIsNone(self.state.uploads_summary()["inara"]["start_block"])   # switched on: held says it already
+
+    def test_edmc_sending_says_why_the_switch_is_off(self):
+        """A Reddit player who runs EDMC could not tick EDDN (2026-12-21): the page's box would not stay ticked, and the
+        reason was only in the note at the Uploads box's foot. The summary gives it for a switch that is off, before
+        any click; nothing for a service EDMC does not send, nor once EDMC closes."""
+        self.state.edmc = {"running": True, "eddn": True, "edsm": False, "inara": False}
+        self.state.upload_cfg["eddn"]["enabled"] = False
+        got = self.state.uploads_summary()
+        self.assertEqual(got["eddn"]["start_block"], "EDMC on this PC is sending to EDDN: switch its EDDN off first")
+        self.assertIsNone(got["edsm"]["start_block"])
+        self.state.edmc = dict(self.state.edmc, running=False)
+        self.assertIsNone(self.state.uploads_summary()["eddn"]["start_block"])
+
+    def test_a_greyed_switch_frees_itself_when_edmc_stops_sending(self):
+        """Fable round 14: a greyed-out switch cannot be clicked, so the minute's lease check must send the page a new
+        payload once EDMC's EDDN is off; a check that changes nothing sends none."""
+        self.state.upload_cfg["eddn"]["enabled"] = False
+        self.state.refresh_leases({"running": True, "eddn": True, "edsm": False, "inara": False})
+        self.assertIsNotNone(self.state.uploads_summary()["eddn"]["start_block"])
+        v = self.state.version
+        self.state.refresh_leases({"running": True, "eddn": True, "edsm": False, "inara": False})
+        self.assertEqual(self.state.version, v)
+        self.state.refresh_leases({"running": True, "eddn": False, "edsm": False, "inara": False})
+        self.assertIsNone(self.state.uploads_summary()["eddn"]["start_block"])
+        self.assertGreater(self.state.version, v)
 
     def test_a_failed_tick_sends_nothing_twice(self):
         """What was sent (the Sent record) is in the hub's snapshot, which the tick's checkpoint takes."""

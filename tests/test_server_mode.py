@@ -226,6 +226,14 @@ class Packaging(unittest.TestCase):
         self.assertIn("sudo pacman -S xclip", hint(x11, ["pacman"]))
         self.assertIn("the xclip package with your distribution's package manager", hint(x11))   # no known manager
         self.assertEqual(hint(wayland, ["wl-copy", "apt-get"]), "")
+        # GNOME: wl-copy takes the keyboard focus from the game (review 2026-12-23 #191)
+        gnome = dict(wayland, XDG_CURRENT_DESKTOP="ubuntu:GNOME")
+        out = hint(gnome, ["wl-copy", "apt-get"])
+        self.assertIn("sudo apt install xclip\n", out)
+        self.assertIn("takes the keyboard focus from the game", out)
+        self.assertNotIn("nothing is copied", out)
+        self.assertEqual(hint(gnome, ["wl-copy", "xclip"]), "")
+        self.assertEqual(hint({"WAYLAND_DISPLAY": "wayland-0", "XDG_CURRENT_DESKTOP": "GNOME"}, ["wl-copy"]), "")   # no X display: xclip is no use
         self.assertEqual(hint(wayland, ["xclip", "apt-get"]), "")          # Outrider falls back to xclip via XWayland
         self.assertEqual(hint(x11, ["xclip"]), "")
         self.assertIn("install xclip", hint(x11, ["wl-copy", "apt-get"]))  # wl-copy is no use without Wayland
@@ -963,6 +971,21 @@ class PiperPython(unittest.TestCase):
             self.assertEqual(self.pc.main([]), 0)          # never stops a launcher
             self.assertIn("Python 3.15 is newer", out.getvalue())
 
+    def test_an_old_python_with_piper_is_not_picked(self):
+        """Fable round 14: a python3 of 3.10 with Piper installed passed --ok, so the launcher took it and then stopped
+        on "needs Python 3.11 or newer" instead of trying python3.12 after it. Its own Piper counts only when too new."""
+        import unittest.mock
+        self.assertFalse(self.pc.too_new((3, 10)))
+        self.assertFalse(self.pc.too_new((3, 14)))
+        self.assertTrue(self.pc.too_new((3, 15)))
+        old = self.pc.why_not((3, 10), 64, False)
+        with unittest.mock.patch.object(self.pc, "why_not", return_value=old), \
+                unittest.mock.patch.object(self.pc, "too_new", return_value=False), \
+                unittest.mock.patch.object(self.pc, "own_piper", return_value=True), \
+                unittest.mock.patch.object(self.pc, "has_venv", return_value=True):
+            self.assertEqual(self.pc.main(["--ok"]), 1)
+            self.assertEqual(self.pc.main(["--system"]), 1)
+
     def test_a_python_with_its_own_piper(self):
         """Issue #27 (2026-11-14): Fedora 45's Python 3.15 has Piper from Fedora's packages, which pip cannot install
         there: it suits, and --system tells the launcher to let the environment see the system's packages."""
@@ -971,6 +994,7 @@ class PiperPython(unittest.TestCase):
         newer = "Python 3.15 is newer than Piper's voices support yet"
         for reason, own, ok, system in ((newer, True, 0, 0), (newer, False, 1, 1), ("", True, 0, 1), ("", False, 0, 1)):
             with unittest.mock.patch.object(self.pc, "why_not", return_value=reason), \
+                    unittest.mock.patch.object(self.pc, "too_new", return_value=bool(reason)), \
                     unittest.mock.patch.object(self.pc, "own_piper", return_value=own), \
                     unittest.mock.patch.object(self.pc, "has_venv", return_value=True), \
                     unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:

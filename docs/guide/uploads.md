@@ -1,12 +1,12 @@
 [ED Outrider](../../README.md) · [What's new](whats-new.md) · [Install and run](install.md) · [The views](views.md) · [Now](now.md) · [Exploring](exploration.md) · [Plot Route](plot-route.md) · [Cargo and trading](cargo-and-trading.md) · [Voice and alerts](voice-and-alerts.md) · [Automation](automation.md) · [On a tablet](tablet.md) · [In-game overlay](overlay.md) · **Uploads** · [Settings](settings.md) · [For the curious](for-developers.md)
 
-# Uploads: EDDN, EDSM and Inara
+# Uploads: EDDN, EDSM, Inara and EDDB2
 
-Outrider can send what your journals say to three community services, as EDMC does, so you need not run EDMC just to
+Outrider can send what your journals say to four community services, as EDMC does, so you need not run EDMC just to
 upload. **All are off unless you switch them on**, in Settings → Uploads.
 
-The switch applies at once and is kept in the config file (`[eddn] enabled`, `[edsm] enabled`, `[inara] enabled`) for
-the next start. It is the only place to switch them (they are not among the Server settings).
+The switch applies at once and is kept in the config file (`[eddn] enabled`, `[edsm] enabled`, `[inara] enabled`,
+`[eddb2] enabled`) for the next start. It is the only place to switch them (they are not among the Server settings).
 
 - **EDDN**, the Elite Dangerous Data Network: systems, scans, signals, codex entries, biology samples, settlement
   approaches, docking answers, markets, outfitting, shipyards, carrier materials, plotted routes, sent as they happen.
@@ -64,6 +64,60 @@ the next start. It is the only place to switch them (they are not among the Serv
   - **Check** beside the key asks Inara for that commander's profile with the key (the one typed, else the one saved),
     without sending anything. It answers "✓ Inara: CMDR …" with a link to the profile, "✗ Inara refused the key: …", or
     "Couldn't reach Inara: timeout". It keeps to the same 35-second pace as the sending, so it can take a moment.
+- **EDDB2** ([eddb2.io](https://eddb2.io/)), a database of systems, stations, markets and trade routes fed by EDDN.
+  Outrider reports to your own EDDB2 account, as EDDB2's plugin for EDMC does, and its flight plans become your trade
+  route here. What it gets stays with your account: EDDB2 shows it to nobody else. Your scans and markets reach EDDB2
+  through EDDN anyway; this is about your account.
+  - **What it gets**, each with its own switch under EDDB2 in Settings → Uploads (EDDB2's own defaults):
+    - **Location** (on): where you are (jumps, carrier jumps, docking and undocking), for its trade tools and so a flight
+      plan moves on as you fly it. It goes as the game's whole journal line, as EDDB2 asks, so with what else the game
+      writes there: whether you are wanted or have a fine, your fuel, your reputation with the system's factions and
+      which one is your squadron's, and your coordinates when you log in on a surface.
+    - **Ship** (on): your ship's outfit (the game's whole Loadout line: modules, engineering, values, rebuy), for the cargo, jump range and landing pad its trade tools use.
+    - **Plotted route** (on): the systems of the route you plot in the galaxy map.
+    - **Names** (off): your commander's and ships' names. Without it EDDB2 gets only a random ID for each commander, and
+      your ships without their names. If you also use EDDB2's plugin in EDMC, set it the same there: a report without
+      names removes them.
+    - **Find my EDDN messages** (off): the event, time and place of each message Outrider sends to EDDN (never what is in
+      it), so EDDB2 can show you your own EDDN messages. EDDN gives every uploader a new anonymous ID every few
+      minutes, so EDDB2 matches on these instead. Only what Outrider itself sends to EDDN is marked: with EDDN sent by
+      EDMC, it has nothing to mark. Your jumps and dockings are found by your Location reports, so not with Location off.
+      If you also use EDDB2's plugin in EDMC, set its EDDN switch the same: switched off there, it deletes the matches
+      still waiting.
+  - **What comes back:**
+    - **Flight plans** (on): the trade route you plan on EDDB2 becomes Outrider's trade route, in Plot Route, the line
+      under the tiles, the overlay, 🎯 and the voice, as one Spansh plots. Outrider follows it with its own tracker
+      (the tonnes you buy and sell at each stop's market, undocking to move on), not EDDB2's. A new plan on EDDB2
+      replaces it, and a plan you stop or delete there clears it here. A plan you clear here (or finish) while it is still
+      active on EDDB2 is not loaded again by itself: it waits on the card below. While you have another route of yours here (an exo
+      route, a Spansh trade route not finished), a new plan waits for you to choose: a card ("EDDB2 flight plan ready
+      (3 stops, about 3,000,000 cr): load it as your trade route?") with **Load it**, and the same button in Settings.
+    - **Copies from EDDB2** (off): EDDB2's copy buttons put the name on this PC's clipboard, even while you browse
+      EDDB2 on a phone (switch that on in your EDDB2 account too). Only a name of a system or station is taken: one
+      line, at most 100 characters, never a link or anything else. The game PC only.
+  - **The key:** one EDDB2 API key for the account ([eddb2.io → Account](https://eddb2.io/account)), set in Settings
+    → Uploads. It stays on this Outrider: the page shows only its first and last four characters. **Check** asks EDDB2
+    whether it accepts the key (the one typed, else the one saved), without sending anything, and lists the programs
+    on the account. No key yet: the commander you are playing is held until you save one, as for EDSM.
+  - **Commander IDs:** EDDB2 knows your commanders by a random ID (16 characters, 0-9 and a-f), never by name.
+    Outrider makes one per commander when it first reports. If you also use EDDB2's plugin in EDMC, type the ID it
+    shows into the commander's ID field here (or this one there; Save here either way), so EDDB2 sees one commander, not two; Settings says
+    so when that plugin is on your account. Listed twice already: use one ID in both, then unlink the extra commander on
+    your EDDB2 account page (which deletes that one's location history). The IDs are in your backups: a new PC or a
+    restore keeps them.
+  - **Its own plugin first:** while EDDB2's plugin for EDMC or EDDiscovery is connected to your account, Outrider
+    steps back: it sends nothing and closes its live link, and the switch's line says so. Once that plugin closes,
+    Outrider reports again (where you are and your ship first). Flight plans still load meanwhile. At start Outrider
+    asks EDDB2 first, so it never sends what that plugin already reported (it waits a minute at most).
+    On your EDDB2 account you can also choose the program it takes your reports from. With a choice made, Outrider no
+    longer steps back: EDDB2 ignores the programs you did not choose, and Settings says so while Outrider is one of them.
+  - **The live link:** while it reports, Outrider keeps a link open to EDDB2, so EDDB2 shows Outrider as connected and
+    a new flight plan or a copy arrives at once. Settings shows it ("live link open since 12:04"). Without it, the
+    plan is asked for once a minute.
+  - **An old Outrider:** if EDDB2 stops taking this version, everything stops and a card says to update (once); EDDB2
+    is asked again once an hour.
+  - **Pace and catching up:** where you are goes at once (a flight plan moves on it), the rest within a few seconds.
+    What was played while Outrider was off goes at the next start, for the last hour only.
 
 ## Catching up, and what is never sent
 
@@ -124,13 +178,16 @@ twice: EDDN has no way to tell. So:
     uploads off yourself (that is what the "only Outrider" question is about).
   - Its note names it "outrider-docker"; set `OUTRIDER_HOST` in `.env` for another name.
 - **EDMC on the same PC.** If it runs with its own EDDN, EDSM or Inara upload on, Outrider holds that upload and says
-  so. Switch EDMC's off (its File → Settings → EDDN / EDSM / Inara tabs) before switching Outrider's on. EDMC on
+  so. A switch that is off is greyed out while EDMC sends that service, with the reason under it ("EDMC on this PC is
+  sending to EDDN: switch its EDDN off first"); it can be ticked again within a minute of EDMC's being switched off or
+  EDMC closing. Switch EDMC's off (its File → Settings → EDDN / EDSM / Inara tabs) before switching Outrider's on.
+  Another Outrider sending a service greys the switch out the same way. EDMC on
   another computer cannot be seen: switch it off there yourself, as in EDDI or EDDiscovery for Inara.
 
 ## Status
 
-The header's Data tile shows, live, a line per upload in use: what it sent, has waiting and had refused in the last
-day. Settings → Uploads shows the same per service, with why nothing can be sent now (held by another uploader, a key
+The header's Data tile shows, live, each upload in use, two side by side: what it sent in the last day, what is
+waiting (⏳) and what was refused. Settings → Uploads shows the same per service, with why nothing can be sent now (held by another uploader, a key
 EDSM or Inara refused, the beta or Legacy game) and the last message (a refusal, "saved"). Under each service:
 
 - **Recent**: its last sends, newest first. Sends in a row are one line ("12:04 sent 37 (11:58–12:04)"). A failure
@@ -139,7 +196,7 @@ EDSM or Inara refused, the beta or Legacy game) and the last message (a refusal,
 - **At start**: what it did when Outrider started: "12 messages from while Outrider was off", "nothing missed", "EDMC
   was sending EDSM" (then nothing of that stretch is sent), or "nothing from before" (no earlier mark: it starts from
   your journals' end).
-- **On hold**, with **Try again**: a key EDSM or Inara refused (Try again sends with the stored key now), or a kind of
+- **On hold**, with **Try again**: a key EDSM, Inara or EDDB2 refused (Try again sends with the stored key now), or a kind of
   EDDN message (below).
 
 **A kind of EDDN message refused.** If EDDN refuses one kind of message (markets, say) three times within an hour, or
@@ -150,7 +207,8 @@ again lets new ones go.
 **When an upload goes on hold** (a key refused or not saved, a kind of EDDN message refused), a card says so at the
 top of the page ("EDSM uploads on hold (CMDR …): …"), once per hold.
 
-- It goes when the hold ends (Try again, a new key, the upload switched off and on).
+- It goes when the hold ends (Try again, a new key, the upload switched off and on). A version EDDB2 no longer takes has
+  no Try again: its hold ends by itself once EDDB2 takes the version you run (asked once an hour).
 - The **Upload on hold** row in Settings → Alerts adds a desktop notification and a spoken line (said by Comms). It is
   off until you tick it.
 
@@ -244,7 +302,8 @@ pick the commander (one with an EDSM key saved) and press **Import**.
   where you went, your journals say what you did.
 - **Your journals always win:** an entry within a minute of a journal arrival, or from after your first journal, is
   left out. If you add an older journal folder later, what it covers becomes the journal's.
-- Every commander whose log you import counts as you.
+- **More commanders:** once one is done, pick the next one with a key and press **Import** again. Every commander whose log
+  you import counts as you. **Remove them** forgets them all.
 
 ---
 

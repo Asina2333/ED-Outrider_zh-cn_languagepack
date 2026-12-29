@@ -257,6 +257,35 @@ def track_code(tracker, st, shown, data=None):
     return "covered" if getattr(st, "covered", False) else "behind"
 
 
+def window_note(choice, rect, screen):
+    """The line the window logs when what it follows changes (issue #33: a KDE player's panels held in a strip at the
+    bottom of the screen, with nothing in the log to say why): the tracker's choice (`X11Tracker.choice`; None on
+    Windows), the rectangle the panels are laid out in, in Qt's pixels (`rect`, None when no game window is found), and
+    the screen it is on (overlay_tracking.ScreenInfo or None) with its scale."""
+    if rect is None:
+        return "no game window found (nothing to draw over)"
+    x, y, w, h = rect
+    text = f"drawing in {x},{y} {w}x{h}"
+    if screen is not None:
+        lx, ly, lw, lh = screen.logical_geometry
+        nx, ny, nw, nh = screen.native_geometry
+        text += (f" on screen {screen.name or '?'} ({lx},{ly} {lw}x{lh}, native {nx},{ny} {nw}x{nh}, "
+                 f"scale {screen.device_ratio:g})")
+    return f"{choice}; {text}" if choice else text
+
+
+def native_monitors(screens):
+    """The monitors in native pixels, for the missing-xwininfo check: [(name, x, y, width, height)] from Qt's screens.
+    Qt keeps a screen's top-left native and divides only its size by the device pixel ratio, so only the size is
+    multiplied back (Fable round 14: the origin was multiplied too, which put a second monitor at twice its place on a
+    200 % desktop, and a game rightly on it was warned about)."""
+    out = []
+    for i, s in enumerate(screens):
+        g, dpr = s.geometry(), s.devicePixelRatio()
+        out.append((s.name() or f"screen-{i}", g.x(), g.y(), round(g.width() * dpr), round(g.height() * dpr)))
+    return out
+
+
 def screen_for(infos, nx, ny):
     """Of the screens (overlay_tracking.ScreenInfo), the one whose native rectangle holds the point (nx, ny), else the
     first; None with no screens."""
@@ -620,7 +649,10 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
                                               monitor_provider=lambda: [
                                                   (s.name() or f"screen-{i}", s.geometry().x(), s.geometry().y(),
                                                    s.geometry().width(), s.geometry().height())
-                                                  for i, s in enumerate(QGuiApplication.screens())])
+                                                  for i, s in enumerate(QGuiApplication.screens())],
+                                              # the same in native pixels (issue #33's missing-xwininfo check:
+                                              # wmctrl's rectangle is native)
+                                              native_monitor_provider=lambda: native_monitors(QGuiApplication.screens()))
 
     def screen_of(st):
         """The screen the game's window is on (by its centre, in native pixels), as overlay_tracking.ScreenInfo."""
@@ -628,8 +660,8 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
         for s in QGuiApplication.screens():
             g, dpr = s.geometry(), s.devicePixelRatio()
             infos.append(overlay_tracking.ScreenInfo(s.name(), (g.x(), g.y(), g.width(), g.height()),
-                                                     (round(g.x() * dpr), round(g.y() * dpr), round(g.width() * dpr),
-                                                      round(g.height() * dpr)), dpr))
+                                                     # Qt keeps a screen's top-left native (native_monitors)
+                                                     (g.x(), g.y(), round(g.width() * dpr), round(g.height() * dpr)), dpr))
         return screen_for(infos, st.x + st.width / 2, st.y + st.height / 2)
 
     def overlay_window(w, title):
@@ -714,6 +746,7 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
             # last edit was sent (the next answer carries it, and the local copy can go)
             self.geoms, self.drag, self.override, self.saved_at, self.dirty = [], None, {}, None, False
             self.all_pct = None   # all panels' size (%) being wheeled (Ctrl + wheel), kept until Outrider's answer has it
+            self.noted = None     # the last window_note logged (issue #33): logged again only when it changes
             self.wheel_timer = QTimer(self)
             self.wheel_timer.setSingleShot(True)
             self.wheel_timer.timeout.connect(self.save_override)
@@ -811,7 +844,12 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
                 self.apply_click_through(not arranging)
             shown = should_show(st, data, self.isActiveWindow())
             feed.track = track_code(tracker, st, shown, data)
-            rect = overlay_tracking.native_rect_to_qt((st.x, st.y, st.width, st.height), screen_of(st)) if st else None
+            screen = screen_of(st) if st else None
+            rect = overlay_tracking.native_rect_to_qt((st.x, st.y, st.width, st.height), screen) if st else None
+            note = window_note(getattr(tracker, "choice", None), rect, screen)
+            if note != self.noted:
+                self.noted = note
+                log.info("overlay: %s", note)
             feed.height = round(rect[3]) if rect else None   # the game window's height, as paint sees it
             kind, ids = window_plan(data, shown, arranging)
             self.game = tuple(round(v) for v in rect) if rect else None

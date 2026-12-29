@@ -148,7 +148,7 @@ class Registry(unittest.TestCase):
         self.assertEqual((nu["nearest"]["name"], nu["nearest"]["distance_ly"], nu["next_ones"][0]["name"]), ("Near New", 7.0, "Far Rich"))
         calls = []
         bd = asyncio.run(tools.call("body_detail", {"name": "Start A 1"}, fake_get(calls)))
-        self.assertIn(("/api/body", {"system": SYS, "name": "A 1"}), calls)   # the system's name taken off
+        self.assertIn(("/api/body", {"system": SYS, "name": "A 1", "quick": "1"}), calls)   # the system's name taken off
         self.assertEqual((bd["bio_predicted"][0]["likeliest"], bd["gravity_g"], bd["mining_odds"]["top"][0]["name"]),
                          ("Bacterium Volu", 0.12, "Platinum"))
         self.assertIn("error", run("body_detail", {"name": "A 1", "system_id64": "12; drop"}))
@@ -192,6 +192,46 @@ class Registry(unittest.TestCase):
         self.assertEqual((x["bio"], x["map"][0], x["worth"], x["worth_mapping"], "bodies_not_found" in x),
                          ([{"body": "B 1", "up_to": 19_000_000}, {"body": "B 2", "up_to": 0}],
                           {"body": "B 3", "type": "Water world", "adds": 700_000}, 19_701_200, 2, False))
+
+    def test_left_behind_species_values(self):
+        """Issue #31: each species' own value and the runs under way are passed on, for the per-species minimum."""
+        left = {"systems": [{"name": "Back", "distance": 4.0, "unfound": 0, "maps_total": 0, "maps": [],
+                             "bio": [{"body": "B 1", "genera": ["Stratum"], "value": 19_000_000,
+                                      "left": [{"genus": "Stratum", "value": 19_000_000}]},
+                                     {"body": "B 2", "genera": None, "signals": 1, "value": 0, "left": [], "started": ["Bacterium"]}]}]}
+
+        async def get(path, params):
+            return left
+        x = asyncio.run(tools.call("left_behind", {}, get))["systems"][0]
+        self.assertEqual(x["bio"], [{"body": "B 1", "up_to": 19_000_000, "species": [{"genus": "Stratum", "up_to": 19_000_000}]},
+                                    {"body": "B 2", "up_to": 0, "started": ["Bacterium"]}])
+
+    def test_left_behind_passes_codex_finds(self):
+        """The author, 2026-12-12: a species (and a body) new to your codex here or anywhere is passed on as
+        new_to_codex, so the voice keeps it under the levels while codex finds count."""
+        left = {"systems": [{"name": "Back", "distance": 4.0, "unfound": 0, "maps_total": 0, "maps": [],
+                             "bio": [{"body": "B 1", "genera": ["Stratum", "Bacterium"], "value": 20_000_000, "codex_new": True,
+                                      "left": [{"genus": "Stratum", "value": 19_000_000, "codex_new": False, "codex_galaxy": False},
+                                               {"genus": "Bacterium", "value": 1_000_000, "codex_new": False, "codex_galaxy": True}]}]}]}
+
+        async def get(path, params):
+            return left
+        x = asyncio.run(tools.call("left_behind", {}, get))["systems"][0]
+        self.assertEqual(x["bio"], [{"body": "B 1", "up_to": 20_000_000, "new_to_codex": True,
+                                     "species": [{"genus": "Stratum", "up_to": 19_000_000},
+                                                 {"genus": "Bacterium", "up_to": 1_000_000, "new_to_codex": True}]}])
+
+    def test_left_behind_first_footfall(self):
+        """Issue #34: a body whose samples pay the first-footfall x5 is marked first_footfall_x5; up_to stays bonus-free."""
+        left = {"systems": [{"name": "Back", "distance": 4.0, "unfound": 0, "maps_total": 0, "maps": [],
+                             "bio": [{"body": "B 1", "genera": ["Frutexa"], "value": 7_774_700, "factor": 5},
+                                     {"body": "B 2", "genera": ["Frutexa"], "value": 7_774_700, "factor": 1}]}]}
+
+        async def get(path, params):
+            return left
+        x = asyncio.run(tools.call("left_behind", {}, get))["systems"][0]
+        self.assertEqual(x["bio"], [{"body": "B 1", "up_to": 7_774_700, "first_footfall_x5": True},
+                                    {"body": "B 2", "up_to": 7_774_700}])
 
     def test_lists_are_capped_and_arguments_clamped(self):
         calls = []

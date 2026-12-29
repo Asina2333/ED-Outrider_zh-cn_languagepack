@@ -48,7 +48,8 @@ in a Command Prompt): it does the same.
 
 - Everything works there. Auto honk, auto-target and the control rail are **experimental on Windows**: they press keys
   the Windows way, untested against the game so far.
-- The co-pilot button is Linux only for now.
+- The co-pilot button and **Play speech and sounds on this PC** are Linux only for now. On Windows the browser speaks, so
+  keep a tab open for the voice.
 - Windows is less tested than Linux: if something goes wrong, an issue on GitHub is welcome.
 
 <a id="windows-certificate-errors"></a>
@@ -76,7 +77,7 @@ what's new.
   The start-up log says so first, with why.
 - **If Outrider stops answering for 20 s,** the starting page says so and points at its terminal and
   `data/outrider.log`. It opens by itself if Outrider comes back.
-- **A database that cannot be opened** is said there and in the terminal, with the command that puts a backup back.
+- **A database that cannot be opened** is said there and in the terminal, with the command that puts a backup back (or, when the file is only locked, not writable or the disk is full, what to check).
 - **The very first start** (no database yet) on the game PC opens the page in your browser by itself. A card at the
   top says what it found: how many journals, from which folder and which months, the systems visited and what speaks.
   `[server] open_browser = false` turns the opening off; it never happens in Docker, under the
@@ -143,7 +144,10 @@ These are not from pip, and optional too. Windows needs nothing.
     missing, it prints a block with the command for your package manager (apt, dnf, pacman or zypper) and the one
     that installs both.
 - **The game's window:** on Linux the [in-game overlay](overlay.md) finds Elite's window with **`wmctrl`** and
-  **`xprop`** / **`xwininfo`** (the `x11-utils` package): `sudo apt install wmctrl x11-utils`. Auto-target uses the
+  **`xprop`** / **`xwininfo`**: `sudo apt install wmctrl x11-utils` on Debian and Ubuntu,
+  `sudo pacman -S wmctrl xorg-xprop xorg-xwininfo` on Arch and CachyOS, `sudo dnf install wmctrl xprop xwininfo` on
+  Fedora. `xwininfo` matters on a desktop with more than one monitor, KDE Plasma on Wayland especially: without it
+  the overlay can be drawn in the wrong place. Auto-target uses the
   same two to bring the game window to the front before pressing keys, and the tablet's control rail to press only
   while the game is the window in front.
 
@@ -157,6 +161,7 @@ The launchers and Outrider say what went wrong in their window (and Outrider in 
 | `ED Outrider needs Python 3.11 or newer, and found: …` | The same: a newer Python (`PYTHON=` if the old one comes first). |
 | `Could not create .venv. On Debian or Ubuntu: sudo apt install python3-venv` (Windows: `Could not create .venv with …`) | Linux: install your distribution's venv package. Windows: repair Python with its installer (Modify, keep pip ticked). |
 | A block ending `ED Outrider runs, but speaks with the browser's own voice. For Piper's natural voices: install Python 3.14 (64-bit) …` | Not an error: Outrider starts. For the natural voice do as it says (that Python, delete `.venv`, start again). |
+| `Python 3.15: using its own Piper (installed with the system), so the environment sees the system's packages.` | Not an error: Piper comes from your system's package (Fedora: `python3-piper-tts`). |
 | `OPTIONAL packages not installed: ED Outrider starts without them` | Not an error either: each line says what is off and why; fix that, then start with `OUTRIDER_REINSTALL=1` once. |
 | `port 8025 is already in use: is ED Outrider already running? …` | Another Outrider runs already (another window, or [Start with your computer](#start-with-your-computer)): open <http://127.0.0.1:8025/>. Or start this one with `--port 8026`. |
 | `cannot listen on …: … (is [server] host this machine's address or name? …)` | `[server] host` in `ed_outrider.toml` is not this PC's address: `127.0.0.1` (this PC only) or `0.0.0.0` (every device). |
@@ -178,7 +183,7 @@ Once a day Outrider asks GitHub whether a newer release is out. Only that reques
 - **Skip this version** hides it until the next one (per browser).
 
 Everything of yours stays in two places an update never touches:
-- the **`data`** folder (the database, which holds your EDSM and Inara keys, your history and bookmarks, backups,
+- the **`data`** folder (the database, which holds your EDSM, Inara and EDDB2 keys and commander IDs, your history and bookmarks, backups,
   downloaded voices, banned lines, your own personalities);
 - **`ed_outrider.toml`** (your config: the page password, the AI key, journal folders and the rest).
 
@@ -274,9 +279,9 @@ folder from a network share, and serve the pages and the tablet from there.
 > - **Auto-target** on the Neutron Highway, and its 🎯 Target next and ⟳ Retry
 > - **The tablet's control rail** (the game buttons)
 > - **The co-pilot button** (and marking Rhino rigs with it)
-> - **The Highway's clipboard copy** of the next system
+> - **The Highway's clipboard copy** of the next system, and EDDB2's **Copies from EDDB2**
 > - **Play speech and sounds on this PC**
-> - **The [in-game overlay](overlay.md)**
+> - **The [in-game overlay](overlay.md)**, and with it its panels on an [OBS stream](overlay.md#obs)
 > - **[Screenshots](automation.md#-screenshots)** converted as you take them (the game's Pictures folder is on the
 >   game PC; the image has no Pillow)
 >
@@ -381,7 +386,7 @@ The page's **⬆ Update** pill says when a new release is out ([Updating](#updat
 - **Also on the game PC?** If you also run Outrider on the game PC, set `[spansh] watch_firsts = false` on one of
   them, or both check the same firsts on Spansh.
 - **An AI client:** to ask one about the server, give the MCP bridge `[mcp] url` and `password`.
-- **Uploads:** to upload to EDDN, EDSM or Inara from the server, read [Uploads](uploads.md) first: one uploader at a
+- **Uploads:** to upload to EDDN, EDSM, Inara or EDDB2 from the server, read [Uploads](uploads.md) first: one uploader at a
   time, and the server's note folder in the journal share.
 
 ## 🌐 Other devices on your network
@@ -419,7 +424,7 @@ It does not stop people on your network, so set **`[server] password`** as well.
 - **Plain http:** the page is plain http, so the password crosses your network unencrypted. Pick one you use nowhere
   else.
 - **Without one,** anything on your network can do whatever the page does: read it, change bookmarks and the settings
-  (the password and journal folders included), restart Outrider, use your stored EDSM and Inara keys and, on the game
+  (the password and journal folders included), restart Outrider, use your stored EDSM, Inara and EDDB2 keys and, on the game
   PC, press keys in the game (the control rail, the tests of auto honk and auto-target). Outrider says so at start.
 
 ### Behind an HTTPS reverse proxy
@@ -466,6 +471,9 @@ the game. **Back up now** in the Data tile, or in ⚙ Settings → Server → **
 - Before a journal re-read (after an update that changes how journals are read, or `--rescan`) the database is always
   backed up first, even with `backup_every_days = 0`. The zip's name ends in `-pre-reread`, and it rotates out with
   the others.
+- **Going back to an older version** after such an update: restore that `-pre-reread` zip with the older version. A
+  database the newer one has read may not take new entries in the older one. What you flew since is read from the
+  journals; bookmarks, pins and notes made since are not in it.
 - If more than half the journals the database was read from are gone (neither where they were read nor in your
   journal folders now), Outrider says so at the top of the page.
 - ⚙ Settings → Server → **Backups** lists the zips, newest first (marked "automatic", "by hand" or "before a re-read"

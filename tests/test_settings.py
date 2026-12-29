@@ -34,7 +34,7 @@ class ConfigEdit(unittest.TestCase):
         secs = ce.entries(ed_outrider.config_text(st))
         self.assertEqual([s["section"] for s in secs],
                          ["journals", "server", "defaults", "spansh", "speech", "autohonk", "copilot", "highway", "overlay", "screenshots",
-                          "assistant", "mcp", "eddn", "edsm", "inara"])
+                          "assistant", "mcp", "eddn", "edsm", "inara", "eddb2"])
         keys = [(s["section"], k["key"]) for s in secs for k in s["keys"]]
         self.assertGreaterEqual(len(keys), 80)
         for want in [("server", "password"), ("server", "db"), ("server", "backup_dir"), ("journals", "live"), ("assistant", "api_key"),
@@ -230,7 +230,7 @@ class WritingFixes(unittest.TestCase):
         k = {(s["section"], k["key"]): k for s in secs for k in s["keys"]}
         self.assertEqual((k["server", "game_pc"]["kind"], k["server", "game_pc"]["value"], k["server", "game_pc"]["choices"]),
                          ("choices", "true", ["auto", "true", "false"]))
-        self.assertEqual(k["highway", "autotarget_entry"]["choices"], ["type", "paste"])
+        self.assertEqual(k["highway", "autotarget_entry"]["choices"], ["auto", "paste", "always_type"])
         self.assertIn("pw-play", k["speech", "server_player"]["choices"])
         self.assertEqual(ce.coerce("choices", "auto", ["auto", "true", "false"]), "auto")
         with self.assertRaisesRegex(ValueError, "one of"):

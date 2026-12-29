@@ -10,7 +10,8 @@ function inlineUiAssets(html) {
     `<script>${fs.readFileSync(path.join(repo, "static", name + ".js"), "utf8")}</script>`);
 }
 
-function loadPage(searchOptions, mods, language) {
+// `storage`: a language string or localStorage keys set before the script runs (a returning player's saved view, mode, ...)
+function loadPage(searchOptions, mods, storage = null) {
   const {JSDOM} = require(path.resolve(mods || path.join(repo, "node_modules"), "jsdom"));
   const pageJs = fs.readFileSync(path.join(repo, "static", "page.js"), "utf8");
   const html = inlineUiAssets(fs.readFileSync(path.join(repo, "static", "page.html"), "utf8"))
@@ -19,7 +20,8 @@ function loadPage(searchOptions, mods, language) {
   const errors = [];
   const dom = new JSDOM(html, {url: "http://127.0.0.1:9/", runScripts: "dangerously", pretendToBeVisual: true,
     beforeParse(w) {
-      if (language != null) w.localStorage.setItem("outrider.uiLanguage", language);
+      if (typeof storage === "string") w.localStorage.setItem("outrider.uiLanguage", storage);
+      else for (const [k, v] of Object.entries(storage || {})) w.localStorage.setItem(k, JSON.stringify(v));
       w.fetch = () => new Promise(() => {});   // no server: nothing ever answers
       w.HTMLCanvasElement.prototype.getContext = () => null;
       w.scrollBy = () => {};

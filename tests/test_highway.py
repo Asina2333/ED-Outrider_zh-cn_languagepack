@@ -7,6 +7,7 @@ import asyncio
 import json
 import math
 import os
+import sys
 import time
 import types
 import unittest
@@ -22,6 +23,8 @@ import outrider.honk  # noqa: E402
 import outrider.fsd  # noqa: E402
 import outrider.highway  # noqa: E402
 import outrider.target  # noqa: E402
+
+MAP_TAP_S, MAP_GAP_S = outrider.target.MAP_TAP_S, outrider.target.MAP_GAP_S   # the game's, before the tests' quick ones
 
 
 
@@ -1437,7 +1440,7 @@ class HighwayH1(unittest.TestCase):
         args = argparse.Namespace(journals=None, legacy=None, host=None, port=None, radius=None, db=None)
         st = ed_outrider.settings_from({}, args, None, ([], []))
         bg = {"background_image": "", "background_extent": [-45000.0, 45000.0, -20000.0, 70000.0], "background_opacity": 0.6,
-              "conservative": False, "conservative_ly": 5.0, "autotarget_entry": "type", "autotarget_map_wait": 5.0,
+              "conservative": False, "conservative_ly": 5.0, "autotarget_entry": "auto", "autotarget_map_wait": 5.0,
               "autotarget_search_wait": 3.0, "autotarget_key_delay": 0.05, "autotarget_step_pause": 0.25, "autotarget_keys": {},
               "autotarget_target": list(outrider.target.DEFAULT_TARGET), "autotarget_route_target": True,
               "autotarget_plot": ["hold CamZoomOut 0.2", "hold UI_Select 1"],
@@ -1553,6 +1556,26 @@ class WrongTarget(unittest.TestCase):
         self.jump(-4, 555, "Somewhere Else", 99)
         self.aim(997, "Third")
         self.assertFalse(self.state.wrong_target_watch())
+
+    def test_a_run_that_said_the_wrong_system_says_it_once(self):
+        """Review 2026-12-23 #58: auto-target said "Targeted the wrong system: X", and the route's own check said it again."""
+        self.plot_exact()
+        run = lambda x: self.state._autotarget_done({"name": "Neu A", "id64": 101}, {"ok": False, "phase": 7, "label": "verify",
+            "why": "targeted the wrong system: Elsewhere", "code": "wrong", "wrong": "Elsewhere", "wrong_id": x})
+        with unittest.mock.patch("builtins.print"):
+            run(999)
+        after = lambda: [m.get("after_run", False) for m in self.state.journals.moments if m["kind"] == "wrong_target"][-1]
+        self.aim(999, "Elsewhere")
+        self.assertTrue(self.state.wrong_target_watch())
+        self.assertTrue(after())                                 # the page leaves the words to auto-target's line
+        self.aim(998, "Other")
+        self.assertTrue(self.state.wrong_target_watch())         # another one, by hand: said
+        self.assertFalse(after())
+        with unittest.mock.patch("builtins.print"):
+            run(997)
+        self.aim(997, "Hop 997", route=[100, 997, 996])          # the run names the plot's first hop, the check its end
+        self.assertTrue(self.state.wrong_target_watch())
+        self.assertTrue(after())
 
     def test_survey_route_and_overlay(self):
         """A survey route has the same check against its next stop (past the systems you finished, S12), and the
@@ -1859,7 +1882,7 @@ class HighwayAutoTarget(unittest.TestCase):
             f.write(AUTHOR_BINDS)
         outrider.honk._bindings_cache.clear()
         # quick timings for tests (the defaults are for the game)
-        for k, v in (("TAP_S", 0.002), ("VERIFY_WAIT", 0.4), ("POLL_S", 0.01), ("LOCK_WAIT", 2.0), ("TARGET_CLOSE_WAIT", 0.05)):
+        for k, v in (("TAP_S", 0.002), ("MAP_TAP_S", 0.002), ("MAP_GAP_S", 0.002), ("VERIFY_WAIT", 0.4), ("POLL_S", 0.01), ("LOCK_WAIT", 2.0), ("TARGET_CLOSE_WAIT", 0.05)):
             p = unittest.mock.patch.object(outrider.target, k, v)
             p.start()
             self.addCleanup(p.stop)
@@ -2463,6 +2486,17 @@ class HighwayAutoTarget(unittest.TestCase):
         self.assertNotIn("pasted nothing: typed it", r["log"])
         self.assertTrue(r["log"][-1].startswith("seen: Status.json GuiFocus 0, Destination none"), r["log"])
 
+    def test_a_paste_that_found_nothing_with_an_old_target(self):
+        """Review 2026-12-23 #169: the target from before the run was taken for the wrong system this run had picked, so
+        a paste that came out empty was not typed, and the old target was said as wrong."""
+        self.fake_time()
+        self.targeter.configure({"entry": "paste"})
+        self.targeter.copy = lambda t: self.copied.append(t) or True      # never reaches the game
+        self.status["destination"] = {"System": 999, "Name": "Old Target"}
+        r = self.run_target()
+        self.assertTrue(r["ok"], r)
+        self.assertIn("pasted nothing: typed it", r["log"])
+
     def test_focus_takes_only_this_runs_music(self):
         """Review 2026-10-23 C6: focus() overrides Status.json's GuiFocus only with Music newer than the run's first key
         (before the map's closing key) or than that key (after it), and logs the first override (C2)."""
@@ -2493,6 +2527,62 @@ class HighwayAutoTarget(unittest.TestCase):
         self.assertEqual(seen, [(None, None)])
         self.assertEqual(self.targeter._music0, ("j", 1, "GalaxyMap"))
         self.targeter._music0 = None
+
+    def test_a_german_keyboard_gets_the_name_pasted(self):
+        """Issue #37: typed by US key positions, "-" came out as "ß" on a German keyboard."""
+        self.fake_time()
+        keys = lambda: [n for n, _v in self.game.writes]
+        self.assertEqual(self.targeter.cfg["entry"], "auto")
+        self.targeter.ways = lambda: ("de", "xclip")
+        r = self.run_target()
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((self.copied, "KEY_B" in keys()), (["Bridge B"], False))
+        # the first paste came out empty: pasted again, never typed
+        self.status.update(destination=None)
+        self.game.clipboard, first = None, []
+        def copy(t):
+            self.copied.append(t)
+            if first:
+                self.game.clipboard = t
+            first.append(t)
+            return True
+        self.targeter.copy = copy
+        r = self.run_target()
+        self.assertTrue(r["ok"], r)
+        self.assertIn("pasted nothing: pasted it again", r["log"])
+        self.assertEqual((self.copied, "KEY_B" in keys()), (["Bridge B"] * 3, False))
+        # the layout changed to a US one since: typed
+        self.status.update(destination=None)
+        self.targeter.ways = lambda: ("us", "xclip")
+        r = self.run_target()
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((len(self.copied), "KEY_B" in keys()), (3, True))
+
+    def test_the_box_says_which_way_is_used(self):
+        from unittest import mock
+        self.state.targeter, self.state.clipboard = self.targeter, types.SimpleNamespace(tool="xclip")
+        self.state.highway_cfg["autotarget_entry"] = "auto"
+        for layout, want, step in (("de", "paste", "copy the name to the clipboard"), ("us", "type", "type the name")):
+            self.state._kb_layout = ...
+            with mock.patch.object(outrider.target, "keyboard_layout", return_value=layout) as read:
+                info = self.state.autotarget_info()
+                self.state.autotarget_info()
+                self.assertEqual(read.call_count, 2 if sys.platform == "win32" else 1)   # not for every payload
+                self.assertEqual(self.state.entry_ways(), (layout, "xclip"))              # a run reads it again
+            self.assertEqual(info["entry_now"], want)
+            self.assertTrue(any(step in s for s in info["steps"]), info["steps"])
+
+    def test_typed_on_another_layout_says_why_it_failed(self):
+        self.fake_time()
+        self.targeter.configure({"entry": "always_type"})
+        self.game.systems.clear()                                          # what came out is no system's name
+        for tool, fix in (("xclip", "choose automatic or pasted"), (None, "install xclip")):
+            self.status.update(destination=None)
+            self.targeter.ways = lambda: ("de", tool)
+            r = self.run_target()
+            self.assertFalse(r["ok"])
+            self.assertIn("your keyboard layout is de: " + fix, r["why"])
+        self.assertEqual(self.copied, [])
 
     def test_paste_entry(self):
         self.fake_time()
@@ -2618,7 +2708,7 @@ class HighwayAutoTarget(unittest.TestCase):
         self.assertEqual(info["status"], "not started")
         self.assertEqual(info["sequence"], {"search": list(self.T.DEFAULT_SEARCH), "submit": list(self.T.DEFAULT_SUBMIT),
                                             "plot": ["hold CamZoomOut 0.2", "press UI_Right", "press UI_Select"],
-                                            "target": list(self.T.DEFAULT_TARGET), "route_target": True, "dry_run": False, "keys": {}, "map_wait": 5.0, "search_wait": 3.0, "key_delay": 0.05, "step_pause": 0.25, "entry": "type"})
+                                            "target": list(self.T.DEFAULT_TARGET), "route_target": True, "dry_run": False, "keys": {}, "map_wait": 5.0, "search_wait": 3.0, "key_delay": 0.05, "step_pause": 0.25, "entry": "auto"})
         self.assertEqual((info["defaults"]["search"], info["defaults"]["submit"], info["defaults"]["plot"]),
                          (list(self.T.DEFAULT_SEARCH), list(self.T.DEFAULT_SUBMIT), list(self.T.DEFAULT_PLOT)))
         info["defaults"]["plot"].append("press Enter")   # a copy: the module's defaults stay as they are
@@ -2776,13 +2866,34 @@ class HighwayAutoTarget(unittest.TestCase):
         write = self.game.write
         self.game.write = lambda t, c, v: (times.append((self.game.names[c], v, self.clock())), write(t, c, v))[1]
         self.game.on_type = lambda g: len(g.text) == 2 and self.targeter.cancel.set()   # shutdown mid-way
-        with unittest.mock.patch.object(self.T, "TAP_S", 0.05):
+        with unittest.mock.patch.object(self.T, "MAP_TAP_S", 0.05):
             r = self.run_target()
         self.assertEqual(r["why"], "stopped")
         t_down = [t for n, v, t in times if n == "KEY_T" and v == 1][-1]
         t_up = [t for n, v, t in times if n == "KEY_T" and v == 0][-1]
         self.assertGreaterEqual(t_up - t_down, 0.049)   # held, not cut to nothing
         self.assertEqual(self.status["gui_focus"], 0)
+
+    def test_map_key_held_long_enough_for_normal_space(self):
+        """The game (4.5.0.2) missed the map's 0.05 s press in normal space: it stays down longer, opening and closing,
+        its modifiers further apart; the other keys keep the short tap (the author, 2026-12-20)."""
+        self.fake_time()
+        times = []
+        write = self.game.write
+        self.game.write = lambda t, c, v: (times.append((self.game.names[c], v, self.clock())), write(t, c, v))[1]
+        with unittest.mock.patch.multiple(self.T, TAP_S=0.05, MAP_TAP_S=MAP_TAP_S, MAP_GAP_S=MAP_GAP_S):
+            self.assertTrue(self.run_target()["ok"])
+
+        def at(key, value):
+            return [t for n, v, t in times if n == key and v == value]
+        down, up = at("KEY_T", 1), at("KEY_T", 0)
+        self.assertEqual((len(down), len(up)), (2, 2))   # the map opened and closed ("Bridge B" has no T)
+        for d, u in zip(down, up):
+            self.assertGreaterEqual(u - d, 0.149)
+            for alt in ("KEY_LEFTALT", "KEY_RIGHTALT"):
+                self.assertGreaterEqual(d - max(t for t in at(alt, 1) if t <= d), 0.049, alt)
+                self.assertGreaterEqual(min(t for t in at(alt, 0) if t >= d), u, alt)   # let go after the key
+        self.assertLess(at("KEY_B", 0)[0] - at("KEY_B", 1)[0], 0.1)   # typing is not slowed
 
     def test_checks_again_under_the_lock(self):   # CX-F3: what changed while it waited for the keyboard
         import threading
@@ -3252,6 +3363,37 @@ class HighwayAutoTarget(unittest.TestCase):
         asyncio.run(go("next"))
         asyncio.run(go("test"))
         self.assertEqual(seen, [False, True])
+
+    def test_a_target_asked_for_that_is_set_already_is_said(self):
+        """The author, 2026-12-23: a 🎯 on the system targeted already looked as if it did nothing. Said at once (no
+        countdown, no waiting out the arrival's danger flag, no key); ▶ test now too. After a supercharge: not said
+        (test_the_automatic_run...)."""
+        import asyncio
+        self.state.honker, self.state.targeter = self.honker, self.targeter
+        self.j.status_json = self.status
+        hwy_plot_exact(self)
+        self.now = time.time()
+        hwy_jump(self, -5, 101, "Neu A", 50)   # arrived 5 s ago: the danger flag is the arrival's
+        self.here = 101
+        self.status["flags"] |= self.T.FLAG_IN_DANGER
+        self.status["destination"] = {"System": 102, "Name": "Bridge B"}
+
+        async def go(kind):
+            body, status = self.state.start_autotarget_run(kind, aim=("highway", 2))
+            self.assertEqual((status, body.get("in"), body.get("front")), (200, 0, False), body)
+            await asyncio.wait_for(self.state.autotarget_test_task, 2)
+        for kind in ("next", "test"):
+            self.j.moments.clear()
+            asyncio.run(go(kind))
+            said = [(m["what"], m["ok"], m["system"], m["text"]) for m in self.j.moments if m["kind"] == "autotarget"]
+            self.assertEqual(said, [("already", True, "Bridge B", "Bridge B is already the target.")], kind)
+        self.assertEqual([n for n, v in self.game.writes if v], [])
+        self.assertEqual((self.state.autotarget_last["done"], self.state.autotarget_test["state"]), (True, "done"))
+        # a route plotted that ends there is not the target of a one-jump stop
+        self.status["destination"] = {"System": 777, "Name": "Hop"}
+        self.j.navroute_end = 102
+        tgt = {"id64": 102, "name": "Bridge B"}
+        self.assertEqual([self.state.autotarget_already(dict(tgt, one_jump=x)) for x in (True, False)], [False, True])
 
     def test_target_next_waits_out_the_arrivals_danger_flag(self):
         """The game sets in-danger on every jump until some 16-26 s after the arrival (logged in game 2026-10-09):
@@ -3824,7 +3966,7 @@ class HighwayAutoTarget(unittest.TestCase):
                                                         "autotarget_plot": ["jump now"], "autotarget_map_wait": 500,
                                                         "autotarget_dry_run": "no"}}, args, None, ([], []))["highway"]
         self.assertEqual((st["autotarget_entry"], st["autotarget_keys"], st["autotarget_plot"], st["autotarget_map_wait"],
-                          st["autotarget_dry_run"]), ("type", {}, ["hold CamZoomOut 0.2", "hold UI_Select 1"], 30.0, False))
+                          st["autotarget_dry_run"]), ("auto", {}, ["hold CamZoomOut 0.2", "hold UI_Select 1"], 30.0, False))
         for k in ("autotarget_entry", "autotarget_keys", "autotarget_plot", "autotarget_dry_run"):
             self.assertIn(f"[highway] {k}", err.getvalue())
         # the State hands them to the Targeter without the prefix

@@ -30,7 +30,7 @@ import json
 import os
 import re
 
-from . import DATA_DIR, RESOURCES_DIR
+from . import DATA_DIR, RESOURCES_DIR, ROOT
 from . import chatter as _chatter
 from . import pronounce as _pronounce
 
@@ -140,11 +140,19 @@ KEYS = {
                 "that dying would lose (a danger line, once each time it drops low): {what} ('oxygen' or 'health'), {value} "
                 "(what a death would lose, in credits, e.g. '412M'), {distance} (how far the ship is, e.g. '640 metres')",
     "upload_held": "an upload went on hold and stays stopped until you act (a card at the top of the page says why; "
-                   "Settings -> Uploads has Try again): {service} (EDDN, EDSM or Inara)",
+                   "Settings -> Uploads has the reason): {service} (EDDN, EDSM, Inara or EDDB2)",
     "carrier_departs": "your carrier leaves in under five minutes without you: {minutes}, {carrier}",
     "carrier_arrived": "your carrier arrived: {carrier}, {system}",
+    "carrier_locked": "your carrier's booked jump can no longer be cancelled: ten minutes to departure (the game writes "
+                      "nothing then: counted from the booking's departure time): {carrier}, {system} (where it goes)",
+    "carrier_lockdown": "aboard your carrier, its pre-flight lockdown begins: 3 minutes 20 seconds to departure, its "
+                        "services going offline: {carrier}, {system} (where it goes)",
+    "carrier_ready": "your carrier's cooldown after a jump is over (5 minutes after its departure): it can jump again: "
+                     "{carrier}, {system} (where it is now)",
     "autotarget_nothing": "the co-pilot button asked to target the next route system with none to target: {why} (e.g. "
                           "'no route is plotted', 'the route is complete')",
+    "autotarget_already": "you asked for a target (a 🎯, Target next, the co-pilot button, ▶ test now) and the system is the "
+                          "game's target already, so no key was pressed: {system}",
     "wrong_target": "on a route you follow (the Highway, a survey or trade route), the system targeted in game is not its "
                     "next stop (said once per target, not while off the route, nor for a later stop of the route): {system} "
                     "(the system targeted), {next} (the route's next stop)",
@@ -159,6 +167,8 @@ KEYS = {
     "bio_done_more": "the third sample of a species, and more remain on this body: {species}, {value}, "
                      "{left} (what is left here, e.g. 'Bacterium and Fungoida')",
     "bio_done_last": "the third sample of the last species worth sampling on this body: {species}, {value}",
+    "bio_done_enough": "the third sample of the last species worth sampling on this body, and only species under your minimum "
+                       "are left: {species}, {value}, {left} (e.g. '2 small ones')",
     "tank_full": "fuel scooping filled the tank: {jumps} (max-range jumps a full tank gives; may be missing)",
     "scoop_stopped": "fuel scooping stopped before the tank was full: {pct}",
     "supercharged": "the frame shift drive was supercharged by a neutron star or white dwarf cone: {mult} (e.g. '4 times')",
@@ -340,16 +350,23 @@ def banned_path(speech_path):
     return os.path.join(folder, BANNED_FILE)
 
 
-def read_bans(path):
-    """speech_banned.json as {alert: [line, ...]}; {} when it is missing or broken (a broken file bans nothing)."""
+def load_bans(path):
+    """(speech_banned.json as {alert: [line, ...]}, None), or ({}, why) for a file that is there but cannot be read."""
     try:
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
-    except (OSError, ValueError):
-        return {}
+    except FileNotFoundError:
+        return {}, None
+    except (OSError, ValueError) as e:
+        return {}, f"{BANNED_FILE} could not be read ({e})"
     if not isinstance(doc, dict):
-        return {}
-    return {k: [t for t in v if isinstance(t, str)] for k, v in doc.items() if isinstance(v, list)}
+        return {}, f"{BANNED_FILE} is not a list of banned lines by alert"
+    return {k: [t for t in v if isinstance(t, str)] for k, v in doc.items() if isinstance(v, list)}, None
+
+
+def read_bans(path):
+    """speech_banned.json as {alert: [line, ...]}; {} when it is missing or broken."""
+    return load_bans(path)[0]
 
 
 def shape_ok(doc):
@@ -454,7 +471,7 @@ class SpeechLines:
         self.path = path
         self.doc, self.error, self.problems, self._mtime = None, None, [], None
         self.bans_path = banned_path(path)
-        self.bans, self._bans_mtime, self._bans_gen = {}, None, 0
+        self.bans, self._bans_mtime, self._bans_gen, self.bans_error = {}, None, 0, None
         self.dirs = tuple(dirs) if dirs is not None else personality_dirs(path)
         # each personality file: {path: {mtime, doc (its last good copy), error, problems}}; the listing's signature
         self._files, self._files_sig = {}, None
@@ -467,7 +484,10 @@ class SpeechLines:
             mtime = None
         if mtime != self._bans_mtime:
             self._bans_mtime = mtime
-            self.bans = read_bans(self.bans_path) if mtime is not None else {}
+            bans, err = load_bans(self.bans_path) if mtime is not None else ({}, None)
+            self.bans_error = err and err + ("; the bans read before stay in use" if self.bans else "; nothing is banned")
+            if not err:
+                self.bans = bans
 
     def _listing(self):
         """[(source, path, mtime)] of the personality files now: the shipped folder's, then yours, by name."""
@@ -538,7 +558,7 @@ class SpeechLines:
         out = []
         for f in self._files.values():
             out += ([f["error"]] if f["error"] else []) + f["problems"]
-        return out + self.notes
+        return ([self.bans_error] if self.bans_error else []) + out + self.notes
 
     def refresh(self):
         self._refresh_bans()
@@ -580,7 +600,16 @@ class SpeechLines:
         """The payload's small summary: the page fetches the lines themselves when the version changes."""
         self.refresh()
         return {"version": self.version(), "error": self.error, "problems": (self.problems + self.file_problems())[:20],
-                "file": os.path.basename(self.path)}
+                "file": os.path.basename(self.path), "path": self.shown_path(),
+                "folder": self.shown_path(personality_dirs(self.path)[1])}
+
+    def shown_path(self, path=None):
+        """The lines file (or `path`) as a player looks for it: from Outrider's folder ("resources/speech.json"), else
+        in full."""
+        path = path or self.path
+        rel = os.path.relpath(os.path.abspath(path), ROOT) if os.path.splitdrive(os.path.abspath(path))[0] \
+            == os.path.splitdrive(ROOT)[0] else ".."
+        return os.path.abspath(path) if rel.startswith("..") else rel.replace(os.sep, "/")
 
     def banned(self):
         """The bans that still match a line in the speech file, {alert: [line, ...]} (an edited line's old ban does
@@ -609,8 +638,11 @@ class SpeechLines:
 
     def set_ban(self, alert, template, ban=True):
         """Ban (or unban) one line of an alert: (HTTP status, answer). Only a line that is in the speech file is
-        accepted, and a ban that would leave one of its lists empty is refused (409)."""
+        accepted, and a ban that would leave one of its lists empty is refused (409), as is any while the file cannot be
+        read (it was written over with the one line, every other ban lost)."""
         self.refresh()
+        if self.bans_error:
+            return 409, {"error": f"{self.bans_error}: correct it first, or move it away"}
         entry = (self._doc().get("lines") or {}).get(alert)
         if not isinstance(alert, str) or not isinstance(template, str) or not isinstance(entry, dict):
             return 400, {"error": "no such alert in the speech file"}
@@ -696,8 +728,12 @@ SAMPLES = {
     "bookmarked": {"system": "Drojau LL-O b26-3"},
     "carrier_departs": {"minutes": 4, "carrier": "Out Of The Blue"},
     "autotarget_nothing": {"why": "no route is plotted"},
+    "autotarget_already": {"system": "Smojooe AR-E b25-8"},
     "wrong_target": {"system": "Smojooe AR-E b25-8", "next": "Pru Aim XY-Z d1"},
     "carrier_arrived": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
+    "carrier_locked": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
+    "carrier_lockdown": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
+    "carrier_ready": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
     "fss_done": {"count": 14, "text": "B 1, Earth-like world, 3.1M to map, and biology on C 2, up to 19.0M"},
     "fss_nothing": {"count": 14}, "fss_unfinished": {"left": "3 bodies"},
     "jumponium": {"body": "B 4", "material": "polonium", "pct": "1.3 percent"},
@@ -705,6 +741,7 @@ SAMPLES = {
     "left_body": {"body": "A 3", "text": "Stratum 2 of 3, and Tussock untouched, up to 4.1M"},
     "bio_done_more": {"species": "Stratum Tectonicas", "value": "19.2M", "left": "Bacterium and Fungoida"},
     "bio_done_last": {"species": "Stratum Tectonicas", "value": "19.2M"},
+    "bio_done_enough": {"species": "Stratum Tectonicas", "value": "19.2M", "left": "2 small ones"},
     "tank_full": {"jumps": 8}, "scoop_stopped": {"pct": 64}, "supercharged": {"mult": "4 times"},
     "fsd_charge": {"system": "Drojau LL-O b26-3"},
     "body_brief": {"body": "B 7", "text": "3 biological signals, one of Stratum, Bacterium or Fungoida, 1.0M to 19.0M"},
@@ -742,7 +779,7 @@ CREW_ROLES = (
       "ggg", "rare_star", "surface_site", "signal_poi", "curious", "geopic")),
     ("exobiologist", "Exobiologist", "Exobiologist", ("exo", "find", "sampling", "biopic")),
     ("engineer", "Chief Engineer", "Engineer", ("fuel", "scoop", "scoopstop", "jumponium", "hull", "modules", "suit")),
-    ("quartermaster", "Quartermaster", "Quartermaster", ("sell", "saleleft", "unsold", "carrier", "upkeep", "carriertrip", "loss")),
+    ("quartermaster", "Quartermaster", "Quartermaster", ("sell", "saleleft", "unsold", "carrier", "carrierjump", "upkeep", "carriertrip", "loss")),
     ("comms", "Comms Officer", "Comms", ("uploads", "uploadheld", "firstsseen", "game", "docking", "chat", "wanted")),
     ("tactical", "Tactical", "Tactical", ()),
     ("mining", "Mining Officer", "Mining Officer", ("rigs", "rigleash", "rigsout", "ring", "limpets", "prospect", "prospectbest")),
@@ -760,12 +797,13 @@ ROW_KEYS = {
     "fss": ("fss_done", "fss_nothing", "fss_unfinished"), "leaving": ("leaving",),
     "fuel": ("fuel_low", "fuel_star", "fuel_target", "fuel_topup"), "scoop": ("tank_full",), "scoopstop": ("scoop_stopped",),
     "supercharge": ("supercharged",), "refuelshort": ("fuel_short",), "lastscoop": ("fuel_last_scoop",),
-    "autotarget": ("autotarget_nothing",), "wrongtarget": ("wrong_target",),
+    "autotarget": ("autotarget_nothing", "autotarget_already"), "wrongtarget": ("wrong_target",),
     "find": ("find_body", "find_bio", "mapped_before", "sample_clear"), "jumponium": ("jumponium",),
-    "sampling": ("bio_done_last", "bio_done_more", "bio_tag_near", "left_body"), "approach": ("high_g",),
+    "sampling": ("bio_done_last", "bio_done_enough", "bio_done_more", "bio_tag_near", "left_body"), "approach": ("high_g",),
     "bodybrief": ("body_brief",), "docking": ("docking_granted", "docking_denied"), "sell": ("docked_sell", "sold", "undocked_unsold", "unsold_urgent"), "saleleft": ("sale_left",),
     "unsold": ("unsold_warn", "unsold_urgent"), "firstsseen": ("firsts_seen",), "hull": ("hull", "heat", "interdicted"), "modules": ("life_support_off", "modules_off"),
-    "carrier": ("carrier_arrived", "carrier_departs"), "codex": ("codex",), "phenomena": ("phenomena", "phenomena_reported"), "ggg": ("ggg",),
+    "carrier": ("carrier_arrived", "carrier_departs"), "carrierjump": ("carrier_locked", "carrier_lockdown", "carrier_ready"),
+    "codex": ("codex",), "phenomena": ("phenomena", "phenomena_reported"), "ggg": ("ggg",),
     "rare_star": ("rare_star",), "surface_site": ("surface_site",), "signal_poi": ("signal_poi",), "curious": ("curious",),
     "biopic": ("codex_picture",), "geopic": ("codex_picture",),
     "loss": ("ship_lost",), "rigleash": ("rig_leash",), "ring": ("ring_found", "ring_found_many"), "limpets": ("limpets_none", "limpets_low", "hold_nearly_full", "hold_full"), "prospect": ("prospect_hit", "motherlode"),
@@ -860,6 +898,8 @@ def fill(text, values, names=DEFAULT_NAMES, rng=None, crew=None):
 
 
 _PROC_NAME = re.compile(r"\b([A-Z])([A-Z])-([A-Z]) ([a-h])(\d+)(?:-(\d+))?\b")
+_AMOUNT = re.compile(r"(?<![A-Za-z\d.])(?<![A-Z\d]{3}-)(\d+(?:\.\d+)?)([MkB])\b(?!-[A-Z\d]{3}\b)")
+_AMOUNT_WORDS = {"M": "million", "k": "thousand", "B": "billion"}
 _EMOJI = re.compile("[☀-➿\U0001f300-\U0001faff⭐✨⚠️]")
 
 
@@ -870,9 +910,8 @@ def spoken_text(text):
     # numbers to a tenth at most, and "52.0" as "52" (12.64B is "12.6 billion", 52.0M "52 million")
     # (fixed-point, not :g, which goes to "1.23457e+06" from a million and drops the tenths from 100000)
     t = re.sub(r"(?<![\d.])\d+\.\d+(?![\d.])", lambda m: f"{float(m.group()):.1f}".removesuffix(".0"), t)
-    t = re.sub(r"(\d+(?:\.\d+)?)M\b", r"\1 million", t)
-    t = re.sub(r"(\d+(?:\.\d+)?)k\b", r"\1 thousand", t)
-    t = re.sub(r"(\d+(?:\.\d+)?)B\b", r"\1 billion", t)
+    # never in a fleet carrier's callsign (K7B-T3M was "K7 billion-T3 million")
+    t = _AMOUNT.sub(lambda m: f"{m[1]} {_AMOUNT_WORDS[m[2]]}", t)
     t = re.sub(r"\bcr\b", "credits", t)
     t = re.sub(r"\s·\s", ", ", t)
     # a procedural system name's sector suffix letter by letter ("Drojau LL-O b26-3" -> "Drojau L L O, b 26 3"),

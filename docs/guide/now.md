@@ -31,7 +31,9 @@ The card under the name shows one thing at a time, the most important first.
 - **After a jump:** for twenty seconds, whether the system was undiscovered.
 - **Next:** otherwise, what to do here: "Bio on 1 e" with "up to 64.6M 👣×5" on the right, "Map 3 a", "Honk",
   "3 bodies to find in the FSS", "✓ nothing worth staying for". Its facts are under it: signals, gravity, atmosphere,
-  how far it is ("≈" when about).
+  how far it is ("≈" when about). With a per-species minimum (⚙ Settings → Worth stopping for), species under it are
+  left out, and a body with only those left is done. While **Codex finds count** is ticked there, a species new to
+  your codex is never left out, and a body not DSS'd whose signals could be one stays too.
 - **then:** the stop after it in the suggested order ("then: map 3 a · 1.2k ls · 2 more after"). After the last stop
   it says "then: honk" or "then: 5 bodies to find in the FSS" while the system still has them, else "then: nothing
   else worth the trip".
@@ -85,10 +87,11 @@ Sys 412 ly" under it. The row shows only once that is over your amber level or r
   the two holds most, with a large pad when your ship needs one. Another player's carrier is never named: it may have
   moved or be closed. DSSA carriers are stationed for explorers for months, so they count (marked **DSSA**; the list is
   [EDAstro's](plot-route.md), fetched at most hourly).
-- **UC 75%:** Universal Cartographics at a carrier that is not yours pays 75% of the value (the carrier keeps the
-  rest); Vista Genomics pays in full. The line says so, and its tooltip what the cartographics aboard would bring there.
+- **UC 75%:** Universal Cartographics at a fleet carrier pays 75% of what a station pays, your own carrier included;
+  Vista Genomics pays in full. The line says so, and its tooltip what the cartographics aboard would bring there. The
+  figure aboard is a station's.
 - **🎯** targets it, and from 250 ly **🛣** plots an exact route there at once (asking first when you follow a route).
-- **Docked** where your data sells, it says what selling here pays ("💰 sell here: 380M").
+- **Docked** where your data sells, it says what selling here pays ("💰 sell here: 380M"), at a carrier with the 75% counted.
 - **On a high-g approach** it shows that approach's stakes instead.
 - **A ship bought with Arx** (its hull has no credit value) gets no rebuy multiple.
 
@@ -98,7 +101,14 @@ While mining in a ring (a mining ship, in normal space): ⛏ with the ring and h
 it holds most, limpets, minutes to full and this stint's hits.
 
 - **Limpets:** under 10, how many more your materials could make: "limpets 4 (+12 by synthesis)".
-- **Hits:** with minerals ticked for the call-out, this stint's hits ("hits 3/8").
+- **Hits:** with minerals ticked for the call-out, this stint's hits ("hits 3/8"). Not at a hotspot only cores
+  give (Alexandrite, say) once you have found one.
+- **Cores:** once you have found one, "cores 3/25 (12 %) · 2 cracked · 31 t · last Alexandrite 18 t".
+- **Which hotspot:** at a ring with several of the mineral you dropped on, "Platinum: 1 2": click the one you are at, since
+  the game names them alike.
+- **Your note on it:** ✎ opens a field on the line. ✓, Enter or a tap elsewhere saves it, as does closing a
+  tablet's keyboard; ✕ or Escape leaves it as it was. It is the same note as in
+  [CMDR's Hotspots](views.md#sessions-and-hotspots). At a ring with several alike, click the number first.
 - **Warnings:** [Voice and alerts](voice-and-alerts.md#-alerts) has them.
 
 ### Here
@@ -144,9 +154,10 @@ On a planet, the [surface map](#-the-surface-map) appears and Now makes room for
 - **Next** is the job on this body:
   - the sample run under way: "Bacterium Volu 2/3 · 142 of 500 m from the nearest sample · keep going" or "✓ clear to
     sample";
-  - else the next genus not started, or one whose samples died with your ship ("Bacterium lost ✗ · sample again");
+  - else the next genus not started, or one whose samples died with your ship ("Bacterium lost ✗ · sample again"); one under
+    your per-species minimum is marked *small* and never the job;
   - the pin you fly to;
-  - or "✓ nothing left on this body", with where your ship is.
+  - or "✓ nothing left on this body" ("nothing worth sampling left" when only small ones are), with where your ship is.
 - **Only warnings stay:** the data aboard at your amber level (or a high-g approach's stakes) and low fuel, each on one
   line; a sample run on another body; the wrong suit; another body of this system targeted; and the newest caption.
 - **Leaving the body** brings back Route, Boxel, Here, the streak and the session.
@@ -203,7 +214,7 @@ One line per stop: the body, why it is there and what it pays ("map 1.9M", "bio 
 - **Hover or tap any other body** for its card: its class and how far it is from where you are.
 - **On the PC** the 🪐 map button opens it beside Now's text, and it stays on in that browser until you turn it off.
   In a window too narrow for both (under 1200 px) it is **Text | 🪐 Map** instead: the map in place of the text, with
-  the headline card above it on one line.
+  the headline card above it on one line, and the Mining line while you mine in a ring.
 - **On a body** the surface map comes first. Now's switch then reads **Surface | 🪐 System**, and System shows the
   system map for that body until you take off or move to another body.
 - **Before the FSS** there is nothing to draw ("scan the system to see its bodies"): every body's orbit comes from
@@ -215,7 +226,7 @@ On a planet, Now shows a map under its lines (beside them on a wide landscape sc
 plants, rigs, pins and sites around you, turning with you.
 
 <p align="center">
-  <img src="../images/surface.png" alt="The surface map on Now: rigs, samples, a mining location and the ship" width="900">
+  <img src="../images/surface.png" alt="The surface map on Now: rigs, samples, a mining location and the ship, the compass's degrees round the rim" width="900">
 </p>
 
 ### When it shows
@@ -225,7 +236,7 @@ plants, rigs, pins and sites around you, turning with you.
 - **In the Overview:** the same map, in the lower half of its system pane. A body panel you open takes its place until
   you close it. The body you are on is brought to the top of the list above it, and the firsts and the checklist under
   the system's name give it their room.
-- **On the other tabs:** a small one.
+- **On the other tabs:** a small one in the on-body strip, only if you tick it ([the map's settings](#the-maps-settings)).
 
 ### Your trail
 
@@ -239,8 +250,10 @@ A faint line under the markers is **your trail** on this body this visit: drivin
 
 - **Heading-up:** the way you face is the top, you are the arrow in the middle, N on the rim is north. It zooms to fit
   everything within 3 km, never narrower than 500 m, with a scale bar.
-- **The compass grid** turns with you: ticks on the rim every 15° (longest at N, E, S and W, with their letters), a
-  crosshair along your heading and quarter rings, to read a bearing at a glance.
+- **The compass grid** turns with you: ticks on the rim every 15° (longest at N, E, S and W, with their letters), the
+  degrees every 30° between the letters on a map wide enough for them, dim lines from you to N, E, S and W (dimmer to
+  the 45° marks) and quarter rings, to read a bearing at a glance. The degrees are the game's own: 0 is north and they
+  go clockwise, as on the HUD's compass, so the figure at the top of the map is the heading the HUD shows.
 - **Zoom:** the slider on top of the legend zooms by hand, from 100 m across (right) out to everything on this body
   (left: every site, rig, sample, pin and the path you have flown and walked here, plus 10 km; at most 500 km). It
   switches **Auto** off; the map then stays at that zoom, showing whatever fits in it (past the 3 km too).
@@ -263,8 +276,8 @@ A faint line under the markers is **your trail** on this body this visit: drivin
 
 At the top of the legend, the biology on this body you have not sampled yet.
 
-- **Each genus the DSS found** that you have not started, with its likely species and value ("Stratum · likely
-  Tectonicas · 19.0M").
+- **Each genus the DSS found** that you have not started, with its likely species and value ("Stratum likely
+  Tectonicas · 19.0M"), and ✦ / ✪ with the colour to look for while it is new to your codex.
 - **Lost:** one whose samples were lost with the ship ("lost ✗ · sample again").
 - **Before the DSS:** how many signals there are and what they could be.
 - **Leaving the list:** each leaves it once you have identified it: tagged with the composition scanner (it moves to
@@ -292,6 +305,16 @@ mark in a column on the left (the species' colour, U1, L3, H) and its details mu
 - **Species:** each sampled and tagged species is named as Here does, with its colour as the game names it, and 📷 when
   your codex folders have a picture of it. On a PC, a mouse over the name shows a picture of it: one of your own at
   random, else Canonn's.
+- **Values:** each sampled or tagged species shows what it pays, with first footfall's ×5 when it applies, both while
+  you are sampling it and once it is done, as the Unscanned rows do.
+- **Small:** with a per-species minimum set (⚙ Settings → Worth stopping for → "skip a species worth under"), a
+  species under it says **small** after its value and its name is dimmed and in italics, on the Samples, Tagged and
+  Unscanned rows. As the minimum itself, it goes by the value before first footfall's ×5 unless you tick Count first
+  footfall, and a species new to your codex is never small while codex finds count.
+- **Codex:** after a species' name, 📖 when your codex has it from this body (📖✦ a new entry, 📖💰 a voucher), and on
+  the Unscanned rows ✦ (new to your codex in this region) or ✪ (new anywhere) with the colour to look for, as Here
+  marks them.
+- **On a tablet** each species row takes two lines: the name and colour, then its count, value and distances under it.
 - **Rig slots:** six, mirroring the game's HUD: mineral (or "placed"), tons so far, distance and bearing.
 - **Probably full:** a solid rig is **probably full**: 8 minutes since it was placed or last collected from.
 
@@ -342,7 +365,8 @@ to [Canonn](https://canonn.science) with a position.
 - **The Navigator** says it when it is set ("Wreck set. 340 kilometres, bearing 120."), at 10 km, 1 km and 100 m, and on
   arrival, then the next pin's way. The status report starts with it.
 - **Arrival** is within 50 m on foot or in the SRV, 250 m in the ship, counted through the air: flying over a pin high
-  up is no arrival.
+  up is no arrival. A pin made (or ↺) where you stand is one to come back to: it counts once you have been over 250 m
+  away.
 - **Reached pins** are dimmed, with ↺ to undo.
 
 ### Finding them again
@@ -384,7 +408,7 @@ In the Rhino on a planet:
 ### Automatic and not automatic
 
 - **Automatic:** collections (the tons go to the rig under you, or an unmarked site, and are said once you stop: "Rig
-  3: 12 tons of Water."), your ship's landing spot, mining locations you targeted from the ship, and rigs lost at
+  3: 12 tons of Water."), your ship's landing spot, the mining location targeted as you land, and rigs lost at
   5 km, on leaving the body, or with the Rhino destroyed, a death or a relog.
 - **Not automatic:** placing and picking up rigs, and what a deposit holds.
 - **Saved sites:** a rig that collected anything is kept as a saved site for your next visit and listed under

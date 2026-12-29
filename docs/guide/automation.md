@@ -14,7 +14,7 @@ Scan Completed, 12 Bodies discovered"). It is off until you tick it in ⚙ Setti
 - **It learns which fire groups the scanner is in,** per ship. It waits on a group where it has missed twice in a row;
   one miss can be an alt-tab, which sends the key to another window. The dialog's **forget** clears that after you
   move the scanner.
-- **It skips** systems you've already honked, Apex shuttles and multicrew. With `[journals] commander` set, it also
+- **It skips** systems you've already honked (unless you untick that), Apex shuttles and multicrew. With `[journals] commander` set, it also
   skips another commander's jumps (see [Two commanders on one PC](install.md#two-commanders-on-one-pc)).
 
 ### Setting it up
@@ -53,7 +53,8 @@ Docker), where the HOTAS is plugged in.
     route, a sweep) or trade route; then the Highway's while you are on it; then the Next of the boxel you explore (as
     🎯 beside it does: a name the galaxy map cannot find is probably the boxel's end); then, off the Highway, its
     closest system; last, your chosen next stop (the header's, from a bookmark; a finished route counts as none).
-  - Success or failure is said as for auto-target. With nothing to target, the voice says so in its personality.
+  - Success or failure is said as for auto-target. With nothing to target, or the system targeted
+    already (no key is pressed then), the voice says so in its personality.
   - Out of the ship (the SRV, on foot, a fighter) a tap does nothing.
   - **A second press cancels it:** a press during that half second cancels it before any key (a double tap that came
     a little slow) and gives the status report instead. So does a press while the run is still waiting with no key

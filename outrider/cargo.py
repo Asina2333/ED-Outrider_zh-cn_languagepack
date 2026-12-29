@@ -37,6 +37,7 @@ SHIP_PAD = {
                      "panthermkii", "empire_trader", "orca", "explorer_nx",
                      "anacondamkii"), LARGE),   # Anaconda Mk II: its symbol from EDDN's shipyards on its day, 2026-10-20
     "mediumtransport01": MEDIUM,   # Lynx Highliner (the author checked, 2026-10-14)
+    "mediumsmuggler01": MEDIUM,   # Copperhead (Frontier's ship page, 2026-12-24)
     **dict.fromkeys(("python", "python_nx", "krait_mkii", "krait_light", "mandalay", "corsair", "typex", "typex_2",
                      "typex_3", "federation_gunship", "federation_dropship", "federation_dropship_mkii", "ferdelance",
                      "mamba", "asp", "asp_scout", "independant_trader", "type6", "type8", "lakonminer"), MEDIUM),
@@ -165,6 +166,66 @@ def learn(names, ev):
         i, n = cid(ev.get(key)), ev.get(loc)
         if i and isinstance(n, str) and n.strip() and names.get(i) != n.strip():
             names[i] = n.strip()
+            new = True
+    return new
+
+
+# The game market's categories (Market.json's Category), by commodity id: typed for Outrider, checked against Market.json and
+# EDCD's commodity.csv (2026-12-25). Rare goods and anything newer are learned from the markets you open (learn_categories).
+CATEGORY_WORDS = {
+    "Chemicals": "agronomictreatment explosives helium helium3 hydrogenfuel hydrogenperoxide liquidoxygen mineraloil nerveagents pesticides "
+                 "rockforthfertiliser surfacestabilisers syntheticreagents tritium water",
+    "Consumer items": "clothing consumertechnology domesticappliances evacuationshelter survivalequipment trinketsoffortune",
+    "Foods": "algae animalmeat coffee fish foodcartridges fruitandvegetables grain syntheticmeat tea",
+    "Industrial materials": "ceramiccomposites cmmcomposite curatedcommodity insulatingmembrane metaalloys coolinghoses neofabricinsulation "
+                            "polymers semiconductors superconductors",
+    "Legal drugs": "basicnarcotics beer bootlegliquor liquor onionheadc tobacco wine",
+    "Machinery": "articulationmotors atmosphericextractors buildingfabricators cropharvesters emergencypowercells "
+                 "exhaustmanifold geologicalequipment heatsinkinterlink heliostaticfurnaces hnshockmount iondistributor "
+                 "magneticemittercoil marinesupplies mineralextractors modularterminals powerconverter powergenerators "
+                 "powergridassembly powertransferconduits radiationbaffle reinforcedmountingplate skimercomponents "
+                 "thermalcoolingunits waterpurifiers",
+    "Medicines": "advancedmedicines agriculturalmedicines basicmedicines combatstabilisers performanceenhancers progenitorcells",
+    "Metals": "aluminium beryllium bismuth cobalt copper gallium gold hafnium178 indium iridium lanthanum lithium osmium palladium "
+              "platinum platinumaloy praseodymium samarium silver steel tantalum thallium thorium titanium uranium",
+    "Minerals": "alexandrite bastnasite bauxite benitoite bertrandite bromellite coltan cryolite deuterium diamond gallite goslarite grandidierite haematite "
+                "indite jadeite lepidolite lithiumhydroxide lowtemperaturediamond magnesite methaneclathrate "
+                "methanolmonohydratecrystals moissanite monazite musgravite olivine opal painite periclasedunite pyrophyllite quartzpyroxenite rhodplumsite ruby rutile sapphire "
+                "serendibite taaffeite thortveitite uraninite",
+    "Slavery": "imperialslaves slaves",
+    "Technology": "advancedcatalysers animalmonitors aquaponicsystems autofabricators bioreducinglichen computercomponents "
+                  "hazardousenvironmentsuits medicaldiagnosticequipment microcontrollers mutomimager nanobreakers "
+                  "resonatingseparators robotics structuralregulators telemetrysuite diagnosticsensor "
+                  "terrainenrichmentsystems",
+    "Textiles": "conductivefabrics leather militarygradefabrics naturalfabrics syntheticfabrics",
+    "Waste": "biowaste chemicalwaste scrap toxicwaste",
+    "Weapons": "battleweapons landmines nonlethalweapons personalweapons reactivearmour",
+}
+CATEGORIES = {i: c for c, ids in CATEGORY_WORDS.items() for i in ids.split()}
+SALVAGE = re.compile(r"^(usscargo|thargoid|ancient|unknown)|_tissuesample_|^p_particulatesample$|^(airelics|antimattercontainmentunit|"
+                     r"antiquejewellery|antiquities|assaultplans|comercialsamples|coralsap|damagedescapepod|datacore|diplomaticbag|"
+                     r"earthrelics|encripteddatastorage|encryptedcorrespondence|fossilremnants|genebank|geologicalsamples|hostage|"
+                     r"(large|small)explorationdatacash|militaryintelligence|mysteriousidol|(occupied|unocuppied\w*)(cryo|escape)?pod|"
+                     r"personaleffects|politicalprisoner|preciousgems|prohibitedresearchmaterials|sap8corecontainer|scientific\w+|"
+                     r"spacepioneerrelics|tacticaldata|timecapsule|unstabledatacore|wreckagecomponents)$")
+
+
+def category(i, learned=None):
+    """A commodity's category in the game's market ("Metals"), "" when neither known here nor learned."""
+    return CATEGORIES.get(i) or ("Salvage" if SALVAGE.search(i or "") else "") or (learned or {}).get(i, "")
+
+
+def learn_categories(learned, items):
+    """Keep the categories a Market.json gives (any station's) for commodities category() does not know. True if new."""
+    new = False
+    for x in items:
+        if not isinstance(x, dict):
+            continue
+        i, c = cid(x.get("Name")), re.fullmatch(r"\$MARKET_category_(\w+);", str(x.get("Category") or ""), re.I)
+        if i and c and not category(i, learned):
+            # its symbol, not Category_Localised: the page's words are English
+            c = c[1].lower().replace("_", " ")
+            learned[i] = {"drugs": "Legal drugs", "slaves": "Slavery"}.get(c, c.capitalize())
             new = True
     return new
 
@@ -648,13 +709,23 @@ def carrier_route_legs(result, depot, hold):
     return legs, {"need": need, "have": have, "short": max(0, need - have)}
 
 
+def booking_made(pending, ts):
+    """Was the booked jump `pending` ({id64, ts: its departure}) made, seen from a new CarrierJumpRequest at `ts`? A
+    carrier books one jump at a time (another needs a CarrierJumpCancelled first), so a booking never cancelled whose
+    departure has passed was made, even when no CarrierLocation or CarrierJump at its system is in your journals
+    (review round 13 M: dock at the carrier you called, book the next jump and ride it, and the first destination was
+    never sighted: the path ran A to C in one "900 ly" jump)."""
+    return bool(pending) and pending.get("id64") is not None and ts >= pending["ts"]
+
+
 def carrier_burns(carrier_id, events, where=None):
     """Your carrier's measured jumps (S13 B): what each burned against what carrier_burn says, from its history in time
     order (cargo_events: [(ts, event dict)]). A move is a CarrierJumpRequest not cancelled before a CarrierLocation or
     CarrierJump in the system it booked (CarrierJump is written only when you are aboard, CarrierLocation at the
     departure and every login). The depot is read by CarrierStats (FuelLevel) and CarrierDepositFuel (Total - Amount
     before it, Total after); a jump with exactly one depot reading on each side and no other move between them is a
-    sample: burned = the reading before - the reading after. The mass is the capacity in use when it left: the last
+    sample: burned = the reading before - the reading after. A booking made but never sighted (booking_made) is a move
+    too, so it is not taken for part of the next one. The mass is the capacity in use when it left: the last
     CarrierStats' plus your own journaled moves since (carrier_fold's). Distances from the CarrierJumps' StarPos, else `where(id64)` ->
     (x, y, z) or None. Tritium others donate writes nothing in your journal: such a jump reads low (the median helps).
     Returns [{ts, ly, burned, formula, k}] oldest first."""
@@ -694,6 +765,11 @@ def carrier_burns(carrier_id, events, where=None):
             if isinstance(total, int) and isinstance(amount, int):
                 readings.append((ts, total - amount, total))
         elif name == "CarrierJumpRequest":
+            made = booking_made(pending, ts)
+            if made and system is not None and system != pending["id64"]:
+                moves.append((pending["ts"], system, pending["id64"]))
+            if made:
+                system = pending["id64"]
             dep = ev.get("DepartureTime")
             pending = {"id64": ev.get("SystemAddress"), "ts": dep if isinstance(dep, str) and dep >= ts else ts}
             continue
@@ -702,6 +778,11 @@ def carrier_burns(carrier_id, events, where=None):
             continue
         if name in ("CarrierLocation", "CarrierJump") and ev.get("SystemAddress") is not None:
             here = ev["SystemAddress"]
+            if pending and pending["id64"] != here and booking_made(pending, ts):
+                # seen elsewhere after the departure (settle_booking): the booked move, then a gap
+                if here != system and system is not None and system != pending["id64"]:
+                    moves.append((pending["ts"], system, pending["id64"]))
+                pending = None
             if pending and pending["id64"] == here and system is not None and system != here:
                 moves.append((min(pending["ts"], ts), system, here))
             if pending and pending["id64"] == here:
@@ -727,6 +808,54 @@ def carrier_burns(carrier_id, events, where=None):
         if not 0 < ly <= CARRIER_JUMP_LY + 1 or burned <= 0 or formula <= 0:
             continue   # longer than a carrier can jump: a move between the two was missed
         out.append({"ts": ts, "ly": round(ly, 2), "burned": burned, "formula": formula, "k": burned / formula})
+    return out
+
+
+def carrier_path(carrier_id, events):
+    """Your carrier's path for the Map's Galaxy mode (the author, 2026-12-12): where it was first seen, then each system
+    it moved to, oldest first, from its history in time order (cargo_events: [(ts, event dict)]). A booked jump made, by
+    carrier_burns' rule (a CarrierJumpRequest not cancelled before a CarrierLocation or CarrierJump in the system it
+    booked, or before the next CarrierJumpRequest after its departure: booking_made), is a "jump" at its departure (the line's own time when that is sooner, as carrier_burns' move times, so
+    its burn joins on ts); somewhere new with no booking in your journals (a gap in them) is "seen" at the line's time;
+    the first place is "start". [{ts, id64, name, kind}]"""
+    out, system, pending = [], None, None
+    for ts, ev in events:
+        name = ev.get("event")
+        if name == "CarrierJump":
+            if ev.get("MarketID") != carrier_id:
+                continue
+        elif ev.get("CarrierID") != carrier_id:
+            continue
+        if name == "CarrierJumpRequest":
+            if booking_made(pending, ts) and pending["id64"] != system:
+                out.append({"ts": pending["ts"], "id64": pending["id64"], "name": pending["name"],
+                            "kind": "start" if system is None else "jump"})
+                system = pending["id64"]
+            dep = ev.get("DepartureTime")
+            pending = {"id64": ev.get("SystemAddress"), "name": ev.get("SystemName"),
+                       "ts": dep if isinstance(dep, str) and dep >= ts else ts}
+        elif name == "CarrierJumpCancelled":
+            pending = None
+        elif name in ("CarrierLocation", "CarrierJump") and ev.get("SystemAddress") is not None:
+            here = ev["SystemAddress"]
+            booked = bool(pending) and pending["id64"] == here
+            if pending and not booked and booking_made(pending, ts):
+                # seen somewhere else after the booked departure: the booking was made (a jump from another PC or a
+                # gap in the journals came after it), so it goes first, at its own time. Fable round 14: it stayed
+                # pending and the next booking put it after this sighting, the path zigzagging back. Seen still
+                # where it was booked from: it was not made
+                if here != system and pending["id64"] != system:
+                    out.append({"ts": pending["ts"], "id64": pending["id64"], "name": pending["name"],
+                                "kind": "start" if system is None else "jump"})
+                    system = pending["id64"]
+                pending = None
+            if here != system:
+                out.append({"ts": min(pending["ts"], ts) if booked else ts, "id64": here,
+                            "name": ev.get("StarSystem") or (pending["name"] if booked else None),
+                            "kind": "start" if system is None else "jump" if booked else "seen"})
+                system = here
+            if booked:
+                pending = None
     return out
 
 
@@ -844,9 +973,15 @@ def _when(v):
     return None
 
 
-def market_rows(results, name, mode, tons, holding=(), avg=None, laden=None, now=None, pad=None):
+def profit_of(price, avg, sold, free=0):
+    """What a sale of `sold` tons makes over what they cost (avg a ton), `free` of the line's tons having cost nothing
+    (mined, collected): those go first, as _ship_remove counts them. None with no price paid."""
+    return round(price * sold - avg * max(0, sold - free)) if avg else None
+
+
+def market_rows(results, name, mode, tons, holding=(), avg=None, laden=None, now=None, pad=None, free=0):
     """Spansh's stations as the lookup's rows. holding: [(name, tons)] of what you carry (the station's other buys
-    from it, when selling); avg: what you paid per ton (the profit); laden: your range now (a jump count)."""
+    from it, when selling); avg: what you paid per ton (the profit), on all but `free` tons; laden: your range now (a jump count)."""
     now = time.time() if now is None else now
     rows = []
     for r in results or []:
@@ -875,7 +1010,7 @@ def market_rows(results, name, mode, tons, holding=(), avg=None, laden=None, now
                      "type": r.get("type"), "carrier": r.get("type") == CARRIER_TYPE,
                      "pad": LARGE if r.get("has_large_pad") or r.get("large_pads") else MEDIUM if r.get("medium_pads") else SMALL,
                      "price": price, "qty": qty, "value": price * tons,
-                     "profit": round((price - avg) * tons) if mode == "sell" and avg else None,
+                     "profit": profit_of(price, avg, tons, free) if mode == "sell" else None,
                      "age_s": round(now - updated) if updated else None, "services": services,
                      "uc": "Universal Cartographics" in services, "vista": "Vista Genomics" in services,
                      "also": also[:5], "x": r.get("system_x"), "y": r.get("system_y"), "z": r.get("system_z")})
@@ -889,7 +1024,7 @@ HOLD_CARRIER_FRESH_S = 7 * 86400   # "Sell all": another carrier's market older 
 def hold_rows(results_lists, lines, laden=None, now=None, own_names=(), sort="pays", pad=None):
     """"Sell all" (the review's #15): the stations in several of Spansh's answers (each the best buyers of one of your
     lines: market_query with demand from 1), each once (by market id), priced for your whole hold from the market each
-    result carries: every line it buys, min(your tons, its demand) at its price. lines: [(name, tons, avg or None)].
+    result carries: every line it buys, min(your tons, its demand) at its price. lines: [(name, tons, avg or None, tons that cost nothing)].
     A station that buys none is left out, so are your own carrier (own_names) and another carrier whose market is older
     than HOLD_CARRIER_FRESH_S. Rows: pays (and profit for the lines you paid for), takes {lines, of, tons, of_tons},
     buys [{name, tons, of, price, demand, value, short}], misses (the lines it does not buy); most paid first (then
@@ -906,7 +1041,7 @@ def hold_rows(results_lists, lines, laden=None, now=None, own_names=(), sort="pa
             seen.add(key)
             market = {m.get("commodity"): m for m in r.get("market") or [] if isinstance(m, dict)}
             buys, misses = [], []
-            for name, tons, avg in lines:
+            for name, tons, avg, *free in lines:
                 m = market.get(name)
                 price, demand = (m or {}).get("sell_price") or 0, (m or {}).get("demand") or 0
                 if price <= 0 or demand <= 0:
@@ -914,7 +1049,7 @@ def hold_rows(results_lists, lines, laden=None, now=None, own_names=(), sort="pa
                     continue
                 take = min(tons, demand)
                 buys.append({"name": name, "tons": take, "of": tons, "price": price, "demand": demand, "value": price * take,
-                             "short": demand < tons, "profit": round((price - avg) * take) if avg else None})
+                             "short": demand < tons, "profit": profit_of(price, avg, take, *free)})
             if not buys:
                 continue
             carrier = r.get("type") == CARRIER_TYPE
@@ -932,7 +1067,7 @@ def hold_rows(results_lists, lines, laden=None, now=None, own_names=(), sort="pa
                          "pad": LARGE if r.get("has_large_pad") or r.get("large_pads") else MEDIUM if r.get("medium_pads") else SMALL,
                          "pays": sum(b["value"] for b in buys), "profit": sum(profits) if profits else None,
                          "takes": {"lines": len(buys), "of": len(lines), "tons": sum(b["tons"] for b in buys),
-                                   "of_tons": sum(t for _, t, _ in lines)},
+                                   "of_tons": sum(x[1] for x in lines)},
                          "buys": sorted(buys, key=lambda b: -b["value"]), "misses": misses, "age_s": age,
                          "services": services, "uc": "Universal Cartographics" in services, "vista": "Vista Genomics" in services,
                          "x": r.get("system_x"), "y": r.get("system_y"), "z": r.get("system_z")})
@@ -1030,6 +1165,11 @@ def _goods(cs):
     return " and ".join(f"{c['amount']:,} tonnes of {c['name']}" for c in cs)
 
 
+def _next_stop(r):
+    """A stop by name: its station and system, or the system alone (an EDDB2 plan can end in a system)."""
+    return f"{r['station']} in {r['system']}" if r.get("station") else r["system"]
+
+
 def trade_text(rows, i, left):
     """The spoken line on arriving at a trade stop: where to dock and what to sell and buy there."""
     r = rows[i]
@@ -1038,10 +1178,11 @@ def trade_text(rows, i, left):
     if sells:
         parts.append(f"sell {_goods(sells)}")
     if buys:
-        nxt = rows[i + 1]["station"] if i + 1 < len(rows) else None
+        nxt = (rows[i + 1]["station"] or rows[i + 1]["system"]) if i + 1 < len(rows) else None
         parts.append(f"buy {_goods(buys)}" + (f" for {nxt}" if nxt else ""))
     if not parts:
-        return f"{r['station']}: nothing left to trade here." + (f" Next stop: {rows[i + 1]['station']}." if i + 1 < len(rows) else "")
+        nxt = (rows[i + 1]["station"] or rows[i + 1]["system"]) if i + 1 < len(rows) else None
+        return f"{r['station'] or r['system']}: nothing left to trade here." + (f" Next stop: {nxt}." if nxt else "")
     return f"Dock at {r['station']}: {', then '.join(parts)}."
 
 
@@ -1056,4 +1197,4 @@ def trade_done_text(rows, i, done=None):
     nxt = rows[i + 1]
     head = (f"Hop {i} done, {said}. " if i else f"Moving on, {said}. ") if short else \
         f"Hop {i} done, about {r['profit']:,} credits. " if i else ""
-    return head + f"Next stop: {nxt['station']} in {nxt['system']}" + (f", {nxt['distance']:.0f} light years." if nxt.get("distance") else ".")
+    return head + f"Next stop: {_next_stop(nxt)}" + (f", {nxt['distance']:.0f} light years." if nxt.get("distance") else ".")

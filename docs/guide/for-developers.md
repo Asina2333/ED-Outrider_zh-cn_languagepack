@@ -12,14 +12,14 @@ What each file and folder in the box does.
 | File | What it does |
 |---|---|
 | `ed_outrider.py` | The server and the journal reader |
-| `static/` | The page (HTML, CSS, JS) — edit and reload; `sounds.json` holds the alert sounds; `favicon.svg` the tab icon; `tablet.css`, `themes/`, `fonts/`, `icons/` and `emblems/` the tablet layout and the themes; `ships/` the CMDR tab's ship pictures; `starting.html` the page shown while Outrider starts |
+| `static/` | The page (HTML, CSS, JS) — edit and reload; `sounds.json` holds the alert sounds; `favicon.svg` the tab icon; `tablet.css`, `themes/`, `fonts/`, `icons/` and `emblems/` the tablet layout and the themes; `ships/` the CMDR tab's ship pictures; `starting.html` the page shown while Outrider starts; `obs.html` and `obs.js` the in-game overlay's panels for an OBS stream (`/obs`) |
 | `outrider/` | The modules below; those with a command line run as `python3 -m outrider.<name>` from this folder |
-| `outrider/unsold.py` | The unsold-data estimate; also works on its own (`python3 -m outrider.unsold --help`) |
+| `outrider/unsold.py` | The unsold-data estimate (its value model ported from EDDiscovery, Apache-2.0: `outrider/LICENSE-apache-2.0.txt`); also works on its own (`python3 -m outrider.unsold --help`) |
 | `outrider/log.py` | One-line summaries of journal events for the Log view |
 | `outrider/materials.py` | Material names, grades and caps, synthesis recipes, and the running inventory |
 | `outrider/dock.py` | The nearest place to dock: Spansh's stations and carriers, the DSSA list, your carrier and your squadron's, merged and filtered |
 | `outrider/pads.py` | Where your landing pad is: the pad layouts of starports and carriers (after bgol's LandingPad plugin, GPL-2+), the pad's place in words, the pad diagrams |
-| `outrider/cargo.py` | Cargo: the ship's hold and your carrier's (folded from the journal), the carrier's tritium, the Sell / Buy lookup, Sell all's stations for the whole hold and trade routes |
+| `outrider/cargo.py` | Cargo: the ship's hold and your carrier's (folded from the journal), the carrier's tritium, the Sell / Buy lookup, Sell all's stations for the whole hold and trade routes, your carrier's path for the Map's Galaxy mode |
 | `outrider/tts.py`, `resources/community_voices.json` | Spoken alerts with Piper (optional), Piper's voices and the vetted community voices (pinned to a commit, sha256-checked) for More voices, and playing lines and sounds on the PC |
 | `resources/speech.json` | The spoken lines, yours to edit (bans go in `data/speech_banned.json`) |
 | `resources/personalities/` | The shipped personality files (naval, Vulcan, Klingon...), one each in `speech.json`'s format; yours go in `data/personalities/` |
@@ -58,9 +58,11 @@ What each file and folder in the box does.
 | `outrider/codex_geo.py` | Which geology codex entries a body's volcanism could log, for the ✦ / ✪ on geology new to your codex |
 | `outrider/sights.py` | Catalogued sights: EDAstro's Galactic Encyclopedia Catalog (fetched once a day at runtime, never shipped) cut to what the page shows, and the nearest within `[server] sights_range` |
 | `outrider/boxel.py` | Boxels: a procedural name's boxel, its place and its systems' addresses, for Boxel mode and the sector map |
+| `outrider/boxel_codes.py` | What each boxel mass code tends to hold, measured from about 3.15 million systems players fully scanned and reported on EDDN: the headings of Boxels nearby and its What each mass code holds table |
 | `outrider/riches.py` | The survey routes (Road to Riches, Exomastery, Earth-like, ammonia and terraformable worlds, sweeps), one table of their kinds: Spansh's answer as route rows, what is still to do in a system, the arrival lines |
 | `outrider/commander.py` | The CMDR tab: your ranks, money and fleet, inventory, engineering blueprints against your materials, missions, and combat and mining sessions, folded from the journals as they are read and kept in the database |
 | `outrider/earnings.py` | The CMDR tab's Earnings: what exploration, exobiology and mining paid you, when, where and with which ship |
+| `outrider/mining.py` | The hotspot record: each mining trip's rocks and cores, the hotspot it was at, and which core a ton came from |
 | `outrider/records.py` | My firsts → Your records (and Here's 🏆): the most extreme bodies among your own scans and the system farthest from Sol, from the Scan lines Outrider keeps (nav beacon reads left out) |
 | `outrider/shipyard_links.py` | A ship's build as an EDSY or Coriolis link (the format EDMC uses), from its latest Loadout |
 | `resources/blueprints.json` | Ship-module engineering blueprints by kind of module (materials per grade, that kind's engineers), built from EDCD's coriolis-data at a pinned commit by `scripts/build_blueprints.py` (it fetches the files itself) |
@@ -68,6 +70,7 @@ What each file and folder in the box does.
 | `outrider/eddn.py` | EDDN: the messages a journal event becomes, and what EDDN's answer means |
 | `outrider/edsm.py` | EDSM's journal upload: what a line sends to your own EDSM account, and what EDSM's answer means |
 | `outrider/inara.py` | Inara: what a line sends to your own Inara profile (only what changed), and what Inara's answer means |
+| `outrider/eddb2.py` | EDDB2: the reports to your own EDDB2 account, its live link and its flight plans |
 | `outrider/readclient.py` | Reading your own EDSM and Inara accounts (the key Checks, EDSM's flight log), never an upload |
 | `outrider/backfill.py` | Filling a gap in your EDSM flight log from your journals |
 | `outrider/edsmlog.py` | Your EDSM flight log from before your journals, imported and counted as visits |
@@ -80,10 +83,10 @@ What each file and folder in the box does.
 | `tests/` | `python3 -m unittest discover tests`; `node tests/page_unit.js <search options JSON> [node_modules]` for page.js's own functions (no server; `scripts/verify.sh` writes the options file); `node tests/page_smoke.js <port> [path to node_modules with jsdom]` for the page, against a scratch server only (it refuses 8025 and a missing port) |
 | `tests/fixtures/` | Synthetic sample journals (a made-up commander and systems) for tests and scratch servers |
 | `Dockerfile`, `docker-compose.yml`, `docker/` | Running Outrider as a server in Docker (see [Running as a server](install.md#-running-as-a-server-docker)); `docker/entrypoint.sh` writes the first config and checks the folders can be written |
-| `launch_outrider.sh`, `launch_outrider.bat` | Start Outrider (Linux and macOS; Windows), making `.venv` and installing `requirements.txt` first when needed (`OUTRIDER_REINSTALL=1` installs again), checking for a newer certifi once a week, and PyQt6 when the in-game overlay is on; they pick a Python that Piper's voices can be installed into |
+| `launch_outrider.sh`, `launch_outrider.bat` | Start Outrider (Linux and macOS; Windows), making `.venv` and installing `requirements.txt` first when needed (`OUTRIDER_REINSTALL=1` installs again), checking for a newer certifi once a week, and PyQt6 when the in-game overlay is on; they pick a Python that Piper's voices can be installed into, or (Linux) one whose system already has Piper |
 | `scripts/install_requirements.py` | The launchers' install step: all of `requirements.txt` at once, else one line at a time, so an optional package that will not build (evdev, piper-tts, pillow) or no network does not stop Outrider starting. Exit 0 all installed, 2 only optional ones missing, 3 a required one failed but the installed packages still run Outrider (offline), 1 Outrider cannot run |
 | `scripts/python_check.py` | Whether a Python can install Piper's voices (64-bit 3.11 to 3.14; onnxruntime has no other builds): the launchers use it to pick a Python and to say so before the setup; `--ok` exits 0 when this Python suits, silently; a newer Python whose system already has Piper (Fedora's `python3-piper-tts`) suits too, and `--system` tells the Linux launcher to make `.venv` with the system's packages |
-| `scripts/verify.sh` | Every check in one go: unit tests, lint, `node --check static/page.js` (the page's JavaScript syntax), `tests/page_unit.js`, the page smoke test on a throwaway server (and a clean stop); `--smoke here,bio` runs only those smoke blocks (`node tests/page_smoke.js --list` names them), never a full PASS |
+| `scripts/verify.sh` | Every check in one go: unit tests, lint, `node --check` on static/page.js and static/obs.js (the pages' JavaScript syntax), `tests/page_unit.js`, the page smoke test on a throwaway server (and a clean stop); `--smoke here,bio` runs only those smoke blocks (`node tests/page_smoke.js --list` names them), never a full PASS |
 | `scripts/docker_bundle.sh` | A Docker release bundle in `dist/` (git-ignored): the built image saved with a compose file that runs it (no checkout or build on the server) |
 | `scripts/build_codex_images.py`, `scripts/build_geo_codex.py` | Rebuild `resources/codex_images.json` and `resources/geo_codex.json` from Canonn's codex reference (read only) |
 | `scripts/build_ship_images.py` | Builds `static/ships/` from Elite Dangerous Almanac's ship illustrations at a pinned commit (needs PyQt6) |
@@ -104,9 +107,12 @@ For overlays, two read-only addresses give your status:
 - **`GET /api/status.txt?fields=system,region,fuel,target,unsold,body,sampling`** returns one line for an OBS text
   source.
 
-They are the only parts of `/api/` another web site's page may read. Every other request a browser labels as coming
-from another site is refused (curl and scripts send no such label and pass). No other site may show the page in a
-frame.
+For the in-game overlay's own panels on a stream, point an OBS Browser source at `/obs` instead: see
+[On a stream (OBS)](overlay.md#obs).
+
+Those two addresses are the only parts of `/api/` another web site's page may read. Every other request a browser
+labels as coming from another site is refused (curl and scripts send no such label and pass). No other site may show
+the page in a frame.
 
 ---
 

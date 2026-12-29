@@ -19,7 +19,7 @@ for (const id of ["uiLanguage", "tabUiLanguage"]) {
 const SETTINGS_KEYS = ["alerts", "alertSound", "alertSpeak", "speech", "speechStyles", "speechMix", "speechNames", "chatterNames",
   "chatRead", "chatChannels", "chatHeader", "chatMuted", "speechSpeed",
   "speechProfanity", "speechProfanityPct", "speechDangerBusiness", "speechShift", "sayBio", "sayGeo", "sayCodex", "sayHazard",
-  "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "maxBonus", "codexNewCounts",
+  "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "bioSpeciesMinCfg", "bioFootfallCounts", "maxBonus", "codexNewCounts",
   "highG", "streakCfg", "skipFloor", "sort", "sorts", "showVisited", "showExplored", "oneJump", "map",
   "log", "lbRadius", "fShowLost", "fWithin", "mHeld", "bioSort", "bState", "bDays", "hDays", "routineQuiet", "fuelJumps",
   "surfaceCfg", "moduleWarn", "tilesCollapsed", "highway", "miningRings", "mining"];
@@ -50,8 +50,10 @@ const textScale = () => { const v = store.get("textScale", 1); return TEXT_SCALE
 const tpx = n => Math.round(n * textScale());   // a canvas label's px at this device's text size
 // The warning levels a tablet takes from the PC (the author, 2026-11-09: the unsold levels set on the PC did not reach
 // the Ship page): a desktop page sends them to the server as it saves them (POST api/levels, data.levels), and a tablet
-// uses the server's over its own. Every other setting stays per device.
-const SHARED_LEVELS = ["unsoldCfg", "fuelJumps"];
+// uses the server's over its own. Every other setting stays per device. The bio minimums (issue #31), "count first
+// footfall" (issue #34) and Codex finds count (the author, 2026-12-12) also reach the overlay and the voice's answers
+// on the server (State.bio_levels, bio_footfall, codex_counts), which used the config's alone.
+const SHARED_LEVELS = ["unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg", "bioFootfallCounts", "codexNewCounts"];
 function shareLevels(body) {
   if (TABLET || typeof fetch !== "function") return;
   fetch("api/levels", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => {});
@@ -96,12 +98,12 @@ const posId = () => data && data.position ? data.position.id ?? String(data.posi
 // id64s above 2^53 can round to the same number; Codex C2)
 const sysId = x => !x ? null : x.id != null ? String(x.id) : x.id64 != null ? String(x.id64) : null;
 // Each sortable table keeps its own sort (a value sort chosen in My firsts must not re-sort Nearby).
-const SORT_TABLES = {nearTable: "near", firstsTable: "firsts", bmTable: "bm", sTable: "search", hereTable: "here", leftTable: "left"};
+const SORT_TABLES = {nearTable: "near", firstsTable: "firsts", bmTable: "bm", sTable: "search", hereTable: "here", leftTable: "left", carrierCargo: "cargo"};
 // A heading sorts its table; clicked again it reverses ("-key", ▴); a third time the table goes back to its default
-const SORT_DEFAULT = {near: "distance", firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance"};
+const SORT_DEFAULT = {near: "distance", firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance", cargo: "stock"};
 const sortKey = t => String(sortKeys[t] || SORT_DEFAULT[t]).replace(/^-/, "");
 const sortWith = (t, cmp) => String(sortKeys[t] || "").startsWith("-") ? (a, b) => cmp(b, a) : cmp;
-const sortKeys = Object.assign({near: store.get("sort", "distance"), firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance"},
+const sortKeys = Object.assign({near: store.get("sort", "distance"), firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance", cargo: "stock"},
                                store.get("sorts", {}));
 const showVisited = document.getElementById("showVisited");
 const showExplored = document.getElementById("showExplored");
@@ -331,15 +333,19 @@ function codexSignalsText(m) {
 }
 // the geology a body with geological signals could show (S22, from its volcanism), each marked ✪ / ✦ when new to your
 // codex, and how such an entry is logged: the body card and the details panel (the author, 2026-10-19: the ✪ beside
-// the name said nothing of the signals themselves). "" with no signals, or a volcanism that tells nothing
-function geoCandidatesHtml(b, region) {
+// the name said nothing of the signals themselves). "" with no signals, or a volcanism that tells nothing. allNote (the
+// details panel, the author 2026-12-13): with none new, say so, so no marks reads as checked rather than missing; only
+// when your journals' codex has body types to compare with (codexTypeState), and without a region it says so
+function geoCandidatesHtml(b, region, allNote) {
   const list = (b && b.codex_geo) || [];
   if (!b || !b.geo || !list.length) return "";
   const v = String(b.volcanism || "").replace(/ volcanism$/i, "").toLowerCase();
   const states = list.map(t => codexTypeState(t, region));
   const items = list.map((t, i) => esc(glossaryName(t.name)) + (states[i] === "galaxy" ? ` <span class="cxnew cxgal" title="${uiText("web.new-to-your-codex-anywhere", "new to your codex anywhere")}">✪</span>`
     : states[i] === "region" ? ` <span class="cxnew" title="${uiText("web.new-to-your-codex-in-this-region", "new to your codex in this region")}">✦</span>` : ""));
-  return `<div class="unk">from its ${esc(v)}${list.length > 1 ? ", one of" : ""}: ${items.join(" · ")}</div>` +
+  const all = allNote && !states.some(Boolean) && Object.keys((data && data.codex_types) || {}).length
+    ? ` <span class="cxall">(${uiText("update.codex", "{which} in your codex {where}", {which: list.length > 1 ? "all" : "already", where: region ? uiText("update.region", "in this region") : uiText("update.anywhere", "somewhere; the region is checked only in your own system")})})</span>` : "";
+  return `<div class="unk">${uiText("update.geo", "from its {type}{one}: ", {type: esc(v), one: list.length > 1 ? uiText("update.one", ", one of") : ""})}${items.join(" · ")}${all}</div>` +
     (states.some(Boolean) ? `<div class="unk">${uiText("web.new-to-your-codex-anywhere-new-in", "✪ new to your codex anywhere, ✦ new in this region: logged when you scan one on the surface. The DSS map shows where the signals are.")}</div>` : "");
 }
 // Nearby: the types here new to your codex, one tag ("✦2"), each named in its title
@@ -482,14 +488,33 @@ const SHIP_NAMES = {sidewinder: "Sidewinder", eagle: "Eagle", hauler: "Hauler", 
   belugaliner: "Beluga Liner", type9_military: "Type-10 Defender", anaconda: "Anaconda", federation_corvette: "Federal Corvette",
   cutter: "Imperial Cutter", mandalay: "Mandalay", type8: "Type-8 Transporter", cobramkv: "Cobra Mk V", corsair: "Corsair",
   panthermkii: "Panther Clipper Mk II", explorer_nx: "Caspian Explorer", lakonminer: "Type-11 Prospector", smallcombat01_nx: "Kestrel Mk II",
-  mediumtransport01: "Lynx Highliner", anacondamkii: "Anaconda Mk II"};
+  mediumtransport01: "Lynx Highliner", anacondamkii: "Anaconda Mk II", mediumsmuggler01: "Copperhead"};
 // hulls Almanac has no illustration of yet (no picture until scripts/build_ship_images.py can render one)
-const SHIP_NO_PICTURE = new Set(["anacondamkii"]);
+const SHIP_NO_PICTURE = new Set(["anacondamkii", "mediumsmuggler01"]);
 const shipName = t => SHIP_NAMES[(t || "").toLowerCase()] || (t || "").replace(/_/g, " ");
 // A ship type's picture (the CMDR tab's Inventory, 2026-10-15): static/ships/<symbol>.webp, one per SHIP_NAMES key
 // (test_tablet checks both ways), Frontier's ship rendered from Elite Dangerous Almanac's illustration by
 // scripts/build_ship_images.py (static/ships/CREDITS.txt); a type not in the table (a hull newer than it) has none
 const shipPicture = t => { const k = String(t || "").toLowerCase(); return Object.prototype.hasOwnProperty.call(SHIP_NAMES, k) && !SHIP_NO_PICTURE.has(k) ? `static/ships/${k}.webp` : null; };
+// Where I am's line in a populated system (#35): its security and your standing with the controlling faction, the level
+// words coloured. The security's colour goes by `kind` (the server's, from the journal's symbol: the words follow the game's
+// language); since 4.5 a criminal faction polices its system too, so every Criminal level is one colour and the word says
+// which. {html, title}, or null in an unpopulated system.
+const SECURITY_LOOK = {high: ["s-good", uiText("update.law0", "a lawful faction's police")], medium: ["s-warn", uiText("update.law0", "a lawful faction's police")],
+  low: ["s-low", uiText("update.law1", "a lawful faction's police, few of them")],
+  criminal: ["s-bad", uiText("update.criminal", "a criminal faction runs this system: its Enforcers may attack you for valuable cargo unless you stand well with it or are near a station; a higher level is more tightly run, not more lawless")]};
+const STANDING_LOOK = {Allied: "s-good", Friendly: "s-good", Cordial: "s-info", Neutral: "s-plain", Unfriendly: "s-warn", Hostile: "s-bad"};
+function standHtml(st) {
+  if (!st || !(st.security || st.faction)) return null;
+  const look = SECURITY_LOOK[st.kind] || ["s-plain", ""], level = st.level && uiText("update.security." + st.level, st.level), security = st.security && uiText("update.security." + st.security, st.security), html = [], title = [];
+  if (st.security) { html.push(`<b class="${look[0]}">${esc(security)}</b>`); title.push(security + (look[1] ? `: ${look[1]}` : "")); }
+  if (st.faction) {
+    html.push(level ? `<b class="${STANDING_LOOK[st.level] || "s-plain"}">${esc(level)}</b>${uiText("update.with", " with ")}${esc(st.faction)}` : `${uiText("update.control", "controlled by {faction}", {faction: esc(st.faction)})}`);
+    title.push((level ? uiText("update.standing", "{level} with {faction}, the controlling faction", {level: level, faction: st.faction}) : uiText("update.noStanding", "controlled by {faction}; the journal gave no standing with it", {faction: st.faction})) +
+      uiText("update.law2", " (as of your arrival or login: the journal says it only then)"));
+  }
+  return {html: html.join(" · "), title: title.join("\n")};
+}
 const SHIP_CARD_MS = 2000;   // a hover this long on an Inventory ship row shows its picture
 const SC = {timer: null, key: null};   // the ship card: the hover's pending timer, the ship shown ("symbol|name") or null
 // what to call a ship: its own name, or its type's proper name when it has none (the journal gives an unnamed
@@ -570,6 +595,93 @@ function carrierDepartWarn(...due) {
   alertOut("carrier", due.map(d => d.title).join(" · "), due.map(d => d.body).join(" · "),
            {sound: "alert", tag: "carrier_departs", say: () => due.map(d => d.say()).join(" ")});
 }
+// ---- a carrier jump's stages (the author, 2026-12-12), by the clock from its booking's DepartureTime: the game writes
+// nothing between the booking and the departure, nor at the cooldown's end. booked (it can still be cancelled), locked
+// (under 10 minutes: too late to cancel), lockdown (the last 3:20: its services offline), jumping (the minute in
+// hyperspace: aboard, the CarrierJump comes 60-63 s after the departure, 34 of 34 in the author's journals), cooldown
+// (to 5 minutes after the departure: of the author's 245 bookings after a jump, none came sooner than 296 s), then
+// none. The 10 minutes and the 3:20 are the wiki's: the journal has no line for either. A booking past its cooldown
+// the journal has not confirmed (the game was not running; a squadron's until its next login) is "unconfirmed"
+const FC_CANCEL_S = 600, FC_LOCKDOWN_S = 200, FC_JUMP_S = 60, FC_COOLDOWN_S = 300;
+// a carrier (data.carrier or data.squadron_carrier) at `now`: {stage, left (s to the departure; the cooldown's: to its
+// end), system (where it goes or went), key (the booking)} or null. From its booking (planned) or, once the journal or
+// the server's settle says it went, its last jump made (jumped: {departure, system})
+function carrierStage(c, now = Date.now()) {
+  if (!c || (c.decommission && c.decommission.done)) return null;
+  const pl = c.planned && c.planned.departure ? c.planned : null, b = pl || (c.jumped && c.jumped.departure ? c.jumped : null);
+  const dep = b ? Date.parse(b.departure) : NaN;
+  if (Number.isNaN(dep)) return null;
+  const t = (dep - now) / 1000, at = {system: b.system || "", key: `${c.carrier_id || c.id}|${b.departure}`};
+  if (pl && t > FC_CANCEL_S) return {stage: "booked", left: t, ...at};
+  if (pl && t > FC_LOCKDOWN_S) return {stage: "locked", left: t, ...at};
+  if (pl && t > 0) return {stage: "lockdown", left: t, ...at};
+  if (t > -FC_JUMP_S) return {stage: "jumping", left: t, ...at};
+  if (t > -FC_COOLDOWN_S) return {stage: "cooldown", left: t + FC_COOLDOWN_S, ...at};
+  return pl ? {stage: "unconfirmed", left: t, ...at} : null;
+}
+const mmssLeft = t => t >= 3600 ? `${Math.floor(t / 3600)} h ${Math.floor(t % 3600 / 60)} min` : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const FC_STAGE_TITLE = {booked: "booked: it can still be cancelled until 10 minutes before the departure",
+  locked: "locked in: under 10 minutes to go, too late to cancel",
+  lockdown: "pre-flight lockdown: the last 3 minutes 20, the carrier's services offline",
+  jumping: "in hyperspace: about a minute",
+  cooldown: "the cooldown: it can be booked again 5 minutes after the departure (busy systems can take longer)",
+  unconfirmed: "the booked jump's departure has passed: the journal confirms where it is at your next login, or when you dock at it"};
+// the tile's movement line for a stage ("departs for X in 12:30", "locked in for X · departs in 8:10", "lockdown ·
+// departs for X in 2:40", "jumping to X", "cooldown 3:12"); red in the last five minutes while you are not aboard
+function carrierStageHtml(s, aboard) {
+  const to = `<b>${esc(s.system)}</b>`, cd = `<b class="cd">${mmssLeft(Math.max(0, s.left))}</b>`;
+  const urgent = s.left > 0 && s.left < 300 && !aboard && (s.stage === "locked" || s.stage === "lockdown");
+  const words = {booked: uiText("update.stage.bookedLine", "departs for {to} in {cd}", {to: to, cd: cd}), locked: uiText("update.stage.lockedLine", "<b>locked in</b> for {to} · departs in {cd}", {to: to, cd: cd}),
+    lockdown: uiText("update.stage.lockdownLine", "<b>lockdown</b> · departs for {to} in {cd}", {to: to, cd: cd}), jumping: uiText("update.stage.jumpingLine", "jumping to {to}", {to: to}), cooldown: uiText("update.stage.cooldownLine", "cooldown {cd}", {cd: cd}),
+    unconfirmed: uiText("update.stage.unconfirmedLine", "jumped to {to}?", {to: to})}[s.stage];
+  return `<span class="${urgent ? "noscoop" : ""}" title="${esc(uiText("update.stage." + s.stage, FC_STAGE_TITLE[s.stage]))}">${words}</span>`;
+}
+// the folded tiles line's few words for it (" · locked in 8:10"), and whether they are urgent
+function carrierStageBit(s, aboard) {
+  if (!s || s.stage === "unconfirmed") return {text: "", urgent: false};
+  const cd = `<span class="cd">${mmssLeft(Math.max(0, s.left))}</span>`;
+  const text = {booked: uiText("update.stage.bookedBit", " · departs in {cd}", {cd: cd}), locked: uiText("update.stage.lockedBit", " · locked in, departs {cd}", {cd: cd}), lockdown: uiText("update.stage.lockdownBit", " · lockdown, departs {cd}", {cd: cd}),
+    jumping: uiText("update.label.jumpingBit", " · jumping"), cooldown: uiText("update.stage.cooldownBit", " · cooldown {cd}", {cd: cd})}[s.stage];
+  return {text, urgent: s.left > 0 && s.left < 300 && !aboard && (s.stage === "locked" || s.stage === "lockdown")};
+}
+// the stages said (the "carrierjump" row), each once and only near its moment (a page opened later says nothing):
+// locked in (within its first minute), lockdown (only aboard: away, the departure warning has said it), the cooldown
+// over (within 2 minutes; not for an assumed jump: the game was not running; not for your carrier on a trip that knows
+// when: the trip's own line says it). {tag: [{title, body, say}]}, both carriers' in one alert per tag
+const carrierStageSaid = new Set();
+function carrierStageDue(now = Date.now()) {
+  const due = {};
+  const t = carrierTripNow(), onTrip = !!(t && !t.off && t.next);
+  for (const [c, sq] of [[data && data.carrier, false], [data && data.squadron_carrier, true]]) {
+    if (!c || (c.decommission && c.decommission.done)) continue;
+    const name = c.name || c.callsign || (sq ? "your squadron's carrier" : "your carrier"), s = carrierStage(c, now);
+    const add = (tag, key, title, body, say) => {
+      if (carrierStageSaid.has(key)) return;
+      carrierStageSaid.add(key);
+      (due[tag] = due[tag] || []).push({title, body, say});
+    };
+    if (s && s.stage === "locked" && s.left > FC_CANCEL_S - 60)
+      add("carrier_locked", `${s.key}|locked`, uiText("update.stage.lockedAlert", "{name} is locked in", {name: name}), uiText("update.stage.lockedBody", "departs for {system} in under 10 minutes: too late to cancel", {system: s.system}),
+          () => line("carrier_locked", {carrier: name, system: s.system}, `${name} is locked in for ${s.system}. The jump can no longer be cancelled.`));
+    else if (s && s.stage === "lockdown" && c.aboard && s.left > FC_LOCKDOWN_S - 60)
+      add("carrier_lockdown", `${s.key}|lockdown`, uiText("update.stage.lockdownAlert", "{name}: lockdown", {name: name}), uiText("update.stage.lockdownBody", "departs for {system} in about 3 minutes; its services are offline", {system: s.system}),
+          () => line("carrier_lockdown", {carrier: name, system: s.system}, `${name} is in lockdown. Departure for ${s.system} in about three minutes.`));
+    const j = !c.planned && c.jumped && c.jumped.departure ? c.jumped : null;
+    const late = j ? (now - Date.parse(j.departure)) / 1000 - FC_COOLDOWN_S : NaN;
+    if (late >= 0 && late < 120 && !c.assumed && !(onTrip && !sq && t.ready_at)) {
+      const where = c.system || j.system;
+      add("carrier_ready", `${c.carrier_id || c.id}|${j.departure}|ready`, uiText("update.stage.readyAlert", "{name} is ready to jump", {name: name}), uiText("update.stage.readyBody", "its cooldown is over, at {where}", {where: where}),
+          () => line("carrier_ready", {carrier: name, system: where}, `${name} has finished its cooldown and can jump again.`));
+    }
+  }
+  return due;
+}
+function carrierStageTick(now = Date.now()) {
+  const due = carrierStageDue(now);
+  for (const [tag, ds] of Object.entries(due))
+    alertOut("carrierjump", ds.map(d => d.title).join(" · "), ds.map(d => d.body).join(" · "), {tag, say: () => ds.map(d => d.say()).join(" ")});
+  return Object.keys(due).length > 0;
+}
 // 🎯 beside your carrier when it is in another system (the author, 2026-10-11): auto-target puts its system in the
 // galaxy map, as 🎯 on a route's row does; where auto-target can work (hwyAimBtn: canAim)
 const carrierAim = c => c && !c.aboard && !c.here && c.system && !(c.decommission && c.decommission.done)
@@ -610,6 +722,7 @@ async function plotExactTo(to) {
   catch (err) { r = {error: err.message}; }
   if (r.error) { toast(uiText("web.no-route-plotted-reason", "No route plotted: {reason}", {reason: String(r.error)})); return false; }
   toast(uiText("web.plotting-an-exact-route-to-system", "⏳ Plotting an exact route to {system}", {system: String(to)}));
+  store.set("hwyShow", "hwy"); H.watch = true;   // the route just asked for is the one shown, as Plot Route's own form has it
   await loadHwy(true);   // starts Plot Route's poll while it runs
   return true;
 }
@@ -708,13 +821,11 @@ function squadronCarrierHtml(c) {
       + sysAimBtn(c.system, c.id64) + carrierPlot(c);
   if (c.source === "Spansh") where += ` <span class="unk" title="${uiText("web.spansh-s-report-of-it-newer-than", "Spansh's report of it, newer than your journal's word at your last login: it moved since")}">(Spansh, ${esc(shortDay(c.spansh_ts || ""))})</span>`;
   let move = "";
-  const pl = c.planned, left = pl && pl.departure ? (Date.parse(pl.departure) - Date.now()) / 1000 : null;
-  if (left != null) {
-    const mmss = t => t >= 3600 ? `${Math.floor(t / 3600)} h ${Math.floor(t % 3600 / 60)} min` : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-    const urgent = left > 0 && left < 300 && !c.aboard;
+  const pl = c.planned, st = carrierStage(c);
+  if (st) {
     // its length and where it leaves it from you, as your carrier's line; no tritium (the formula does not fit it, #16)
-    const fmtJ = pl.jump_ly ? ` <span class="unk">${uiText("web.distance-ly-jump-plural", "({distance} ly jump{plural})", {distance: String(fmtLy(pl.jump_ly)), plural: String(pl.distance_from_you != null ? `, then ${fmtLy(pl.distance_from_you)} ly from you` : "")})}</span>` : "";
-    move = `<span class="${urgent ? "noscoop" : ""}">${left > 0 ? `departs for <b>${esc(pl.system)}</b> in <b class="cd">${mmss(left)}</b>` : `jumping to <b>${esc(pl.system)}</b>`}</span>` + fmtJ;
+    const fmtJ = pl && pl.departure && pl.jump_ly ? ` <span class="unk">${uiText("web.distance-ly-jump-plural", "({distance} ly jump{plural})", {distance: String(fmtLy(pl.jump_ly)), plural: String(pl.distance_from_you != null ? `, then ${fmtLy(pl.distance_from_you)} ly from you` : "")})}</span>` : "";
+    move = carrierStageHtml(st, c.aboard) + fmtJ;
   } else if (!c.here && !c.aboard && c.distance && effRange()) {
     const mine = jumpsFor(c.distance);
     move = `<span title="${uiText("web.about-count-jump-plural-for-you-to-reach", "about {count} jump{plural} for you to reach it (a straight line: the real route is never shorter)", {count: String(mine), plural: String(mine === 1 ? "" : "s")})}">${uiText("web.to-it", "To it")} <b>${mine}</b> ${uiText("web.jump-plural-2", "jump{plural}", {plural: String(mine === 1 ? "" : "s")})}</span>`;
@@ -772,13 +883,9 @@ function renderCarrier() {
            `<span title="${uiText("web.about-count-carrier-jump-plural-for-it-to", "about {count} carrier jump{plural} for it to reach you", {count: String(theirs), plural: String(theirs === 1 ? "" : "s")})}">${uiText("carrier.toYou", "to you")} <b>${theirs}</b></span>` + carrierTripHtml(c.trip, c.burn_factor);
   }
   let plan = "";
-  const pl = c.planned, trip = carrierTripNow();
-  if (pl && pl.departure) {
-    const left = (Date.parse(pl.departure) - Date.now()) / 1000;
-    const mmss = t => t >= 3600 ? `${Math.floor(t / 3600)} h ${Math.floor(t % 3600 / 60)} min` : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-    const urgent = left > 0 && left < 300 && !c.aboard;
-    plan = `<span class="${urgent ? "noscoop" : ""}">${left > 0 ? `departs for <b>${esc(pl.system)}</b> in <b class="cd">${mmss(left)}</b>` : `jumping to <b>${esc(pl.system)}</b>`}</span>` +
-      (pl.jump_ly ? ` <span class="unk">${uiText("web.distance-ly-jump-plural-detail", "({distance} ly jump{plural}{detail})", {distance: String(fmtLy(pl.jump_ly)), plural: String(carrierPlanBurn(pl, c.burn_factor)), detail: String(pl.distance_from_you != null ? `${pl.burn != null ? ";" : ","} then ${fmtLy(pl.distance_from_you)} ly from you` : "")})}</span>` : "");
+  const pl = c.planned, trip = carrierTripNow(), st = carrierStage(c);
+  if (st) {
+    plan = carrierStageHtml(st, c.aboard) + (pl && pl.departure && pl.jump_ly ? ` <span class="unk">(${fmtLy(pl.jump_ly)} ly jump${carrierPlanBurn(pl, c.burn_factor)}${pl.distance_from_you != null ? `${pl.burn != null ? ";" : ","} then ${fmtLy(pl.distance_from_you)} ly from you` : ""})</span>` : "");
   }
   // the tritium: only while it is on a sell order at your carrier (its count confirmed) the depot gets its name and the
   // total and the 500 ly jumps it gives take one line; otherwise the depot as before
@@ -787,7 +894,8 @@ function renderCarrier() {
     `${dc.refund ? ` · ${credits(dc.refund)} cr back` : ""}</span>` : "";
   // the tile, tightened (the author, 2026-10-17): the name, where, one movement line (a carrier trip, else a booked jump,
   // else the meeting line), "UC ✓ · Vista ✓ · Tritium: depot/total", the balance and upkeep
-  const move = trip ? carrierTripLineHtml(trip, pl, c) : plan || meet;
+  // the cooldown keeps the meeting line beside it: the carrier is where it is
+  const move = trip ? carrierTripLineHtml(trip, pl, c) : st && st.stage === "cooldown" ? [plan, meet].filter(Boolean).join(" · ") : plan || meet;
   const depot = tr ? tr.depot : c.fuel;
   // the jumps since the last reading taken off it (S6-B3): "≈", and the reading in the hover
   const est = c.fuel_estimated, estNote = est ? `; ≈ estimated: ${c.fuel_read != null ? c.fuel_read.toLocaleString() + " t" : "the depot"} when last read` +
@@ -827,9 +935,13 @@ function carrierTripLineHtml(t, pl, c) {
   if (!nx) return "";
   const mmss = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   let when = "";
-  if (pl && pl.departure) {
-    const left = (Date.parse(pl.departure) - Date.now()) / 1000;
-    when = left > 0 ? ` · departs <b class="cd">${mmss(left)}</b>` : " · jumping";
+  const st = pl && pl.departure ? carrierStage(c) : null;
+  if (st) {
+    const cd = `<b class="cd">${mmss(Math.max(0, st.left))}</b>`;
+    when = st.stage === "booked" ? `${uiText("update.departure", " · departs {cd}", {cd})}` : st.stage === "locked" ? ` · <span title="${esc(uiText("update.stage.locked", FC_STAGE_TITLE.locked))}">${uiText("update.stageShort.locked", "locked in")}</span>${uiText("update.departure", " · departs {cd}", {cd})}`
+      : st.stage === "lockdown" ? ` · <span title="${esc(uiText("update.stage.lockdown", FC_STAGE_TITLE.lockdown))}">${uiText("update.stageShort.lockdown", "lockdown")}</span>${uiText("update.departure", " · departs {cd}", {cd})}`
+      : st.stage === "cooldown" ? ` · <span title="${esc(uiText("update.stage.cooldown", FC_STAGE_TITLE.cooldown))}">${uiText("update.stageShort.cooldown", "cooldown")}</span> ${cd}`
+      : st.stage === "unconfirmed" ? ` · <span title="${esc(uiText("update.stage.unconfirmed", FC_STAGE_TITLE.unconfirmed))}">${uiText("update.stageShort.unconfirmed", "jumped?")}</span>` : uiText("update.label.jumpingBit", " · jumping");
   } else if (t.ready_at) {
     const left = t.ready_at - Date.now() / 1000;
     when = left > 0 ? ` · <span title="${uiText("web.the-cooldown-after-a-jump-busy-systems", "the cooldown after a jump (busy systems can take longer)")}">${uiText("web.cooldown", "cooldown")} <span class="cd">${mmss(left)}</span></span>`
@@ -908,11 +1020,15 @@ document.getElementById("carrierLine").addEventListener("click", e => {
   else if (b.dataset.fctrip === "replot" && t && t.request) carrierTripPost({replot: true});   // the server takes the figures as they are now (S4-B1)
 });
 // the countdown ticks without new data
+// (and once more as a stage ends, so "cooldown 0:00" does not stay)
+let carrierTicking = false;
 setInterval(() => {
-  if (data && (data.carrier && (data.carrier.planned || carrierTripNow()) || data.squadron_carrier && data.squadron_carrier.planned)) {
-    renderCarrier(); if (tilesFolded) renderTilesLine();
-  }
+  const live = !!(data && (data.carrier && (data.carrier.planned || carrierTripNow() || carrierStage(data.carrier))
+    || data.squadron_carrier && (data.squadron_carrier.planned || carrierStage(data.squadron_carrier))));
+  if (live || carrierTicking) { renderCarrier(); if (tilesFolded) renderTilesLine(); }
+  carrierTicking = live;
   try { carrierTripTick(); } catch (err) { console.warn("carrier trip:", err); }
+  try { carrierStageTick(); } catch (err) { console.warn("carrier stage:", err); }
 }, 1000);
 document.addEventListener("click", async e => {
   if (!e.target.closest || !e.target.closest("#backupBtn, #srvBackupBtn")) return;
@@ -1032,7 +1148,9 @@ function renderStrip() {
     (ns.distance != null ? ` · <b>${ns.distance.toLocaleString("en-US", {maximumFractionDigits: 1})} ly</b>${jr ? ` ≈ ${jumpsFor(ns.distance)} jump${jumpsFor(ns.distance) === 1 ? "" : "s"}` : ""}` : "") +
     sysAimBtn(ns.name, ns.id) + plotBtn(ns.name) +
     ` <span class="unk" id="nsClear" title="${uiText("web.clear-the-next-stop", "clear the next stop")}" style="cursor:pointer">✕</span>` : "";
-  const p0 = data.position, wl = document.getElementById("whereLn");
+  const p0 = data.position, wl = document.getElementById("whereLn"), standEl = document.getElementById("standLn");
+  const standing = standHtml(p0 && p0.standing);
+  standEl.hidden = !standing; standEl.innerHTML = standing ? standing.html : ""; standEl.title = standing ? standing.title : "";
   wl.innerHTML = p0 ? `<span title="${uiText("web.galactic-coordinates-x-y-z", "galactic coordinates (x / y / z)")}">${esc(uiText("tile.coords", "Coord: {coords}", {coords: [p0.x, p0.y, p0.z].map(v => v.toFixed(2)).join(" / ")}))}</span>` +
     (p0.visits ? ` · <span title="${uiText("web.arrivals-in-this-system-from-your-journals", "arrivals in this system, from your journals")}">${esc(uiText("tile.visits", "visit {count}", {count: p0.visits}))}</span>` : "") : "";
   document.getElementById("streakLn").innerHTML = streakHtml(data.streak);
@@ -1248,15 +1366,14 @@ function tilesLineHtml() {
   if (on("cmdr") && cm && cm.credits != null) out.push(bit(`${credits(cm.credits)} cr`, "", "credits at login plus exploration and exobiology sales since"));
   if (on("unsold") && u && !u.error && u.total != null) out.push(bit(`unsold ${credits(u.total)}`, tileLevel("tUnsold"), "unsold data on board (estimate): hover the tiles for the detail"));
   if (on("carrier") && c) {
-    const pl = c.planned, left = pl && pl.departure ? (Date.parse(pl.departure) - Date.now()) / 1000 : null;
     const where = c.aboard ? "aboard" : c.here ? "here" : c.distance != null ? ly(c.distance) : esc(c.system || "");
-    // the countdown in a "cd" span: setLive updates it in place, the line is not rebuilt every second (S5-B3)
-    const dep = left != null && left > 0 ? ` · departs in <span class="cd">${left >= 3600 ? `${Math.floor(left / 3600)} h ${Math.floor(left % 3600 / 60)} min` : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}`}</span>` : "";
+    // the stage and its countdown in a "cd" span: setLive updates it in place, the line is not rebuilt every second (S5-B3)
+    const sb = carrierStageBit(carrierStage(c), c.aboard), dep = sb.text;
     // decommissioned: said so, as the tile does, never as a place to fly to (complete review 2026-10-30)
     if (!sq && c.decommission && c.decommission.done) out.push(bit(`${mk("fleet-carrier")}carrier decommissioned`, "bad", c.name || "your fleet carrier"));
     // the last five minutes in red for either carrier (review round 9: the squadron carrier's never was)
-    else out.push(sq ? bit(`${mk("squadron-carrier")}carrier ${where}${dep}`, dep && left < 300 && !c.aboard ? "urgent" : "", c.name || c.callsign || "your squadron's carrier") + sysAimBtn(c.system, c.id64)
-      : bit(`${mk("fleet-carrier")}carrier ${where}${dep}`, dep && left < 300 && !c.aboard ? "urgent" : "", c.name || "your fleet carrier") + carrierAim(c));
+    else out.push(sq ? bit(`${mk("squadron-carrier")}carrier ${where}${dep}`, sb.urgent ? "urgent" : "", c.name || c.callsign || "your squadron's carrier") + sysAimBtn(c.system, c.id64)
+      : bit(`${mk("fleet-carrier")}carrier ${where}${dep}`, sb.urgent ? "urgent" : "", c.name || "your fleet carrier") + carrierAim(c));
   }
   const dl = tileLevel("tData");
   if (on("data") && dl) out.push(bit(dataBit, dl, "the Data tile: unfold the tiles for the detail"));
@@ -1269,15 +1386,53 @@ function renderTilesLine() {
   setLive(el, tilesLineHtml());
   refocus("tilesLine", fk);
 }
-// Per-browser override of the bio threshold; null follows bio_min in ed_outrider.toml (reset = null).
+// Per-browser override of the bio threshold; null follows bio_min in ed_outrider.toml (reset = null). A tablet follows
+// the PC's (sharedLevel), as the overlay and the voice's answers do.
 let bioMinCfg = store.get("bioMinCfg", store.get("bioMin", null));
-const bioMinNow = () => bioMinCfg ?? (data && data.defaults && data.defaults.bio_min) ?? 10000000;
+const bioMinNow = () => sharedLevel("bioMinCfg", () => bioMinCfg) ?? (data && data.defaults && data.defaults.bio_min) ?? 10000000;
+// Issue #31 (Zafford): the per-species minimum, null following [defaults] bio_species_min; 0 is off. A species not
+// started that is worth less (and not new to your codex, when codex finds count) is skipped: bioCounting.
+let bioSpeciesMinCfg = store.get("bioSpeciesMinCfg", null);
+const bioSpeciesMinNow = () => { const v = Number(sharedLevel("bioSpeciesMinCfg", () => bioSpeciesMinCfg) ?? (data && data.defaults && data.defaults.bio_species_min) ?? 0);
+  return isFinite(v) && v > 0 ? v : 0; };
+// a single species' worth judged on its own (the sampling alerts' "small one"): the species minimum when set, else the
+// body's, as before it existed
+const speciesLevel = () => bioSpeciesMinNow() || bioMinNow();
+// Issue #34 (Zafford): the two bio levels count the first-footfall ×5 where a body pays it: per browser, else
+// [defaults] bio_min_footfall, else off (bonus-free, as they always judged); shared with the tablets, the overlay and
+// the voice's answers (SHARED_LEVELS). Only the judging changes: every value shown stays as it was.
+function bioFootfallCounts() {
+  return !!(sharedLevel("bioFootfallCounts", () => store.get("bioFootfallCounts", null)) ?? (data && data.defaults && data.defaults.bio_min_footfall) ?? false);
+}
+// what a bio level judges a body's species by: its first-footfall factor (5 where nobody had set foot when you scanned
+// it) with the switch on, else 1 (overlay.ff_factor, the same rule)
+const ffFactor = f => bioFootfallCounts() ? (f || 1) : 1;
+// a leaving summary's bio_pending entry with the species under the species minimum left out (overlay.bio_counting, the
+// same rule): the runs under way always count; potential becomes the server's less the skipped species' values (so a
+// run under way keeps its share, review round 13 C: the sum of the kept ones dropped it), 0 when nothing priced is
+// left, null when it was or only unpriced ones are left (a body the rules cannot price stays "value unknown", round 13
+// #9); genera the counting ones and the runs, the codex marks the counting ones'; skipped: how many were left out.
+// Unchanged with the minimum off or without the server's left list.
+function bioCounting(b) {
+  const min = bioSpeciesMinNow(), k = ffFactor(b.factor);
+  if (!min || !Array.isArray(b.left)) return b;
+  const keep = b.left.filter(u => u.value == null || u.value * k >= min || (codexNewCounts() && (u.codex_new || u.codex_galaxy)));
+  const known = keep.filter(u => u.value != null), names = new Set(keep.map(u => u.genus)), partial = b.partial || {};
+  const cut = b.left.filter(u => !keep.includes(u)).reduce((n, u) => n + (u.value || 0), 0);
+  const rest = b.potential == null ? null : b.potential - cut;
+  return {...b, left: keep, skipped: b.left.length - keep.length,
+          potential: rest > 0 ? rest : known.length ? known.reduce((n, u) => n + u.value, 0)
+            : keep.length || (b.potential == null && !cut) ? null : 0,
+          genera: b.genera == null ? b.genera : b.genera.filter(g => g in partial || names.has(g)),
+          // a genus the signals could be besides the guessed ones, new to your codex (the server's maybe_*, 2026-12-13)
+          codex_new: keep.some(u => u.codex_new) || !!b.maybe_new, codex_galaxy: keep.some(u => u.codex_galaxy) || !!b.maybe_galaxy};
+}
 function worthLeavingFor(l) {
   // The server lists everything unfinished; the page applies your exobiology threshold:
   // un-started bio only counts if a single body could pay over bioMin (started sampling always counts).
   if (!l) return null;
   // a body the rules cannot price (potential null) is kept: unknown is not the same as worthless
-  const bio = l.bio_pending.filter(b => Object.keys(b.partial || {}).length || b.potential == null || b.potential >= bioMinNow()
+  const bio = l.bio_pending.map(bioCounting).filter(b => Object.keys(b.partial || {}).length || b.potential == null || b.potential * ffFactor(b.factor) >= bioMinNow()
     || (codexNewCounts() && b.codex_new));   // a species new to your codex here is worth stopping for (vouchers)
   // mapping only counts when it would add at least the green-row level (bonus-free, like the highlight),
   // or the body is special: a first-discovered / first-map ELW, water world, ammonia world or terraformable.
@@ -1532,9 +1687,10 @@ function checklistHtml(l) {
   const byOthers = (l.unmapped || []).filter(u => u.mapped_before && !w.maps.includes(u)).length;
   const smallMaps = (l.unmapped || []).length - w.maps.length - byOthers;
   const why = [byOthers ? uiText("todo.mappedByOthers", "{count} mapped by others", {count: byOthers}) : "", smallMaps ? uiText("todo.mapsBelowLevel", "{count} small, under your {level} level", {count: smallMaps, level: credits(hlLevel("body"))}) : ""].filter(Boolean).join(" · ");
-  if (!w.maps.length) items.push(item(true, uiText("todo.noMap", "no mapping worth doing") + (why ? ` <span class="unk">(${why})</span>` : "")));
-  const smallBio = l.bio_pending.length - w.bio_pending.length;
-  if (!w.bio_pending.length) items.push(item(true, uiText("todo.noBio", "no bio worth sampling") + (smallBio ? ` <span class="unk">${uiText("web.value-under-your-kind-threshold", "({value} under your {kind} threshold)", {value: String(smallBio), kind: String(credits(bioMinNow()))})}</span>` : "")));
+  if (!w.maps.length) items.push(item(true, uiText("update.label.noMap", "no mapping worth doing") + (why ? ` <span class="unk">(${why})</span>` : "")));
+  const smallBio = l.bio_pending.length - w.bio_pending.length, sMin = bioSpeciesMinNow();
+  if (!w.bio_pending.length) items.push(item(true, uiText("update.label.noBio", "no bio worth sampling") + (smallBio ? ` <span class="unk">(${uiText("update.below", "{count} under your {limit} threshold", {count: smallBio, limit: credits(bioMinNow())})}` +
+    `${sMin ? uiText("update.only", " or with only species under {limit}", {limit: credits(sMin)}) : ""})</span>` : "")));
   return `<ul class="checklist">${items.join("")}</ul>`;
 }
 // ---- on-body strip: what is left to sample on the body you are standing on (landed, SRV, on foot) ----
@@ -1561,16 +1717,20 @@ async function loadOnBody() {
   obData = got;
   if (obData && obData.error) obKey = null;
   renderOnBody();
+  // the surface map's legend reads obData too (each species' value, "small", its codex marks): drawn again now, not
+  // only at the next payload (review round 13 S: the Overview's copy lagged a payload behind)
+  if (!(obData && obData.error)) { if (view === "now") renderNow(); else renderSurface(); }
 }
 // sample spacing: how far to walk before the next sample of this species counts as a new colony
 // a run in progress on another body: the first Log of a new species here discards it. Only at 2 of 3, or a run worth
-// your bio threshold, so a 1 of 3 you dropped on purpose does not nag.
+// your species level (with its ×5 only when Count first footfall is on, as every bio level: issue #34), so a 1 of 3
+// you dropped on purpose does not nag.
 function elsewhereText(e) {
-  if (!e || !e.species || !(e.samples === 2 || (e.value || 0) >= bioMinNow())) return "";
+  if (!e || !e.species || !(e.samples === 2 || (e.value || 0) * ffFactor(e.factor) >= speciesLevel())) return "";
   return `In progress elsewhere: ${e.species} ${e.samples}/3 on ${e.body || "another body"}${e.system ? ` (${e.system})` : ""}. A new species discards it.`;
 }
 // what a sample run pays, known from sample 1 (S62): "1.0M (×5: 5.0M)" with the first footfall bonus, else "1.0M"; `value`
-// is the species' own (the sampling summary's), never one with the ×5 already in (the run elsewhere's): no double ×5.
+// is the species' own (the sampling summary's, the run elsewhere's too), never one with the ×5 already in: no double ×5.
 // The overlay's run_pays says the same.
 function runPays(value, factor) {
   if (!value) return "";
@@ -1584,7 +1744,7 @@ function samplingOnlyHtml() {
   if (sm && sm.elsewhere) { const t = elsewhereText(sm.elsewhere); return t ? `<div class="spacing elsewhere">${esc(t)}</div>` : ""; }
   if (!sm || !sm.samples || sm.samples >= 3) return "";
   const pays = runPays(sm.value, sm.factor);
-  const head = `🧬 <b>${esc(sm.genus || "")}</b> <span class="unk">${esc((sm.species || "").split(" ").slice(1).join(" "))}</span>` +
+  const head = `🧬 <b>${esc(sm.genus || "")}</b> <span class="unk">${esc(shortSpecies(sm.species, sm.genus))}</span>` +
     (pays ? ` · <span class="pays" title="${uiText("web.what-the-run-pays-once-its-three-samples", "what the run pays once its three samples are analysed{detail}", {detail: String(sm.factor > 1 ? ", with the ×5 first footfall bonus" : "")})}">${esc(pays)}</span>` : "") +
     ` · sample ${sm.samples}/3`;
   // no colony distance for this genus (one outrider.bio does not know): the positions may well be recorded
@@ -1634,8 +1794,8 @@ function onBodyBits(b, x5 = true) {
   for (const g of bioGenera(b)) {
     const o = b.organics.find(o => o.genus === g), x = (b.bio_guess || []).find(q => q.genus === g);
     bits.push(o ? `<span class="sp ${o.lost ? "lost" : o.done ? "done" : "part"}">${esc(g)} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}` +
-                  `${o.species ? ` <span class="unk">${esc(o.species.split(" ").slice(1).join(" "))}</span>` : ""}</span>`
-               : `<span class="sp">${esc(g)} 0/3${x && x.best ? ` <span class="unk">${uiText("web.likely-species-detail", "likely {species} {detail}", {species: String(esc(x.best.split(" ").slice(1).join(" "))), detail: String(credits((x.value || 0) * f))})}</span>${variantTxt(x)}` : ""}${codexMark(x, obData.region, {colour: !(x && x.best)})}</span>`);
+                  `${o.species ? ` <span class="unk">${esc(shortSpecies(o.species, g))}</span>` : ""}</span>`
+               : `<span class="sp">${esc(g)} 0/3${x && x.best ? ` <span class="unk">${uiText("update.likely", "likely ")}${esc(shortSpecies(x.best, g))} ${credits((x.value || 0) * f)}</span>${speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new, f)}${variantTxt(x)}` : ""}${codexMark(x, obData.region, {colour: !(x && x.best)})}</span>`);
   }
   const unk = bioUnknown(b);
   if (unk) bits.push(`<span class="unk">${unk.label.replace(/ signals?/, m => " bio" + m)}</span>`);
@@ -1798,25 +1958,33 @@ function renderNow() {
   out.push(nowHeadline(ob, c));
   if (lastAlert && Date.now() - lastAlert.at < 15000)   // a passing alert: its own small card under the headline
     out.push(`<div class="now-card alert now-passing" data-slot="alert">${esc(lastAlert.title)}${lastAlert.body ? ` <span class="unk">${esc(lastAlert.body)}</span>` : ""}</div>`);
-  // the map in place of the text (the tablet, a narrow window): the headline alone above it (Q4), on one line
+  // the map in place of the text (the tablet, a narrow window): the headline alone above it (Q4), on one line, and the
+  // mining line while you mine (the author, 2026-12-25: gone on a tablet left on its map)
   if (!(m.sys && m.flip)) out.push(ob ? nowBodyRest(ob, c) : nowSystemRest(c));
+  else { const mine = nowMiningRow(); if (mine) out.push(`<div class="now-rows">${mine}</div>`); }
   // rewritten only when something but its ticking figures changed (setLive): a click or hover lasts across the 2 s
   // redraw and the payloads (complete review 2026-10-30: the sell line's plot, Replace and a caption's replay lost clicks)
-  setLive(el, out.join(""));
+  // ...and not at all while you write a hotspot's note in it
+  const f = document.activeElement;
+  if (!(mineNote && f && f.matches("[data-minenote]") && el.contains(f))) setLive(el, out.join(""));
   renderNowSys(m);
   nowFitCaps(el);
   renderSurface();
 }
 // the headline card: one thing at a time, by priority
+// a moment of the payload (an arrival, a docking refusal) on this page's clock, from its age: a tablet's clock may be off
+// the PC's, whose journal wrote ts (as takeChatter's)
+function takeAge(m) { if (m && Number.isFinite(m.age_s)) m.at_local = Date.now() - m.age_s * 1000; }
+const momentAge = m => Date.now() - (m.at_local ?? Date.parse(m.ts));
 function nowHeadline(ob, c) {
   const dk = data.docking, a = data.arrival;
   // #3: docking: the pad in large letters (the author, 2026-10-14) with its map, or why the station refused; gone once docked
   if (dk && dk.pad != null) return `<div class="now-pad" data-slot="pad">${uiText("web.pad-pad", "PAD {pad}", {pad: String(esc(dk.pad))})}<span>${carrierMk(dk.layout)}${esc(dk.station || "")}</span>` +
     (dk.where ? `<span class="now-where">${esc(dk.where)}</span>` : "") + (dk.map ? padMapSvg(dk.map) : "") + `</div>`;
-  if (dk && dk.words && Date.now() - Date.parse(dk.ts) < 60000)
+  if (dk && dk.words && momentAge(dk) < 60000)
     return `<div class="now-card alert" data-slot="denied">${uiText("web.docking-denied-name-reason", "🛬 Docking denied{name}: {reason}", {name: String(dk.station ? ` at ${esc(dk.station)}` : ""), reason: String(esc(dk.words))})}</div>`;
   // the arrival verdict, for twenty seconds after a jump
-  if (a && a.id64 === posId() && Date.now() - Date.parse(a.ts) < 20000)
+  if (a && a.id64 === posId() && momentAge(a) < 20000)
     return `<div class="now-card ${a.undiscovered ? "yes" : "no"}" data-slot="verdict">${a.undiscovered ? uiText("now.undiscovered", "🏁 Undiscovered — first discovery is yours") : uiText("now.discovered", "Already discovered")}</div>`;
   return ob ? nowBodyNext(ob) : nowSystemNext(c);
 }
@@ -1832,7 +2000,8 @@ function nowThen(plan, i, l) {
 }
 function nowSystemNext(c) {
   const {hd, l, w, plan, here} = c, a = pinActive();
-  const found = here && here.value_now ? `<span title="${uiText("web.the-unsold-estimate-gained-in-this-system", "the unsold estimate gained in this system")}">${uiText("web.value-cr-found-here", "{value} cr found here", {value: String(credits(here.value_now))})}</span>` : "";
+  const gained = here ? here.value_now : hd && hd.value_now;   // no Nearby row while its centre is elsewhere
+  const found = gained ? `<span title="${uiText("web.the-unsold-estimate-gained-in-this-system", "the unsold estimate gained in this system")}">${uiText("web.value-cr-found-here", "{value} cr found here", {value: String(credits(gained))})}</span>` : "";
   // #16: guided to a pin on a body from orbit
   if (a) return nowNextCard({what: `📍 <b>${esc(a.name)}</b>`, right: nowParts([`<b>${esc(surfDist(a.dist))}</b>`, esc(pinTurnWords(a))]), cls: "pin",
                              then: nowParts([found])});
@@ -1872,6 +2041,7 @@ function nowTargetHtml(c, compact = false) {
   const verdict = v === "skip" ? `<span class="unk skipq">${uiText("web.skip-detail", "skip?{detail}", {detail: String(it.perMin ? ` ${credits(it.perMin)}/min` : "")})}</span>`
     : v === "worth" ? `<span class="ok">${uiText("web.worth-it-detail", "worth it{detail}", {detail: String(it.perMin ? ` · ${credits(it.perMin)}/min` : "")})}</span>`
     : v === "under" ? `<span class="unk">${uiText("web.under-your-threshold", "under your threshold")}</span>`
+    : v === "skipped" ? `<span class="unk">${uiText("update.map.skipped", "you skipped it")}</span>` : v === "mapped" ? `<span class="unk">${uiText("update.map.mapped", "mapped by someone before you")}</span>`
     : v === "scoop" ? `<span class="ok">${uiText("web.scoopable-star", "scoopable star")}</span>` : v === "noscoop" ? `<span class="unk">${uiText("web.not-scoopable", "not scoopable")}</span>`
     : `<span class="unk">${uiText("web.nothing-to-do-here", "nothing to do here")}</span>`;
   // what it is in one part (the mock-up's), then how far, then what it holds with the verdict
@@ -1943,6 +2113,11 @@ function nowHereChips(hd) {
     chips.push({c: "now-old", a: ` title="${esc(spanshOldTitle(hd.spansh_old))}"`, h: `🪦 ${esc(spanshOldNow(hd.spansh_old))}`});
   return chips;
 }
+// mining D: while you mine in a ring (the overlay's strip too)
+function nowMiningRow() {
+  const ml = data.mining_live;
+  return ml && ml.text ? nowRow("mining", "Mining", nowParts(splitTop(esc(ml.text) + miningHitsNow(ml) + spotPickHtml(ml) + mineNoteHtml(ml))), [], "now-mine") : "";
+}
 // the status rows and the foot, in a system
 function nowSystemRest(c) {
   const out = [], f = data.fuel, t = data.target, risk = nowRiskLine();
@@ -1954,8 +2129,7 @@ function nowSystemRest(c) {
   rows.push(nowRow("route", "Route", nowParts(splitTop(nowRouteHtml())), [], "now-route"));
   rows.push(nowRow("boxel", "Boxel", nowParts(splitTop(nowBoxelHtml({row: true}))), [], "now-boxel"));
   if (data.sight_near) rows.push(nowRow("sight", "Sight", nowParts(splitTop(sightNearHtml(data.sight_near))), [], "now-sight"));   // explorer ideas, 9
-  if (data.mining_live && data.mining_live.text)   // mining D: while you mine in a ring (the overlay's strip too)
-    rows.push(nowRow("mining", "Mining", nowParts(splitTop(esc(data.mining_live.text) + miningHitsNow(data.mining_live))), [], "now-mine"));
+  rows.push(nowMiningRow());
   rows.push(nowRow("here", "Here", nowParts(nowHereChips(c.hd))));
   out.push(`<div class="now-rows">${rows.join("")}</div>`);
   // the foot: the streak and nearest unvisited, the session, the spoken captions (as many as fit), the hint
@@ -1998,7 +2172,7 @@ function nowBodyNext(ob) {
   const pinPart = pin ? `📍 <b>${esc(pin.name)}</b>: ${esc(surfDist(pin.dist))}, ${esc(pinTurnWords(pin))}` : "";
   const chips = b ? onBodyBits(b) : [];
   if (sm && !sm.elsewhere && sm.samples && sm.samples < 3) {
-    const sp = (sm.species || "").split(" ").slice(1).join(" "), pays = runPays(sm.value, sm.factor);
+    const sp = shortSpecies(sm.species, sm.genus), pays = runPays(sm.value, sm.factor);
     const right = sm.clear ? [`<span class="ok">${uiText("web.clear-to-sample", "✓ clear to sample")}</span>`, `<span class="unk">${uiText("web.distance-m-from-the-nearest-needed-m-needed", "{distance} m from the nearest, {needed} m needed", {distance: String(sm.nearest), needed: String(sm.need)})}</span>`]
       : sm.to_go != null ? [`<b title="${uiText("web.distance-m-to-go", "{distance} m to go", {distance: String(sm.to_go)})}">${uiText("web.distance-of-needed-m", "{distance} of {needed} m", {distance: String(sm.nearest), needed: String(sm.need)})}</b> <span class="unk">${uiText("web.from-the-nearest-sample", "from the nearest sample")}</span>`, `<span class="unk">${uiText("web.keep-going", "keep going")}</span>`]
       : sm.need == null && sm.points > 0 ? [`<span class="unk">${uiText("web.spacing-unknown-for-this-genus", "spacing unknown for this genus")}</span>`]
@@ -2008,14 +2182,18 @@ function nowBodyNext(ob) {
                         tagText(sm).replace(/^ · /, ""), pinPart])});
   }
   // to do: a genus not started, or one whose samples were lost with the ship (review round 11 G: the game pays it again)
-  const todo = b ? bioGenera(b).filter(g => { const o = (b.organics || []).find(o => o.genus === g); return !o || o.lost; }) : [];
+  // the ones under your per-species minimum are not the job (issue #31), as the legend marks them: left out here
+  const small = g => { const o = (b.organics || []).find(o => o.genus === g), x = (b.bio_guess || []).find(q => q.genus === g), f = bioFactor(b);
+    return o ? speciesIsSmall(o.value, false, f) : !!(x && x.best) && speciesIsSmall(x.value, x.codex_new || x.codex_galaxy_new, f); };
+  const open = b ? bioGenera(b).filter(g => { const o = (b.organics || []).find(o => o.genus === g); return !o || o.lost; }) : [];
+  const todo = open.filter(g => !small(g));
   if (todo.length) {
     const g = todo[0], x = (b.bio_guess || []).find(q => q.genus === g), lost = (b.organics || []).find(o => o.genus === g);
     if (lost) return nowNextCard({what: `${esc(g)} lost ✗`, cls: "one", detail: nowParts([...chips, pinPart]),
       right: nowParts([`<span class="unk" title="${uiText("web.lost-with-the-ship-sample-it-again", "lost with the ship: sample it again")}">${uiText("web.sample-again", "sample again")}</span>`,
                        lost.value ? credits(lost.value * bioFactor(b)) : ""])});
     return nowNextCard({what: `${esc(g)} 0/3`, cls: "one", detail: nowParts([...chips, pinPart]),
-      right: x && x.best ? nowParts([`<span class="unk">${uiText("web.likely", "likely")}</span> ${esc(x.best.split(" ").slice(1).join(" "))} ${credits((x.value || 0) * bioFactor(b))}`]) : ""});
+      right: x && x.best ? nowParts([`<span class="unk">${uiText("update.likelyShort", "likely")}</span> ${esc(shortSpecies(x.best, g))} ${credits((x.value || 0) * bioFactor(b))}`]) : ""});
   }
   const unk = b && bioUnknown(b);
   if (unk) return nowNextCard({what: esc(unk.label.replace(/ signals?/, m => " bio" + m)), cls: "one", detail: nowParts([...chips, pinPart])});
@@ -2023,7 +2201,7 @@ function nowBodyNext(ob) {
                                detail: nowParts(chips)});
   if (!b) return nowNextCard({what: `<span class="unk">${uiText("web.checking", "checking…")}</span>`, cls: "one"});
   const s = data.surface, ship = s && s.ship && s.ship.lat != null && s.lat != null ? surfLocal(s, s.ship.lat, s.ship.lon) : null;
-  return nowNextCard({what: `<span class="ok">${uiText("web.nothing-left-on-this-body", "✓ nothing left on this body")}</span>`, cls: "one clear", detail: nowParts(chips),
+  return nowNextCard({what: `<span class="ok">${open.length ? uiText("update.noSample", "✓ nothing worth sampling left on this body") : uiText("web.nothing-left-on-this-body", "✓ nothing left on this body")}</span>`, cls: "one clear", detail: nowParts(chips),
     right: ship ? nowParts([`your ship <b>${surfDist(ship.dist)}</b>`, `${String(Math.round(ship.brg) % 360).padStart(3, "0")}°`]) : ""});
 }
 // with the map up: warnings only (the data aboard at your amber level or the high-g stakes, low fuel, a run elsewhere,
@@ -2082,7 +2260,7 @@ function nowRiskLine() {
 }
 // the review's #11: where to sell what is at risk, with 🎯 and (from SELL_PLOT_MIN_LY) 🛣: the nearest place for the
 // service holding most of it (sellers_summary's `sell`: a station, your own carrier or a DSSA carrier (issue #28), with
-// a pad for your ship); one name when that place does both. At another player's carrier (a DSSA one) Universal
+// a pad for your ship); one name when that place does both. At a fleet carrier, your own too, Universal
 // Cartographics pays `uc_share` (75 %): marked, with what the cartographics aboard would bring there in the title. 🛣 replaces a route you follow only once you say so (NS.ask), as the carrier's does
 const SELL_PLOT_MIN_LY = CARRIER_PLOT_MIN_LY;
 const NS = {ask: false};
@@ -2172,11 +2350,14 @@ const speciesColours = bio => new Map([...new Set((bio || []).map(b => b.species
 const surfDist = m => m == null ? "" : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
 const surfTons = r => { const ms = Object.entries(r.minerals || {}).sort((a, b) => b[1] - a[1]);
   return {mineral: ms.map(x => x[0]).join(", "), tons: r.tons || 0}; };
-// {east, north, dist, brg} of a point from you
+// {east, north, dist, brg} of a point from you: the great circle's distance and first bearing, as the server's pin line,
+// voice and overlay say them (ed_outrider surface_m, surface_bearing), and the map's place for it along that bearing
 function surfLocal(s, lat, lon) {
-  const k = Math.PI / 180, dLon = ((lon - s.lon + 540) % 360) - 180;
-  const east = dLon * k * Math.cos(s.lat * k) * s.radius, north = (lat - s.lat) * k * s.radius;
-  return {east, north, dist: Math.hypot(east, north), brg: (Math.atan2(east, north) / k + 360) % 360};
+  const k = Math.PI / 180, p1 = s.lat * k, p2 = lat * k, dl = (lon - s.lon) * k;
+  const a = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  const dist = 2 * s.radius * Math.asin(Math.min(1, Math.sqrt(a)));
+  const t = Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl));
+  return {east: dist * Math.sin(t), north: dist * Math.cos(t), dist, brg: (t / k + 360) % 360};
 }
 // Everything the map and legend draw, sized for a square canvas of side S (px): pure, so the tests can check it.
 // the zoom (the author, 2026-11-02): Auto fits the markers near you (below); the slider sets a span of its own, from
@@ -2257,16 +2438,27 @@ const surfColours = () => { const cs = getComputedStyle(document.documentElement
   return {line: v("--line") || "#262c35", muted: v("--muted") || "#7d8794", text: v("--text") || "#d8dde4", accent: v("--accent") || "#ff8c1a",
           info: v("--info") || "#6aa8ff", bad: v("--bad") || "#e05d5d", good: v("--good") || "#5cc98a", panel: v("--panel") || "#161a20",
           warn: v("--warn") || "#e3b341"}; };
-// the map's grid (the author, 2026-10-25, after a HUD's tracker): faint quarter rings, a crosshair along your heading and
-// across it, compass ticks on the rim every 15° (longer every 45°, longest at N E S W) and E S W inside it, all turned
-// with the heading-up map; N keeps its own chevron (drawSurface). outrider.overlay.radar_grid is the overlay's twin
+// the map's grid (the author, 2026-10-25, after a HUD's tracker): faint quarter rings, spokes from you to N E S W and
+// fainter to the 45° marks (2026-12-13: they replaced a crosshair along your heading and across it), compass ticks on
+// the rim every 15° (longer every 45°, longest at N E S W) and E S W inside it, all turned with the heading-up map, and
+// on a wide map the degrees every 30° between them; N keeps its own chevron (drawSurface). outrider.overlay.radar_grid
+// is the overlay's twin, with its crosshair still and without the degrees (the game's HUD shows them right there)
 function surfaceGrid(g, L, C, small) {
   const c = L.c, R = L.rimR;
   g.save(); g.strokeStyle = C.line; g.lineWidth = 1; g.globalAlpha = 0.6;
   g.setLineDash([1, 5]);
   for (const k of [0.25, 0.75]) { g.beginPath(); g.arc(c, c, R * k, 0, 2 * Math.PI); g.stroke(); }
-  g.setLineDash([]); g.globalAlpha = 0.35;
-  g.beginPath(); g.moveTo(c - R, c); g.lineTo(c + R, c); g.moveTo(c, c - R); g.lineTo(c, c + R); g.stroke();
+  g.setLineDash([]);
+  // spokes from you to the rim's ticks, turned with the map (the author, 2026-12-13, in place of a crosshair fixed to the
+  // screen): dim to N E S W, dimmer to the 45° marks; each ends at its tick's inner end
+  for (const [degs, alpha] of [[[45, 135, 225, 315], 0.18], [[0, 90, 180, 270], 0.4]]) {
+    g.globalAlpha = alpha; g.beginPath();
+    for (const deg of degs) {
+      const a = L.north + deg * Math.PI / 180, r = R - (deg % 90 === 0 ? (small ? 7 : 11) : (small ? 5 : 7));
+      g.moveTo(c, c); g.lineTo(c + Math.sin(a) * r, c - Math.cos(a) * r);
+    }
+    g.stroke();
+  }
   g.globalAlpha = 0.9; g.strokeStyle = C.muted;
   for (let deg = 0; deg < 360; deg += 15) {
     const a = L.north + deg * Math.PI / 180, len = deg % 90 === 0 ? (small ? 7 : 11) : deg % 45 === 0 ? (small ? 5 : 7) : (small ? 2 : 4);
@@ -2279,9 +2471,19 @@ function surfaceGrid(g, L, C, small) {
     for (const [deg, t] of [[90, "E"], [180, "S"], [270, "W"]]) {
       const a = L.north + deg * Math.PI / 180; g.fillText(t, c + Math.sin(a) * (R - 22), c - Math.cos(a) * (R - 22));
     }
+    // the degrees between them every 30° (the author, 2026-12-13): the HUD's compass figures, 0 north and clockwise
+    // (Status.json's Heading), so a bearing on the HUD reads straight off the rim; fainter and smaller than the
+    // letters, and only on a map wide enough for eight more labels (SURF_DEG_MIN_R)
+    if (R >= SURF_DEG_MIN_R) {
+      g.globalAlpha = 0.7; g.font = `${Math.max(9, font - 2)}px system-ui, sans-serif`;
+      for (let deg = 30; deg < 360; deg += 30) if (deg % 90) {
+        const a = L.north + deg * Math.PI / 180; g.fillText(String(deg), c + Math.sin(a) * (R - 22), c - Math.cos(a) * (R - 22));
+      }
+    }
   }
   g.restore();
 }
+const SURF_DEG_MIN_R = 100;   // px: the rim's radius from which the compass shows its degree figures
 function drawSurface(canvas, L, small) {
   const dpr = window.devicePixelRatio || 1, S = L.S;
   canvas.style.width = canvas.style.height = S + "px";
@@ -2391,6 +2593,68 @@ const surfWhere = it => `${surfDist(it.dist)} · ${String(Math.round(it.brg) % 3
 // a mouse over the name shows a picture of it (spPicTip)
 const spPicData = (code, variant, name) => name ? ` data-sppic="${esc(code || "")}" data-spvar="${esc(variant || "")}" data-spname="${esc(name)}"` : "";
 const spLegendName = b => `<b class="sppic"${spPicData(b.code, b.variant_code, b.variant || b.species)}>${colourName(b.variant || b.species)}</b>${clCam(b.own_pic)}`;
+// a sampled species' value on its Samples row (the author, 2026-12-12: the rows had none): the body's organics entry
+// for it (by its code, else its name) times the body's first-footfall factor, as the Unscanned rows; "" when unknown
+const sampleOrganic = (b, body) => body && (body.organics || []).find(o => b.code ? o.code === b.code : o.species === b.species);
+// A tagged species (the author, 2026-12-12: its row had no value and so no "small") has none sampled: the server's
+// value for it (bio_tags_here's `value`); both shown only with the body's data, which gives the ×5
+const sampleValue = (b, body) => body ? ((sampleOrganic(b, body) || {}).value || b.value || null) : null;
+function sampleValueHtml(b, body) {
+  const v = sampleValue(b, body);
+  return v ? ` <span class="unk lg-nw"><span class="lg-sep">· </span>${credits(v * bioFactor(body))}</span>${speciesSmallHtml(v, false, bioFactor(body))}` : "";
+}
+// a species' name after its genus ("Bacterium Aurasus" -> "Aurasus"), or the whole name when it does not start with
+// the genus (the server's short_species: "Roseum Brain Tree", "Luteolum Anemone", "Bark Mound" stay whole; review
+// round 13 V: the first word was cut off, "Brain Trees Brain Tree?")
+function shortSpecies(name, genus) {
+  name = String(name || "");
+  return genus && name.startsWith(genus + " ") ? name.slice(genus.length + 1) : name;
+}
+// Here's not-started guess: the genus and its likeliest species' muted epithet with "?" ("Bacterium Aurasus?"), or the
+// species whole when its name does not start with the genus ("Roseum Brain Tree?", not "Brain Trees Brain Tree?")
+function guessName(genus, best) {
+  const ep = shortSpecies(best, genus);
+  return ep !== String(best || "") ? `${esc(genus)} <span class="unk">${esc(ep)}?</span>` : `<span class="unk">${esc(ep)}?</span>`;
+}
+// a not-DSS'd option's name: the genus and the epithets of the species it could be, muted, the likeliest first
+// ("Concha Renibus/Labiata"; past three "Bacterium Aurasus/Cerbrus/Tela +2", the rest in the hover), or the species whole
+// when their names do not start with the genus ("Roseum Brain Tree"). The author, 2026-12-14: the genus alone, marked new
+// to the codex, read as the species just logged on the next body (Aleoida Laminiae there, Aleoida Coronamus here)
+function optionName(x) {
+  const best = x.best ? shortSpecies(x.best, x.genus) : null, sp = x.species || [];
+  const list = best && sp.includes(best) ? [best, ...sp.filter(s => s !== best)] : sp;
+  if (!list.length) return esc(x.genus);
+  const shown = esc(list.slice(0, 3).join("/")) + (list.length > 3 ? ` +${list.length - 3}` : "");
+  return !x.best || best !== x.best ? `${esc(x.genus)} <span class="unk">${shown}</span>` : `<span class="unk">${shown}</span>`;
+}
+// a species worth less than your per-species minimum (issue #31's Settings → Worth stopping for, when set): "small"
+// after its value (the author, 2026-12-12), the level in its hover. By bioCounting's rule: its bonus-free value, and
+// never one new to your codex while codex finds count (`codexNew`). Its row is "small" too: the name dimmed and in
+// italics (page.css .lg-row.small; the author, 2026-12-12)
+// `f`: the body's first-footfall factor, which the value is judged with when first footfall counts (issue #34)
+function speciesIsSmall(value, codexNew = false, f = 1) {
+  const min = bioSpeciesMinNow();
+  return !!(min && value > 0 && value * ffFactor(f) < min && !(codexNew && codexNewCounts()));
+}
+function speciesSmallHtml(value, codexNew = false, f = 1) {
+  const min = bioSpeciesMinNow();
+  return speciesIsSmall(value, codexNew, f)
+    ? ` <span class="unk skipq" title="${uiText("update.speciesMin", "under your {min} per-species minimum{bonus} (Settings → Worth stopping for)", {min: credits(min), bonus: bioFootfallCounts() && ffFactor(f) > 1 ? uiText("update.ff", ", with its first-footfall ×5") : ""})}">${uiText("update.small", "small")}</span>` : "";
+}
+// a species' codex marks on its legend row, after its name (the author, 2026-12-12: Here's marks on the map too):
+// 📖 when your codex has it from this body (Here's codexOf: by its colour, else the species), with 💰 a voucher or ✦
+// a new entry; else the guess's ✦ / ✪ (codexMark) while it is still new to your codex. "" with no body data
+const legendCodexOf = (body, sp) => body && sp && (body.codex || []).find(c => sp.variant ? c.name === sp.variant : !!sp.species && c.name.startsWith(sp.species + " - "))
+  || (body && sp && sp.variant && sp.species ? (body.codex || []).find(c => c.name.startsWith(sp.species + " - ")) : null) || null;
+function legendCodexHtml(body, sp, guess, region) {
+  const c = legendCodexOf(body, sp);
+  if (c) return ` <span class="lg-cx" title="${uiText("update.codexBody", "in your codex from this body: {name}", {name: esc(c.name)})}${c.voucher ? uiText("update.voucher", " · a {value} cr voucher", {value: c.voucher.toLocaleString()}) : c.new ? uiText("update.newEntry", " · a new entry") : ""}">📖${c.voucher ? "💰" : c.new ? "✦" : ""}</span>`;
+  return guess ? codexMark(guess, region) : "";
+}
+// a legend row's details after the species' (or genus') name: the same line on the desktop, a line of their own under
+// the name on the tablet (the author, 2026-12-12: "two lines over wrapping"; tablet.css). `lead`: the details start
+// with a fact whose "· " (its .lg-sep) joins it to the name, dropped on the tablet's line of its own
+const lgDt = (h, lead = false) => h ? `<span class="lg-dt${lead ? " lead" : ""}">${h}</span>` : "";
 function surfaceLegend(s, L, cfg) {
   const by = k => L.items.filter(it => it.kind === k).sort((a, b) => a.dist - b.dist), rows = [];
   // each row a mark column (the swatch, U1, L3, H, ◆) and its words, the details muted on the same line (the author's
@@ -2412,36 +2676,42 @@ function surfaceLegend(s, L, cfg) {
     for (const g of known) {
       const o = (ob_b.organics || []).find(o => o.genus === g), x = (ob_b.bio_guess || []).find(q => q.genus === g);
       if (o && !o.lost || !o && tagged.has(g)) continue;
-      todo.push(row(`class="lg-row lg-todo"`, `<span class="tg bio">🧬</span>`, `<b>${esc(g)}</b> ` + (o
-        ? `<span class="bad">${uiText("web.lost-3", "lost ✗")}</span> <span class="unk">${uiText("web.sample-again-detail", "sample again{detail}", {detail: String(o.value ? ` · ${credits(o.value * f)}` : "")})}</span>`
-        : x && x.best ? `<span class="unk">${uiText("web.likely-species-detail-2", "likely {species}{detail}", {species: String(esc(x.best.split(" ").slice(1).join(" "))), detail: String(x.value ? ` · ${credits(x.value * f)}` : "")})}</span>` : "")));
+      const small = o ? speciesIsSmall(o.value, false, f) : !!(x && x.best) && speciesIsSmall(x.value, x.codex_new || x.codex_galaxy_new, f);
+      const cx = o ? legendCodexHtml(ob_b, o) : x && x.best ? legendCodexHtml(ob_b, x.seen ? {variant: x.variant, species: x.best} : null, x, obData.region) : "";
+      todo.push(row(`class="lg-row lg-todo${small ? " small" : ""}"`, `<span class="tg bio">🧬</span>`, `<b>${esc(g)}</b>${cx}` + lgDt(o
+        ? ` <span class="bad">${uiText("update.bio.lost", "lost ✗")}</span> <span class="unk">${uiText("update.bio.resample", "sample again")}${o.value ? ` · ${credits(o.value * f)}` : ""}</span>${o.value ? speciesSmallHtml(o.value, false, f) : ""}`
+        : x && x.best ? ` <span class="unk">${uiText("update.likely", "likely ")}${esc(shortSpecies(x.best, g))}${x.value ? ` · ${credits(x.value * f)}` : ""}</span>` +
+          (x.value ? speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new, f) : "") : "")));
     }
     const unk = bioUnknown(ob_b), extra = [...tagged].filter(g => !known.includes(g));
     const left = unk ? unk.n - extra.length : 0;
     if (left > 0) {
       const could = [...new Set(unk.list.map(x => x.genus).filter(g => g && !tagged.has(g)))];
-      const label = known.length || extra.length ? `${left} more bio signal${left === 1 ? "" : "s"} not identified` : `${left} bio signal${left === 1 ? "" : "s"}, not DSS'd`;
+      const label = known.length || extra.length ? uiText("update.unknownSignals", "{left} more bio signal{plural} not identified", {left, plural: left === 1 ? "" : "s"}) : uiText("update.unmappedSignals", "{left} bio signal{plural}, not DSS'd", {left, plural: left === 1 ? "" : "s"});
       todo.push(row(`class="lg-row lg-todo"`, `<span class="tg bio">🧬</span>`, `${esc(label)}` +
-        (could.length ? ` <span class="unk">${uiText("web.could-be-species-detail", "· could be {species}{detail}", {species: String(esc(could.slice(0, 5).join(", "))), detail: String(could.length > 5 ? "…" : "")})}</span>` : "")));
+        lgDt(could.length ? ` <span class="unk"><span class="lg-sep">· </span>${uiText("update.could", "could be {species}", {species: esc(could.slice(0, 5).join(", "))})}${could.length > 5 ? "…" : ""}</span>` : "", true)));
     }
     if (todo.length) rows.push(`<div class="lg-h">${uiText("web.unscanned", "Unscanned")}</div>` + todo.join(""));
   }
   const species = (s.bio || []).filter(b => !b.done && b.points && b.points.length).map(b => ({b, it: bio.get(b.species)}))
     .sort((x, y) => (x.it ? x.it.dist : 1e9) - (y.it ? y.it.dist : 1e9));
   const done = (s.bio || []).filter(b => b.done);
+  // a sampled or tagged species' codex mark: its entry from this body, else the body's guess for it while new to you
+  const spCodex = b => legendCodexHtml(ob_b, b, ob_b && (ob_b.bio_guess || []).find(q => q.best === b.species), ob_b && obData.region);
   if (species.length || done.length) rows.push(`<div class="lg-h">${uiText("web.samples", "Samples")}</div>` + species.map(({b, it}) =>
-    row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
-      `${spLegendName(b)} ${b.samples ?? "?"}/3${b.need ? ` <span class="unk lg-nw">· ${b.need} m</span>` : ""}` +
-      (b.clear ? ` <span class="lg-nw">· <span class="ok">${uiText("web.clear-2", "✓ clear")}</span></span>` : it && b.need ? ` <span class="unk lg-nw">${uiText("web.distance-of-needed-m-3", "· {distance} of {needed} m", {distance: String(Math.round(it.dist)), needed: String(b.need)})}</span>` : ""))).join("") +
-    done.map(b => row(`class="lg-row lg-bio done" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
-      `${spLegendName(b)} <span class="ok">${uiText("web.done", "✓ done")}</span>${b.points && b.points.length ? "" : ` <span class="unk" title="${uiText("web.sampled-while-outrider-was-not-reading-the", "sampled while Outrider was not reading the game live: no positions")}">${uiText("web.no-spots", "(no spots)")}</span>`}`)).join(""));
+    row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}${speciesIsSmall(sampleValue(b, ob_b), false, ob_b ? bioFactor(ob_b) : 1) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
+      spLegendName(b) + spCodex(b) + lgDt(` ${b.samples ?? "?"}/3${sampleValueHtml(b, ob_b)}${b.need ? ` <span class="unk lg-nw">· ${b.need} m</span>` : ""}` +
+      (b.clear ? ` <span class="lg-nw">· <span class="ok">${uiText("update.bio.clear", "✓ clear")}</span></span>` : it && b.need ? ` <span class="unk lg-nw">· ${Math.round(it.dist)} of ${b.need} m</span>` : "")))).join("") +
+    done.map(b => row(`class="lg-row lg-bio done${speciesIsSmall(sampleValue(b, ob_b), false, ob_b ? bioFactor(ob_b) : 1) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
+      spLegendName(b) + spCodex(b) + lgDt(`${sampleValueHtml(b, ob_b)} <span class="ok">${uiText("update.bio.done", "✓ done")}</span>${b.points && b.points.length ? "" : ` <span class="unk" title="${uiText("update.detail.noPositions", "sampled while Outrider was not reading the game live: no positions")}">${uiText("update.detail.noSpots", "(no spots)")}</span>`}`, true))).join(""));
   // plants you tagged with the composition scanner, per species: how many, the nearest one a sample would count at
   const tagged = new Map();
   for (const it of by("tag")) { const g = tagged.get(it.species) || {n: 0, near: null}; g.n++; if (!it.faint && !g.near) g.near = it; tagged.set(it.species, g); }
-  if (tagged.size) rows.push(`<div class="lg-h">${uiText("web.tagged", "Tagged")} <span class="unk">${uiText("web.a-sample-would-count-faint-inside-a", "(○ a sample would count · faint: inside a colony)")}</span></div>` +
-    [...tagged].map(([sp, g]) => row(`class="lg-row lg-tag"`, `<i class="sw ring" style="border-color:${colours.get(sp)}"></i>`,
-      `${spLegendName((s.tags || []).find(t => t.species === sp) || {species: sp})} ${g.n}` +
-      (g.near ? ` · <span class="unk">${uiText("web.nearest-distance", "nearest {distance}", {distance: String(surfWhere(g.near))})}</span>` : ""))).join(""));
+  if (tagged.size) rows.push(`<div class="lg-h">${uiText("update.bio.tagged", "Tagged ")}<span class="unk">${uiText("update.detail.taggedHint", "(○ a sample would count · faint: inside a colony)")}</span></div>` +
+    [...tagged].map(([sp, g]) => { const t = (s.tags || []).find(t => t.species === sp) || {species: sp};
+      return row(`class="lg-row lg-tag${speciesIsSmall(sampleValue(t, ob_b), false, ob_b ? bioFactor(ob_b) : 1) ? " small" : ""}"`, `<i class="sw ring" style="border-color:${colours.get(sp)}"></i>`,
+        spLegendName(t) + spCodex(t) +
+        lgDt(` ${g.n}${sampleValueHtml(t, ob_b)}` + (g.near ? ` · <span class="unk">${uiText("update.bio.nearest", "nearest ")}${surfWhere(g.near)}</span>` : ""))); }).join(""));
   const rigs = by("rig"), slot = n => rigs.find(r => r.n === n);
   if (rigs.length || s.rhino) rows.push(`<div class="lg-h">${uiText("web.rigs", "Rigs")} <span class="unk">${uiText("web.filling-probably-full-detail", "(○ filling · ● probably full{detail})", {detail: String(cfg.spacing ? ` · ring ~${cfg.spacing} m, an estimate` : "")})}</span></div>` +
     `<div class="lg-slots">` + [1, 2, 3, 4, 5, 6].map(n => { const r = slot(n);
@@ -2571,17 +2841,27 @@ for (const id of ["nowMapLegend", "ovMapLegend"]) document.getElementById(id).ad
 // coordinates, also before you reach the body), 📍 Pin here, 📍 on a site or location; Bookmarks lists them all ----
 // typed or pasted coordinates: decimal degrees in any common layout ("-12.34, 45.67", "Lat -12.34 Lon 45.67",
 // "12.34 S, 45.67 E", a degree sign, text around them); the first number is the latitude unless the letters say
-// otherwise; S and W are negative; the letter may come first ("N 12.34 W 45.67"). {lat, lon} or {error}
+// otherwise; S and W are negative; the letter may come first ("N 12.34 W 45.67") or be the word ("12.34 South"). A comma is
+// a decimal one ("12,5 45,25", "12,5 / 45.25") only when two numbers come of it, and, where one has a point, more than two
+// without ("-12,45.67", "10,20" are pairs).
+// {lat, lon} or {error}
 function parsePinCoords(text) {
-  const re = /(?:\b([NSEW])\s*)?([-+−]?\d+(?:\.\d+|,\d+)?)\s*°?\s*([NSEW](?![a-z]))?/gi, nums = [];
-  let m;
-  while (nums.length < 2 && (m = re.exec(String(text || "")))) {
-    let v = Number(m[2].replace(",", ".").replace("−", "-"));
-    if (m[1] && m[3]) re.lastIndex -= m[3].length;   // a letter before this number: the one after it is the next number's
-    const h = (m[1] || m[3] || "").toUpperCase();
-    if (h === "S" || h === "W") v = -Math.abs(v);
-    nums.push({v, h});
-  }
+  const src = String(text || "").replace(/(\d\s*°?\s*)(north|south|east|west)\b/gi, (_, n, w) => n + w[0])
+    .replace(/\b(north|south|east|west)(?=\s*[-+−]?\d)/gi, w => w[0]);
+  const read = comma => {
+    const re = new RegExp(`(?:\\b([NSEW])\\s*)?([-+−]?\\d+(?:\\.\\d+${comma ? "|,\\d+" : ""})?)\\s*°?\\s*([NSEW](?![a-z]))?`, "gi"), out = [];
+    let m;
+    while ((m = re.exec(src))) {
+      let v = Number(m[2].replace(",", ".").replace("−", "-"));
+      if (m[1] && m[3]) re.lastIndex -= m[3].length;   // a letter before this number: the one after it is the next number's
+      const h = (m[1] || m[3] || "").toUpperCase();
+      if (h === "S" || h === "W") v = -Math.abs(v);
+      out.push({v, h});
+    }
+    return out;
+  };
+  const plain = read(false), dec = read(true);
+  const nums = (/\d\.\d/.test(src) ? plain.length > 2 && dec.length === 2 : dec.length >= 2) ? dec : plain;
   if (nums.length < 2) return {error: "give two numbers: the latitude, then the longitude"};
   let [a, b] = nums;
   if ((a.h === "E" || a.h === "W") && (b.h === "N" || b.h === "S")) [a, b] = [b, a];
@@ -2615,20 +2895,24 @@ async function loadPins() {
   try { const r = await apiJson("api/pins"); if (!r.error) PINS.list = r.pins || []; } catch {}
   refreshPinsUi();
 }
+const pinTyped = el => ["input[data-pinin]", "input[data-pinname]"].map(q => { const i = el.querySelector(q); return i && {q, v: i.value, f: document.activeElement === i}; });
+function pinRetype(el, typed) {
+  for (const t of typed) {
+    const i = t && t.v !== undefined && el.querySelector(t.q);
+    if (!i || (!t.v && !t.f)) continue;
+    i.value = t.v;
+    if (t.f) i.focus({preventScroll: true});
+    i.dispatchEvent(new Event("input", {bubbles: true}));   // the "reads as" line follows
+  }
+}
 function refreshPinsUi() {
   for (const id of ["bodyPanel", "sBodyPanel"]) { const sec = document.querySelector(`#${id} [data-sec="pins"] .secbody`);
     if (!sec || !sec.dataset.sys) continue;
     // what you were typing (coordinates, a name) and where, kept through the rewrite (complete review 2026-10-30: it was
     // wiped when Canonn's answer or another device's pin came in)
-    const typed = ["input[data-pinin]", "input[data-pinname]"].map(q => { const i = sec.querySelector(q); return i && {q, v: i.value, f: document.activeElement === i}; });
+    const typed = pinTyped(sec);
     sec.innerHTML = pinsListHtml(sec.dataset.sys, sec.dataset.body);
-    for (const t of typed) {
-      const i = t && t.v !== undefined && sec.querySelector(t.q);
-      if (!i || (!t.v && !t.f)) continue;
-      i.value = t.v;
-      if (t.f) i.focus({preventScroll: true});
-      i.dispatchEvent(new Event("input", {bubbles: true}));   // the "reads as" line follows
-    }
+    pinRetype(sec, typed);
     const lbl = sec.parentNode.querySelector(".lbl"); if (lbl) lbl.textContent = pinsLabel(sec.dataset.sys, sec.dataset.body); }
   drawBmPins();
 }
@@ -2751,6 +3035,9 @@ function pinLegendClick(e) {
   if (go) {
     const [lat, lon] = go.dataset.pingo.split(",").map(Number), pos = data && data.position, body = data && data.pins && data.pins.here && data.pins.here.body;
     if (!pos || !body) { toast(uiText("web.pin-no-body-here", "Pin: no body here")); return true; }
+    // pinned there already (within a few metres): that pin is the target again, not a second one beside it
+    const same = (data.pins.here.pins || []).find(p => Math.abs(p.lat - lat) < 1e-4 && Math.abs(p.lon - lon) < 1e-4);
+    if (same) { pinsPost({action: "activate", id: same.id}); return true; }
     pinsPost({action: "add", system: posId(), sysname: pos.name, body,   // the exact id (id64 rounds above 2^53: review M7)
               name: go.dataset.pinname, lat, lon, active: true});
     return true;
@@ -2955,11 +3242,12 @@ async function nowWake() {
 }
 document.addEventListener("visibilitychange", nowWake);
 // What the suggested order makes of the targeted body. One place for Now's heading-to line and the spoken status
-// report, so the two verdicts cannot drift: {it: its plan item or null, v: worth | skip | under | scoop | noscoop | none}
+// report, so the two verdicts cannot drift: {it: its plan item or null, v: worth | skip | under | skipped (by you, on the
+// system map) | mapped (all it lacks is a map someone else made first) | scoop | noscoop | none}
 function destVerdict(hd, l, plan, b) {
   const it = plan.find(x => x.body === b.name) || null;
-  const listed = l && [...(l.bio_pending || []), ...(l.unmapped || [])].some(x => x.body === b.name);
-  const v = it ? (it.skip ? "skip" : "worth") : listed ? "under" : b.type === "Star" ? (b.scoopable ? "scoop" : "noscoop") : "none";
+  const bio = !!l && (l.bio_pending || []).some(x => x.body === b.name), map = l && (l.unmapped || []).find(x => x.body === b.name);
+  const v = it ? (it.skip ? "skip" : "worth") : bio || map ? (planSkipFor(l).includes(b.name) ? "skipped" : !bio && map.mapped_before ? "mapped" : "under") : b.type === "Star" ? (b.scoopable ? "scoop" : "noscoop") : "none";
   return {it, v};
 }
 // leaving Now: ✕ back or a double tap (not on the bar or a caption). A window opened at ?mode=now stays on Now, with
@@ -2970,7 +3258,9 @@ function leaveNow() {
   render();
 }
 document.getElementById("nowBack").onclick = ev => { ev.stopPropagation(); leaveNow(); };
-document.getElementById("nowView").addEventListener("dblclick", ev => { if (!ev.target.closest("#nowBar, .now-cap")) leaveNow(); });
+document.getElementById("nowView").addEventListener("dblclick", ev => {   // two quick clicks on a control are for the control
+  if (!ev.target.closest("#nowBar, .now-cap, button, a, input, select, summary, label, [data-pinact], #nowMapLegend, [data-sysmap]")) leaveNow();
+});
 document.getElementById("nowView").addEventListener("click", ev => {
   const cap = ev.target.closest(".now-cap");
   if (cap) { ev.stopPropagation(); postCopilot(Object.assign({action: "replay", words: cap.dataset.words}, cap.dataset.priv === "1" ? {private: true} : {}), "replay the line"); }
@@ -3156,7 +3446,7 @@ const VIEW_PANE = {overview: "nearPane", near: "nearPane", here: "hereMain", bio
 // with each level's forms in turn; going back to a longer form needs COMPACT_SLACK px to spare, so a scrollbar that
 // comes and goes with the row heights cannot make it flap.
 const FIT_TABLES = ["nearTable", "routeTable", "hereTable", "firstsTable", "leftTable", "bioTable", "codexTable", "histTable", "tripTable",
-                    "topTable", "logTable", "sTable", "bmTable", "hwyTable", "cmMissions", "cmCombat", "cmMining",
+                    "topTable", "logTable", "sTable", "bmTable", "hwyTable", "cmMissions", "cmCombat", "cmMining", "cmHotspots",
                     "cmEarnSales", "cmEarnStations", "cmEarnSpecies", "cmEarnShips", "cmEarnOre", "cmEarnOreAt", "cmEarnOreBest",
                     "cmEarnStars", "cmEarnBodies", "cmEarnFound", "cmEarnEst"];
 // boxes whose FIT_TABLES are drawn later, replaced whole at each draw (the CMDR tab's): watched, so a new table is fitted
@@ -3201,7 +3491,12 @@ function fitTable(t) {
   t._fitSig = [tableRoom(t), t.offsetWidth, t.rows.length, t.textContent.length, t.className.replace(/\s*\bcompact[23]?\b/g, "")].join("|");
 }
 let fitQueued = false;
-function fitTables() { fitQueued = false; FIT_TABLES.forEach(id => fitTable(document.getElementById(id))); }
+function fitTables() {
+  fitQueued = false;
+  document.querySelectorAll("#sRows .hotrec").forEach(x => { x.hidden = true; });   // no part in the table's width
+  FIT_TABLES.forEach(id => fitTable(document.getElementById(id)));
+  fitHotRecs();
+}
 // after a redraw or a resize, once per frame (outside the ResizeObserver's callback, whose own changes would loop)
 function fitSoon() {
   if (fitQueued) return;
@@ -3265,7 +3560,7 @@ const ALERTS = [["discovery", "a fanfare when you target a system nobody has rep
   ["riches", "the bodies worth scanning at each stop, then the next stop", null],
   ["trade", "what to sell and buy at each stop, then the hop's profit", null],
   ["carriertrip", "your carrier is ready for its next leg", null],
-  ["autotarget", "whether a 🎯, Target next or the co-pilot button targeted the system, or found nothing to target", null],
+  ["autotarget", "whether a 🎯, Target next or the co-pilot button targeted the system, or found nothing to do", null],
   ["wrongtarget", "on a route, the game's target is not the route's next stop", "alert"],
   ["docking", "your pad, and why docking was refused when it is not obvious", null],
   ["sell", "docked where you can sell, and what you banked", "cash"],
@@ -3279,11 +3574,12 @@ const ALERTS = [["discovery", "a fanfare when you target a system nobody has rep
   ["loss", "what was lost with your ship, and the nearest system to rescan", "danger"],
   ["wanted", "a bounty on you in this system, and the nearest Interstellar Factors to pay it off", "danger"],
   ["carrier", "your carrier departing and arriving", "chime"],
+  ["carrierjump", "your carrier's jump locked in (too late to cancel), its lockdown while you are aboard, and its cooldown over", null],
   ["upkeep", "your carrier's upkeep, counted down from its last stats, drops under 4 weeks", "alert"],
   ["game", "loading into the game and quitting it", null],
   ["chat", "other players' messages read aloud (channels in Settings → Voice → Chat), never an NPC's", null],
-  ["uploads", "EDDN, EDSM or Inara failing for 15 minutes, and sending again", null],
-  ["uploadheld", "an upload stopped until you act: a key refused or not saved, a kind of EDDN message refused", null],
+  ["uploads", "EDDN, EDSM, Inara or EDDB2 failing for 15 minutes, and sending again", null],
+  ["uploadheld", "an upload stopped until you act: a key refused or not saved, an EDDN message kind or this version refused", null],
   ["ring", "a scanned ring of a type ticked above; your record at a hotspot you mined before; a recap as you leave or dock", "find"],
   ["limpets", "no limpets as you undock a mining ship; while mining, limpets low, the hold nearly full and full, then where to sell", "alert"],
   ["prospect", "a prospected rock with your threshold of the minerals ticked above, and motherlodes", null],
@@ -3307,14 +3603,14 @@ const ALERT_NAMES = {discovery: "Targeting a system", jump: "FSD charging", arri
   riches: "Road to Riches, worlds, sweeps", trade: "Trade route", carriertrip: "Carrier trip", autotarget: "Auto-target",
   wrongtarget: "Not the next stop targeted", docking: "Docking pad and refusals", sell: "Selling", saleleft: "Data left after a sale",
   unsold: "Unsold data", firstsseen: "Firsts scanned by others", hull: "Hull, heat, interdiction", modules: "Module left off", suit: "Suit oxygen or health low", approach: "High gravity",
-  loss: "Ship lost", wanted: "Wanted", carrier: "Carrier", upkeep: "Carrier upkeep low", game: "Game start and quit", chat: "Players' chat", uploads: "Uploads failing", uploadheld: "Upload on hold",
+  loss: "Ship lost", wanted: "Wanted", carrier: "Carrier", carrierjump: "Carrier jump stages", upkeep: "Carrier upkeep low", game: "Game start and quit", chat: "Players' chat", uploads: "Uploads failing", uploadheld: "Upload on hold",
   ring: "Rings to mine", limpets: "Limpets and the hold", prospect: "Prospector call-out",
   prospectbest: "Best rock this stint", rigs: "Mining rigs", rigleash: "Rig too far", rigsout: "Rigs still out"};
 // a row's fine print, in the hover of its line (and found by Find a setting): what the line leaves out
 const ALERT_DETAILS = {discovery: "Upbeat if it is known but not fully scanned, a thud if it is visited or fully scanned. Never spoken: the arrival is.",
   arrival: "The streak lengths are under Risk and warnings. The region is said only when the arrival briefing, which opens with it, is not. The sound plays only to correct a targeting call that was wrong.",
   brief: "Said after the honk, or 12 s after arriving without one.",
-  phenomena: "As you arrive, the codex entries other commanders reported in the system (Canonn, [server] canonn_reports), leaving out the ones you have logged there; else your own record of sites you have not dropped at; else the FSS's first listing of them. Once a visit, and not once you have dropped at every site.",
+  phenomena: "As you arrive, the codex entries other commanders reported in the system (Canonn, [server] canonn_reports), leaving out the ones you have logged there; else your own record of sites you have not dropped at; else the FSS's first listing of them. Once a visit. Canonn's line is quiet once you have logged every entry it reports there; the other two once you have dropped at every site.",
   biopic: "Only with Settings → Screenshots → \"Also save tagged screenshots into your codex folders\" on, for a shot taken live (not one converted later). Said by the Exobiologist.",
   geopic: "Only with Settings → Screenshots → \"Also save tagged screenshots into your codex folders\" on, for a shot taken live (not one converted later). Said by the Science Officer.",
   honk: "Not spoken while the arrival briefing is.",
@@ -3330,6 +3626,7 @@ const ALERT_DETAILS = {discovery: "Upbeat if it is known but not fully scanned, 
   riches: "Road to Riches and the Earth-like, ammonia and terraformable world routes (Plot Route), and sweeps (plotted from ticks in Left behind, My firsts or Bookmarks: a sweep names no bodies); and route complete.",
   trade: "A trade route plotted in Plot Route; and route complete.",
   carriertrip: "Plot Route → Carrier: said once its cooldown should be over. The leg itself is said with its arrival.",
+  carrierjump: "Your fleet carrier's and, from an officer's journal, your squadron's. Counted from the booked departure (the game writes nothing in between): locked in 10 minutes before it, lockdown 3 minutes 20 before it, the cooldown over 5 minutes after it. On a carrier trip its own line says the cooldown is over. Spoken only: no notification until you tick it.",
   autotarget: "After a supercharge when auto-target is on, ▶ test now, Target next, a 🎯, the co-pilot button's tap.",
   wrongtarget: "The Highway, a survey or trade route: once per target, after the galaxy map closes. Never off the route, nor for a later stop of the route (the line shows it as stops ahead).",
   docking: "The pad is said every time and shown big on Now and in the overlay. A refusal is explained: no pad free, ship too big, access restricted, hostile, your offences (with the nearest Interstellar Factors), a fighter out.",
@@ -3359,7 +3656,7 @@ const ALERT_GROUPS = {discovery: "Jumps and arrivals", fss: "Exploring a system"
 const alertCfgBase = () => Object.assign({enabled: false}, Object.fromEntries(ALERTS.map(([k]) => [k, true])),
   // a notification on every jump (or scoop, or FSS) would be noise: these are spoken by default, not notified
   {jump: false, honk: false, brief: false, fss: false, mapped: false, scoop: false, scoopstop: false, supercharge: false, highway: false, autotarget: false, wrongtarget: false,
-   docking: false, sampling: false, approach: false, bodybrief: false, jumponium: false, rigs: false, rigsout: false, chat: false, pins: false, ring: false, limpets: false, prospect: false, prospectbest: false, uploadheld: false, upkeep: false});
+   docking: false, sampling: false, approach: false, bodybrief: false, jumponium: false, rigs: false, rigsout: false, chat: false, pins: false, ring: false, limpets: false, prospect: false, prospectbest: false, uploadheld: false, upkeep: false, carrierjump: false});
 const alertCfg = Object.assign(alertCfgBase(), store.get("alerts", {}));
 // off until you tick them (the whole row): the jumponium call-out, an upload on hold (its card is there anyway)
 const OFF_KINDS = {jumponium: false, uploadheld: false, upkeep: false};
@@ -3401,7 +3698,7 @@ function firstsSeenText(m, now = Date.now()) {
 }
 // The "mapped" call-out's words, from the facts alone (no personality lines): "A 2 mapped efficiently, 3.4M. Next:
 // biology on C 2, up to 19.0M." The efficiency is ProbesUsed against EfficiencyTarget; the value is the body's data
-// with its first bonuses and never the efficiency bonus (Outrider's estimates leave it out). Next is the suggested
+// with its first bonuses, and the efficiency bonus when it landed. Next is the suggested
 // order's first stop by your levels, the one Now shows.
 function mappedText(m) {
   const over = m.probes != null && m.target != null ? m.probes - m.target : null;
@@ -3469,7 +3766,8 @@ const piperSpeaks = t => !!(t && t.engine === "piper") && speechEngine() !== "br
 // the lines, but the PC running Outrider plays them and the alert sounds through its own player, so no click on
 // the page is needed. Whatever the server cannot play (no Piper voice, no player, another line playing, no
 // connection), this browser plays itself.
-const serverPlay = () => store.get("speakOnServer", false) === true;
+// (a tick from before Outrider moved off the game PC does not count: its box is hidden there)
+const serverPlay = () => store.get("speakOnServer", false) === true && !(data && data.game_pc === false);
 // ---- hush: the voice quiet for 10 or 30 minutes, or until the next jump (the ▾ beside 🗣, or the co-pilot button's
 // hold). The state is the server's (POST api/hush, back in the payload), so the button, a tablet and every window see
 // the same one, and the window that is speaking does the silencing. Danger lines (priority 0) and lines you ask for
@@ -3528,7 +3826,7 @@ function uncool(it) {
 // how long each sound plays before the voice starts (the fanfare's held chord runs to 1.7 s); others 900 ms
 const SOUND_LEAD = {fanfare: 1700, chime: 1000};
 // Is this alert kind switched on in this browser: any of its ticks in Settings → Alerts (notify with notifications on,
-// its sound, speak), whatever the 🗣 and 🔊 buttons or a hush say right now
+// its sound, speak), whatever the 🗣 and 🔔 buttons or a hush say right now
 const alertOn = kind => {
   const snd = (ALERTS.find(a => a[0] === kind) || [])[2];
   return !!((alertCfg.enabled && alertCfg[kind]) || ((snd || kind === "arrival") && alertSound[kind]) || (alertSpeak[kind] && !UNSPOKEN.has(kind)));
@@ -3603,7 +3901,8 @@ const speechPrio = (kind, tag) => DANGER.has(tag) || kind === "hull" || kind ===
   : kind === "chatter" || kind === "chat" ? 4   // space chatter (#15) and other players' chat (#17): after everything else
   : ["find", "signals", "codex", "phenomena", "ggg", "rare_star", "surface_site", "signal_poi", "bodybrief", "supercharge", "jumponium", "ring"].includes(kind) ? 3 : 2;
 // the queue without what went stale by `now` with the ship at `pos`
-const speechExpire = (items, now, pos) => items.filter(it => now - it.notBefore <= SPEECH_MAX_AGE
+const speechMaxAge = it => it.maxAge || SPEECH_MAX_AGE;
+const speechExpire = (items, now, pos) => items.filter(it => now - it.notBefore <= speechMaxAge(it)
   && (it.sys == null || it.sys === pos) && (!it.still || it.still()));
 // the index of the next line: the most urgent, then the oldest
 const speechPick = items => items.reduce((b, it, i) => b < 0 || it.prio < items[b].prio || (it.prio === items[b].prio && it.at < items[b].at) ? i : b, -1);
@@ -3619,10 +3918,11 @@ const spokenNumber = m => String(Math.round(Number(m) * 10) / 10);
 // so a carrier id ("K7F-3XZ") and a hand-named system ("Jaques") are left alone. outrider.speech.spoken_text has the twin.
 const PROC_NAME = /\b([A-Z])([A-Z])-([A-Z]) ([a-h])(\d+)(?:-(\d+))?\b/g;
 const procSpoken = (_, a, b, c, mass, n, m) => `${a} ${b} ${c}, ${mass} ${n}${m ? " " + m : ""}`;
+// 2.3M, 45k, 12.6B said in words, never in a fleet carrier's callsign (K7B-T3M was "K7 billion-T3 million")
+const AMOUNT = /(?<![A-Za-z\d.])(?<![A-Z\d]{3}-)(\d+(?:\.\d+)?)([MkB])\b(?!-[A-Z\d]{3}\b)/g, AMOUNT_WORDS = {M: "million", k: "thousand", B: "billion"};
 const spokenText = t => String(t).replace(/<[^>]+>/g, "").replace(/[⚠📖🚢💰🧬🏁🗺👣⛽🌋🪨✦★☆]/gu, "")
   .replace(/(?<![\d.])\d+\.\d+(?![\d.])/g, spokenNumber)
-  .replace(/(\d+(?:\.\d+)?)M\b/g, "$1 million").replace(/(\d+(?:\.\d+)?)k\b/g, "$1 thousand")
-  .replace(/(\d+(?:\.\d+)?)B\b/g, "$1 billion").replace(/\bcr\b/g, "credits").replace(/\s·\s/g, ", ")
+  .replace(AMOUNT, (_, n, unit) => `${n} ${AMOUNT_WORDS[unit]}`).replace(/\bcr\b/g, "credits").replace(/\s·\s/g, ", ")
   .replace(PROC_NAME, procSpoken).replace(/\s+/g, " ").trim();
 // Piper's audio plays through the AudioContext, which the browser keeps suspended until you click the page.
 // Wait up to a second for it to resume; if it will not, the line goes to the browser's own voice instead
@@ -3640,7 +3940,7 @@ async function runningAudio() {
 // `log` is the transcript entry alertOut made for it (a line spoken some other way gets its own). `piperOnly`: said in
 // Piper or not at all, never the browser's own voice (the co-pilot channel's lines: the author's choice).
 function speak(text, {delay = 0, kind = "manual", tag = null, still = null, voice = null, speaker = null, pace = 1, log = null, piperOnly = false,
-                      role = null, crew = null, private: priv = false} = {}) {
+                      role = null, crew = null, private: priv = false, maxAge = null} = {}) {
   const words = spokenText(text);
   const entry = log || logSpeech({kind, tag});
   if (words) entry.words = words;
@@ -3652,7 +3952,7 @@ function speak(text, {delay = 0, kind = "manual", tag = null, still = null, voic
   const prevLast = tag ? speechLast[tag] : undefined;
   if (tag) speechLast[tag] = now;
   // priv (#17): another player's chat: never in the voice's cache or the log on the PC (api/say ...&private=1)
-  const item = {words, kind, tag, still, voice, speaker, pace, piperOnly, priv, role: voice ? role : null, prio: speechPrio(kind, tag), at: now, notBefore: now + delay, prevLast,
+  const item = {words, kind, tag, still, maxAge, voice, speaker, pace, piperOnly, priv, role: voice ? role : null, prio: speechPrio(kind, tag), at: now, notBefore: now + delay, prevLast,
                 sys: SPEECH_SYS_BOUND.has(kind) && data && data.position ? posId() : null, log: entry};
   const before = speechItems;
   speechItems = speechAdd(speechItems, item);
@@ -3664,12 +3964,15 @@ function speak(text, {delay = 0, kind = "manual", tag = null, still = null, voic
 // The FSD is charging for a jump: whatever was queued or playing is about where you are leaving, so it goes
 // and the charging line takes its place. Danger lines stay (a low tank or an unscoopable target matters most
 // now), and so does anything asked for in this window (the ▶ try button).
-const speechForJump = items => items.filter(it => it.prio === 0 || it.kind === "manual");
+// A jumponium line raised in the last second stays too: the server sends the one no FSS debrief got to say with the
+// charge itself, and the jump line waits for the tunnel.
+const keptForJump = (it, now) => it.prio === 0 || it.kind === "manual" || (it.kind === "jumponium" && now - it.at < 1000);
+const speechForJump = (items, now = Date.now()) => items.filter(it => keptForJump(it, now));
 function clearForJump() {
   const before = speechItems;
   speechItems = speechForJump(speechItems);
   dropFates(before, speechItems, "dropped: the FSD charged for a jump");
-  if (speechNow && speechNow.prio !== 0 && speechNow.kind !== "manual") { setFate(speechPlaying, "cut short: the FSD charged"); speechNow.stop(); }
+  if (speechNow && !keptForJump(speechNow, Date.now())) { setFate(speechPlaying, "cut short: the FSD charged"); speechNow.stop(); }
 }
 // why this window says nothing: speech off, this screen set never to speak (Settings), or another window speaks
 const hushReason = () => !speechOn ? "speech off"
@@ -3709,7 +4012,7 @@ async function speechWorker() {
       // speechExpire stays pure (the smoke test calls it): what it took out is told apart here
       const before = speechItems, now = Date.now(), pos = posId();
       speechItems = speechExpire(speechItems, now, pos);
-      dropFates(before, speechItems, it => now - it.notBefore > SPEECH_MAX_AGE ? `dropped: waited over ${SPEECH_MAX_AGE / 1000} s`
+      dropFates(before, speechItems, it => now - it.notBefore > speechMaxAge(it) ? `dropped: waited over ${speechMaxAge(it) / 1000} s`
         : it.sys != null && it.sys !== pos ? "dropped: you left the system" : "dropped: no longer true");
       const i = speechPick(speechItems); if (i < 0) break;
       const wait = speechItems[i].notBefore - Date.now();
@@ -3750,7 +4053,7 @@ function nextLine() {
   return it ? {text: it.words, voice: it.voice || null, speaker: it.speaker ?? null, speed: lineSpeed(it), role: it.role || null, private: !!it.priv} : null;
 }
 async function sayNow(item) {
-  const cur = speechNow = {prio: item.prio, kind: item.kind, stopped: false, halt: null, stop() { this.stopped = true; if (this.halt) this.halt(); }};
+  const cur = speechNow = {prio: item.prio, kind: item.kind, at: item.at, stopped: false, halt: null, stop() { this.stopped = true; if (this.halt) this.halt(); }};
   try {
     const browserPick = speechEngine() === "browser";   // never Piper, on the PC or here
     const onPc = !browserPick && serverPlay();
@@ -3877,9 +4180,10 @@ const speechNames = () => String(store.get("speechNames", null) ?? (data && data
 const outVolume = () => { const raw = store.get("volume", null), v = Number(raw);
   return raw !== null && raw !== "" && isFinite(v) ? Math.min(1, Math.max(0, v / 100)) : 1; };
 const speechSpeed = () => Math.min(2, Math.max(0.5, Number(store.get("speechSpeed", null) ?? (data && data.defaults && data.defaults.speech_speed) ?? 1) || 1));
-// codex finds as a reason to stay (✦): per browser, else [defaults] codex_interesting, else on
+// codex finds as a reason to stay (✦): per browser, else [defaults] codex_interesting, else on; a desktop page shares
+// it (SHARED_LEVELS) with the tablets, the overlay and the voice's answers
 function codexNewCounts() {
-  return !!(store.get("codexNewCounts", null) ?? (data && data.defaults && data.defaults.codex_interesting) ?? true);
+  return !!(sharedLevel("codexNewCounts", () => store.get("codexNewCounts", null)) ?? (data && data.defaults && data.defaults.codex_interesting) ?? true);
 }
 // the "mapped" call-out after each planet's DSS mapping: off unless ticked ([defaults] speak_mapped, or per browser)
 const sayMapped = () => !!(store.get("sayMapped", null) ?? (data && data.defaults && data.defaults.speak_mapped) ?? false);
@@ -4006,8 +4310,12 @@ function line(key, vars = {}, plain = "") {
     store.set("speechHeard", recentLines);
   }
   lineStyle = style; lineKey = key; lineTemplate = pick;
-  return fillLine(pick, nameFor(all, style));
+  const said = fillLine(pick, nameFor(all, style));
+  return vars.count === 1 ? oneBody(said) : said;
 }
+// the lines count "{count} bodies": a system with one
+const oneBody = s => s.replace(/\b(a)ll 1 bodies\b/gi, (_, a) => a === "A" ? "The one body" : "the one body").replace(/\b1 bodies\b/g, "1 body")
+  .replace(/\b(one|1) body (are|match|fit|carry)\b/g, (_, n, v) => `${n} body ${{are: "is", match: "matches", fit: "fits", carry: "carries"}[v]}`);
 // The personality of the line line() picked last, and the voice it asks for: a style in speech.json may be
 // {label, voice, speed, speaker}, a Piper voice of its own (only if installed; it wins over the dialog's voice), one
 // person of a several-person voice (its own, else the main voice's) and a pace multiplying yours. A pick in Settings →
@@ -4254,30 +4562,88 @@ async function loadMining() {
   const v = data && data.mining_version;
   try {
     const r = await fetch("api/mining/hotspots");
-    if (r.ok) { MINING.d = await r.json(); MINING.v = v; miningRedraw(); }
+    // Sessions draws its own answer's copy: the same record (a mark made in another window)
+    if (r.ok) { MINING.d = await r.json(); MINING.v = v; if (CM.data.sessions) CM.data.sessions.hotspots = MINING.d; miningRedraw(); }
   } catch {} finally { MINING.busy = false; }
 }
 const miningMaybeLoad = () => { if (data && data.mining_version != null && data.mining_version !== MINING.v) loadMining(); };
 function miningRedraw() {
   if (view === "here" && hereData) renderHere();
   if (view === "cmdr" && CM.tab === "sessions" && CM.data.sessions) cmdrDrawBody();
+  if (view === "search" && search) renderSearch();
 }
+// your word on a trip's hotspot or a note on one (POST api/mining/hotspots); the answer is the record as it is now
+async function miningPost(body) {
+  try {
+    const r = await fetch("api/mining/hotspots", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const got = await r.json();
+    if (!r.ok) throw new Error(got.error || `HTTP ${r.status}`);
+    MINING.d = got;
+    if (CM.data.sessions) { CM.data.sessions.hotspots = got; if (view === "cmdr" && CM.tab === "sessions") loadCmdr(true); else delete CM.key.sessions; }
+    miningRedraw();
+    return true;
+  } catch (e) { toast(uiText("syncMining.notSaved", "Not saved: {reason}", {reason: e.message}), 4000); return false; }
+}
+// a hotspot's own mineral in its rocks (the share in each rock not mined before, 0 without it): how many had it, the
+// average of those, and per rock over them all, the figure to compare hotspots by. few: too few rocks to go by
+const ROCKS_FEW = 30;
+function rockStats(rocks) {
+  const n = (rocks || []).length, got = (rocks || []).filter(v => v > 0), sum = got.reduce((a, v) => a + v, 0);
+  return {rocks: n, found: got.length, pct: n ? Math.round(got.length * 100 / n) : null,
+          avg: got.length ? sum / got.length : null, per: n ? sum / n : null, few: n < ROCKS_FEW};
+}
+const groupRocks = g => (g.trips || []).flatMap(t => t.rocks || []);
+const pc0 = v => v == null ? "" : `${Math.round(v)} %`;
 // a hotspot group's figures against your call-out: hits among the rocks not mined before (null with no mineral
 // ticked), the best ship's t/h (a minute of mining at least), cr/h at what your ore sold for (partial: some of its
 // minerals never sold, so not priced)
 function hotspotStats(g, cfg = miningCfg(), d = MINING.d) {
   const rated = (g.prospects || []).filter(p => p[1]);
-  const hits = cfg.minerals.length ? rated.filter(p => prospectHit(p[0], cfg)).length : null;
+  // mined for its cores: the call-out's percentages say nothing of it
+  const cored = coreOnly(g.hotspot || g.guess, d) && [g, ...(g.trips || [])].some(t => (t.cores || []).some(c => c[1]));
+  const hits = cfg.minerals.length && !cored ? rated.filter(p => prospectHit(p[0], cfg)).length : null;
   const best = (g.ships || []).find(s => s.seconds >= 60 && s.tons > 0) || null;
   const per = (d && d.per_ton) || {};
   let cr = 0, pricedT = 0;
   for (const [k, t] of Object.entries(g.refined || {})) if (per[k]) { cr += t * per[k]; pricedT += t; }
-  return {rated: rated.length, hits, rate: hits != null && rated.length ? Math.round(hits * 100 / rated.length) : null,
+  return {rated: rated.length, cored, hits, rate: hits != null && rated.length ? Math.round(hits * 100 / rated.length) : null,
           best, tph: best ? best.tons * 3600 / best.seconds : null,
           crh: g.seconds >= 60 && pricedT ? cr * 3600 / g.seconds : null, partial: pricedT > 0 && pricedT < g.tons};
 }
-const hotspotName = (g, d = MINING.d) => g.hotspot ? ((d && d.names && d.names[g.hotspot]) || PROSPECT_NAMES[g.hotspot] || g.hotspot)
-  : g.hotspot === "" ? "no hotspot" : "hotspot not known";
+// a hotspot's cores (each trip's `cores`: [mineral, cracked, tons]): found, cracked, tons, tons a core, cracked an hour (the
+// figure to compare by), prospector limpets for each found, and [mineral, cracked, tons] by mineral. Time and limpets are those
+// of the trips a core was cracked in, and of the trips that brought nothing at a hotspot only cores give (the search costs
+// too); a trip of laser tons alone says nothing about cores. null with none found. few: too few to go by
+const CORES_FEW = 5;
+const coreOnly = (k, d = MINING.d) => !!k && ((d && d.core_only) || []).includes(k);
+function coreStats(trips, mineral, d = MINING.d) {
+  const all = (trips || []).flatMap(t => t.cores || []), open = all.filter(c => c[1]);
+  if (!all.length) return null;
+  const on = trips.filter(t => (t.cores || []).some(c => c[1]) || (coreOnly(mineral, d) && !t.tons));
+  const sum = (l, f) => l.reduce((a, x) => a + (f(x) || 0), 0), secs = sum(on, t => t.seconds), tons = sum(open, c => c[2]);
+  const limpets = sum(on, t => t.prospectors), found = sum(on, t => (t.cores || []).length), by = {};
+  // the rocks not mined before of those trips (a session's hotspot has them as prospects): how many were cores, tons over them all
+  const rocks = Math.max(found, sum(on, t => t.rated != null ? t.rated : (t.prospects || []).filter(p => p[1]).length));
+  for (const [m, , t] of open) { const x = by[m || ""] = by[m || ""] || [0, 0]; x[0]++; x[1] += t; }
+  return {found: all.length, cracked: open.length, tons, had: found, rocks, pct: rocks ? Math.round(found * 100 / rocks) : null, per: rocks ? tons / rocks : null, each: open.length ? tons / open.length : null, secs,
+          perH: open.length && secs >= 60 ? open.length * 3600 / secs : null, limpets: limpets && found ? limpets / found : null,
+          by: Object.entries(by).map(([m, [n, t]]) => [m, n, t]).sort((a, b) => b[1] - a[1] || b[2] - a[2]), few: open.length < CORES_FEW};
+}
+const coresWord = n => uiText("syncMining.cores", "{n} core{plural}", {n, plural: n === 1 ? "" : "s"});
+// "cores 8/71 (11 %) · avg 16 t · 5.6/h", as a laser run's "Platinum 52/99 (53 %) · avg 29 %"; "5 cores" with none cracked
+const coresText = c => !c ? "" : !c.cracked ? coresWord(c.found) : uiText("syncMining.coreStats", "cores {found}/{total} ({pct} %){opened} · avg {avg} t", {found: c.had, total: c.rocks, pct: c.pct, opened: c.cracked < c.had ? uiText("syncMining.cracked", ", {count} cracked", {count: c.cracked}) : "", avg: Math.round(c.each)}) +
+  (c.perH != null ? ` · ${c.perH.toFixed(1)}/h` : "");
+const coresTitle = (c, d = MINING.d) => uiText("syncMining.coreCount", "{count} found, {opened} cracked", {count: coresWord(c.found), opened: c.cracked}) + (c.cracked ? uiText("syncMining.total", ": {tons} t, {avg} t a core", {tons: c.tons, avg: c.each.toFixed(1)}) : "") +
+  (c.rocks ? uiText("syncMining.share", "\n{n} of {total} rocks not mined before were cores ({pct} %); {avg} t of core for each of those rocks", {n: c.had, total: c.rocks, pct: c.pct, avg: c.per.toFixed(1)}) : "") +
+  (c.perH != null ? uiText("syncMining.hour", "\n{rate} cracked an hour", {rate: c.perH.toFixed(1)}) : "") + (c.limpets != null ? uiText("syncMining.limpet", "\n{n} prospector limpets for each core found", {n: c.limpets.toFixed(1)}) : "") +
+  c.by.map(([m, n, t]) => `\n${m ? mineralWord(m, d) : uiText("syncMining.unknown", "mineral not known")}: ${coresWord(n)}, ${t} t`).join("") + (c.few ? uiText("syncMining.few", "\nfewer than {n} cores: not much to go by yet", {n: CORES_FEW}) : "");
+const mineralSource = (k, d = MINING.d) => (d && d.names && d.names[k]) || PROSPECT_NAMES[k] || k;
+const mineralWord = (k, d = MINING.d) => commodityLabel(mineralSource(k, d), k);
+// how many hotspots of a group's mineral its ring has, as your DSS counted them (0 when it did not)
+const ringSpots = (g, d = MINING.d) => ((d && d.spots && d.spots[`${g.system}|${g.ring_full}`]) || {})[g.hotspot] || 0;
+// "Platinum", "Platinum 2" (which of the ring's, as you marked it), "Platinum, not marked" when it has several
+const hotspotName = (g, d = MINING.d, spoken = false) => g.hotspot ? (spoken ? mineralSource(g.hotspot, d) : mineralWord(g.hotspot, d)) + (g.spot ? ` ${g.spot}` : ringSpots(g, d) > 1 ? (spoken ? ", not marked" : uiText("syncMining.unmarked", ", not marked")) : "")
+  : spoken ? (g.hotspot === "" ? "no hotspot" : "hotspot not known") : g.hotspot === "" ? uiText("syncMining.none", "no hotspot") : uiText("syncMining.hotUnknown", "hotspot not known");
 // a hotspot group as it was before its stint under way began at `start` (the review's #9: the record said as you drop in
 // leaves out the stint just opened, whether or not MINING.d has caught up with it yet). An older open stint in it is
 // closed by now (review 8: MINING.d not reloaded since): kept when it held anything, taken off when empty (the server
@@ -4287,6 +4653,7 @@ function hotspotBefore(g, start) {
   if (!os) return g;
   if (os.start !== start && (os.tons || os.prospects || os.cracked || Object.keys(os.refined || {}).length))
     return {...g, open: false, open_stint: null};
+  const trips = (g.trips || []).filter(t => t.start !== os.start);
   const refined = {...(g.refined || {})};
   for (const [k, t] of Object.entries(os.refined || {})) refined[k] = (refined[k] || 0) - t;
   const tph = s => s.seconds ? s.tons / s.seconds : 0;
@@ -4294,7 +4661,23 @@ function hotspotBefore(g, start) {
     .filter(s => s.seconds > 0 || s.tons > 0).sort((a, b) => tph(b) - tph(a));
   const ps = g.prospects || [];
   return {...g, stints: g.stints - 1, tons: g.tons - os.tons, seconds: g.seconds - os.seconds, refined, ships,
-          prospects: ps.slice(0, Math.max(0, ps.length - os.prospects)), open: false, open_stint: null};
+          prospects: ps.slice(0, Math.max(0, ps.length - os.prospects)), trips, open: false, open_stint: null};
+}
+// a ring's hotspots of one mineral as one record (which of them you dropped on is not known until you say), the one with
+// the stint under way last: hotspotBefore takes it off the end
+function hotspotsMerged(gs) {
+  if (gs.length < 2) return gs[0];
+  const order = [...gs].sort((a, b) => !!a.open_stint - !!b.open_stint), last = order[order.length - 1], out = {...last, spot: null, note: null};
+  for (const k of ["stints", "tons", "seconds"]) out[k] = order.reduce((n, g) => n + (g[k] || 0), 0);
+  out.prospects = order.flatMap(g => g.prospects || []); out.trips = order.flatMap(g => g.trips || []);
+  out.last_end = order.map(g => g.last_end).filter(Boolean).sort().pop() || null;
+  out.refined = {}; const ships = new Map();
+  for (const g of order) {
+    for (const [k, t] of Object.entries(g.refined || {})) out.refined[k] = (out.refined[k] || 0) + t;
+    for (const s of g.ships || []) { const x = ships.get(s.id); ships.set(s.id, x ? {...x, tons: x.tons + s.tons, seconds: x.seconds + s.seconds} : {...s}); }
+  }
+  out.ships = [...ships.values()].sort((a, b) => (b.seconds ? b.tons / b.seconds : 0) - (a.seconds ? a.tons / a.seconds : 0));
+  return out;
 }
 // "1 h 20 min ago", "35 min ago", "on 2026-10-12" (past two days)
 const hotspotAgo = ts => {
@@ -4302,22 +4685,24 @@ const hotspotAgo = ts => {
   if (!isFinite(s)) return "";
   // whole minutes first, then hours (review 8: "1 h 60 min ago" at the rounding edge)
   const mins = Math.max(1, Math.round(s / 60));
-  if (mins < 60) return `${mins} min ago`;
-  if (s < 172800) { const h = Math.floor(mins / 60), m = mins % 60; return `${h} h${m ? ` ${m} min` : ""} ago`; }
-  return `on ${String(ts).slice(0, 10)}`;
+  if (mins < 60) return uiText("syncMining.ago", "{n} min ago", {n: mins});
+  if (s < 172800) { const h = Math.floor(mins / 60), m = mins % 60; return uiText("syncMining.hours", "{h} h{mins} ago", {h, mins: m ? uiText("syncMining.minutes", " {n} min", {n: m}) : ""}); }
+  return uiText("syncMining.date", "on {date}", {date: String(ts).slice(0, 10)});
 };
 // the moment hotspot_drop: "⛏ Alexandrite hotspot · you, 3 stints · 38 t/h · 41 % hits · last here 1 h 20 min ago",
 // said in plain words; nothing at a hotspot you have never mined (alerts are for the out of the ordinary)
 function hotspotDropOut(m) {
-  const g = ((MINING.d && MINING.d.hotspots) || []).find(x => x.system === m.system && x.ring === m.ring && x.hotspot === m.hotspot);
+  const g = hotspotsMerged(((MINING.d && MINING.d.hotspots) || []).filter(x => x.system === m.system && x.ring === m.ring && x.hotspot === m.hotspot));
   const b = g && hotspotBefore(g, m.start);
   if (!b || !b.stints) return;
-  const s = hotspotStats(b), name = m.name || hotspotName(b);
-  const bits = [`${b.stints} stint${b.stints === 1 ? "" : "s"}`, s.tph != null && `${Math.round(s.tph)} t/h`,
-                s.rate != null && `${s.rate} % hits`, b.last_end && `last here ${hotspotAgo(b.last_end)}`].filter(Boolean);
-  alertOut("ring", `⛏ ${name} hotspot`, `you, ${bits.join(" · ")}`, {tag: "hotspot_drop",
+  const s = hotspotStats(b), name = m.name || hotspotName(b, MINING.d, true), r = rockStats(groupRocks(b)), c = coreStats(b.trips, b.hotspot);
+  const bits = [uiText("syncMining.times", "{n} stint{plural}", {n: b.stints, plural: b.stints === 1 ? "" : "s"}), s.tph != null && `${Math.round(s.tph)} t/h`,
+                s.rate != null && uiText("syncMining.hitRate", "{rate} % hits", {rate: s.rate}), r.rocks && uiText("syncMining.found", "found {pct} %", {pct: r.pct}), r.rocks && uiText("syncMining.per", "{per} per rock", {per: pc0(r.per)}),
+                c && c.perH != null && uiText("syncMining.coresH", "{n} cores/h, {each} t each", {n: c.perH.toFixed(1), each: Math.round(c.each)}), b.last_end && uiText("syncMining.last", "last here {when}", {when: hotspotAgo(b.last_end)})].filter(Boolean);
+  alertOut("ring", uiText("syncMining.alert", "⛏ {name} hotspot", {name: m.name ? commodityLabel(m.name, m.hotspot) : hotspotName(b)}), uiText("syncMining.you", "you, {summary}", {summary: bits.join(" · ")}), {tag: "hotspot_drop",
     say: () => `${name} hotspot: you've mined here ${b.stints === 1 ? "once" : `${b.stints} times`}` +
-      (s.tph != null ? `, ${Math.round(s.tph)} tons an hour` : "") + (s.rate != null ? `, ${s.rate} percent hits` : "") + "."});
+      (s.tph != null ? `, ${Math.round(s.tph)} tons an hour` : "") + (s.rate != null ? `, ${s.rate} percent hits` : "") +
+      (c && c.perH >= 1 ? `, ${Math.round(c.perH)} core${Math.round(c.perH) === 1 ? "" : "s"} an hour` : "") + "."});
 }
 // Now's mining line: this stint's untouched rocks that passed your call-out, " · hits 3/8" (the review's #9; nothing with
 // no mineral ticked, or before a rated rock)
@@ -4326,16 +4711,108 @@ function miningHitsNow(ml) {
   if (!ml || !cfg.minerals.length) return "";
   const g = ((MINING.d && MINING.d.hotspots) || []).find(x => x.system === ml.system && x.open_stint && x.open_stint.start === ml.start);
   const n = g ? g.open_stint.prospects : 0, rated = n ? g.prospects.slice(-n).filter(p => p[1]) : [];
-  if (!rated.length) return "";
+  if (!rated.length || hotspotStats(g).cored) return "";
   return ` · <span title="${uiText("web.this-stint-s-untouched-rocks-that-passed", "this stint's untouched rocks that passed your prospector call-out (Settings → Mining)")}">${uiText("web.hits-hits-total", "hits {hits}/{total}", {hits: String(rated.filter(p => prospectHit(p[0], cfg)).length), total: String(rated.length)})}</span>`;
 }
-// "Alexandrite: 3 stints · 38 t/h · 41 % hits" (Here's ring hover and body card)
-function hotspotLine(g) {
-  const s = hotspotStats(g), n = g.stints;
-  return `${hotspotName(g)}: ${n} stint${n === 1 ? "" : "s"}` + (s.tph != null ? ` · ${Math.round(s.tph)} t/h` : "") +
-    (s.rate != null ? ` · ${s.rate} % hits` : "");
+// Now's "Platinum: 1 | 2" at a ring with several hotspots of the one you dropped on: which it is, as only you can say (a
+// click on the one lit takes it back); each one's hover has your note on it
+function spotPickHtml(ml) {
+  if (!ml || !(ml.spots > 1) || !ml.hotspot) return "";
+  const btn = n => { const note = (ml.spot_notes || {})[n];
+    return `<button type="button" class="mini${ml.spot === n ? " on" : ""}" data-minespot="${n}" aria-pressed="${ml.spot === n}" title="${esc(
+      uiText("syncMining.choose", "this ring has {n} {name} hotspots and the game names them alike: say which one you are at", {n: ml.spots, name: commodityLabel(ml.hotspot_name, ml.hotspot)}) + (note ? `\n${n}: ${note}` : ""))}">${n}</button>`; };
+  return ` · <span class="spotpick">${esc(commodityLabel(ml.hotspot_name, ml.hotspot))}: ${Array.from({length: ml.spots}, (_, i) => btn(i + 1)).join(" ")}</span>`;
 }
-// your record of the rings of body `b` in system `sys` (an id64 string): {ring short name: [groups]}
+// ...and your note on the hotspot, written here too (the author, 2026-12-25: a tablet has no hover): "“far side” ✎", a
+// field while you write (mineNote: what it is about, kept if the ring is left meanwhile). Several alike: 1 | 2 first
+let mineNote = null;   // {key, body: the POST's, text, was}
+const mineNoteKey = ml => [ml.start, ml.hotspot, ml.spot || 0].join("|");
+function mineNoteHtml(ml) {
+  if (!ml || !ml.hotspot || !ml.ring_full) return "";
+  if (mineNote && mineNote.key === mineNoteKey(ml)) return ` · <span class="minenote"><input type="text" class="minenote" data-minenote maxlength="200" enterkeyhint="done" aria-label="${uiText("syncMining.note", "note on this hotspot")}" ` +
+    `value="${esc(mineNote.text)}" placeholder="${uiText("syncMining.note", "note on this hotspot")}"> <button type="button" class="mini" data-minesave title="${uiText("syncMining.save", "save")}" aria-label="${uiText("syncMining.save", "save")}">✓</button> ` +
+    `<button type="button" class="mini" data-minecancel title="${uiText("syncMining.undo", "leave it as it was")}" aria-label="${uiText("syncMining.cancel", "cancel")}">✕</button></span>`;
+  const note = (ml.spot_notes || {})[ml.spot || 0] || "";
+  return ` · <span class="minenote">${note ? `<span class="unk" title="${esc(note)}">“${esc(note.length > 80 ? note.slice(0, 79) + "…" : note)}”</span> ` : ""}` +
+    `<button type="button" class="mini" data-mineedit title="${note ? uiText("syncMining.change", "change your note on this hotspot (also in CMDR → Sessions)") : uiText("syncMining.add", "add a note on this hotspot (also in CMDR → Sessions)")}">✎${note ? "" : uiText("syncMining.edit", " note")}</button></span>`;
+}
+document.addEventListener("click", e => {
+  const ml = data && data.mining_live;
+  if (!ml || !(e.target.closest && e.target.closest("[data-mineedit]"))) return;
+  e.stopPropagation();
+  if (ml.spots > 1 && !ml.spot) { toast(uiText("syncMining.specify", "Say which {name} hotspot this is first: tap its number", {name: commodityLabel(ml.hotspot_name, ml.hotspot)}), 4000); return; }
+  const was = (ml.spot_notes || {})[ml.spot || 0] || "";
+  mineNote = {key: mineNoteKey(ml), text: was, was, low: innerHeight, body: {action: "note", system: ml.system, ring: ml.ring_full, hotspot: ml.hotspot, spot: ml.spot || null}};
+  renderNow();
+  const f = mineField();
+  if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+});
+document.addEventListener("keydown", e => {
+  if (!mineNote || !e.target.matches || !e.target.matches("[data-minenote]")) return;
+  if (e.key === "Escape") { e.target.value = mineNote.was; e.stopPropagation(); }
+  if (e.key === "Escape" || e.key === "Enter") e.target.blur();
+});
+// left (Enter, a tap elsewhere, ✓): saved when it changed. The line is drawn again a moment later, so that the tap that
+// left it still finds its button
+const mineField = () => document.querySelector("#nowBody [data-minenote]");
+async function mineNoteSave() {
+  const n = mineNote, f = mineField();
+  if (!n || !f || n.busy) return;
+  n.busy = true;
+  const note = n.text = f.value.trim().replace(/\s+/g, " ");
+  const wait = new Promise(r => setTimeout(r, 300)), ok = note === n.was || await miningPost({...n.body, note});
+  const ml = data && data.mining_live;
+  if (ok && note !== n.was) {
+    if (ml && ml.system === n.body.system && ml.ring_full === n.body.ring && ml.hotspot === n.body.hotspot)
+      data.mining_live = {...ml, spot_notes: {...ml.spot_notes, [n.body.spot || 0]: note}};
+    n.was = note;
+  }
+  await wait;
+  n.busy = false;
+  if (mineNote !== n || (mineField() && mineField() === document.activeElement)) return;   // closed, or back in it meanwhile
+  if (ok) mineNote = null;   // not saved (toasted): the field stays with your words, ✓ tries again
+  if (view === "now") renderNow();
+}
+document.addEventListener("focusout", e => { if (mineNote && e.target.matches && e.target.matches("[data-minenote]")) mineNoteSave(); });
+// ✕ puts the old words back before the tap leaves the field, so nothing is saved
+document.addEventListener("pointerdown", e => {
+  if (mineNote && mineField() && e.target.closest && e.target.closest("[data-minecancel]")) mineField().value = mineNote.was;
+}, true);
+document.addEventListener("click", e => {
+  if (!mineNote || !e.target.closest) return;
+  if (e.target.closest("[data-minecancel]")) { mineNote = null; renderNow(); }
+  else if (e.target.closest("[data-minesave]")) { if (mineField() === document.activeElement) mineField().blur(); else mineNoteSave(); }
+});
+// Android's Back closes the keyboard and leaves the field focused (its page grows back), as does leaving the app: saved then
+const mineNoteLeave = () => { const f = mineField(); if (mineNote && f && f === document.activeElement) f.blur(); };
+addEventListener("resize", () => {
+  if (!mineNote) return;
+  mineNote.low = Math.min(mineNote.low, innerHeight);
+  if (innerHeight > mineNote.low + 120) mineNoteLeave();
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) mineNoteLeave(); });
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-minespot]"), ml = data && data.mining_live;
+  if (!b || !ml) return;
+  e.stopPropagation();
+  const n = +b.dataset.minespot, spot = ml.spot === n ? null : n;
+  miningPost({action: "trip", system: ml.system, start: ml.start, hotspot: ml.hotspot, spot}).then(ok => {
+    if (ok && data.mining_live && data.mining_live.start === ml.start) { data.mining_live = {...data.mining_live, spot}; if (view === "now") renderNow(); } });
+});
+// "Platinum: 3 stints · 38 t/h · 41 % hits · found 53 %, avg 29 % · 15 % per rock" (Here's ring hover and body card); a guessed
+// hotspot has no figures of its mineral here
+function hotspotLine(g) {
+  const s = hotspotStats(g), n = g.stints, r = rockStats(g.hotspot ? groupRocks(g) : []), c = coreStats(g.trips, g.hotspot);
+  return uiText("syncMining.stints", "{name}: {n} stint{plural}", {name: hotspotName(g), n, plural: n === 1 ? "" : "s"}) + (s.tph != null ? ` · ${Math.round(s.tph)} t/h` : "") +
+    (s.rate != null ? uiText("syncMining.rate", " · {rate} % hits", {rate: s.rate}) : "") + (r.rocks ? uiText("syncMining.stats", " · found {pct} %, avg {avg} · {per} per rock{few}", {pct: r.pct, avg: pc0(r.avg) || "0 %", per: pc0(r.per), few: r.few ? uiText("syncMining.sample", " ({n} rocks)", {n: r.rocks}) : ""}) : "") +
+    (c ? ` · ${coresText(c)}` : "") +
+    (g.note ? ` · “${g.note}”` : "");
+}
+// your records of a ring by its full or short name in system `sys`, the known hotspots only (of `minerals`, when given)
+const ringGroups = (sys, ring, minerals = null) => ((MINING.d && MINING.d.hotspots) || []).filter(g => g.hotspot && g.system === String(sys) &&
+  (g.ring === ring || g.ring_full === ring) && (!minerals || minerals.includes(g.hotspot)));
+// your record of the rings of body `b` in system `sys` (an id64 string): {ring short name: [groups]}; the trips whose
+// hotspot is not known are one group, whatever each refined the most
 function ringRecord(b, sys) {
   const out = {};
   for (const g of (MINING.d && MINING.d.hotspots) || []) {
@@ -4345,6 +4822,10 @@ function ringRecord(b, sys) {
     const lone = !!hereData && b.name === hereData.name;
     for (const r of b.ring_details || [])
       if (g.ring === `${b.name} ${r.name}` || (lone && g.ring === r.name)) (out[r.name] = out[r.name] || []).push(g);
+  }
+  for (const [ring, gs] of Object.entries(out)) {
+    const guessed = gs.filter(g => g.hotspot == null);
+    if (guessed.length > 1) out[ring] = [...gs.filter(g => g.hotspot != null), {...hotspotsMerged(guessed), guess: null}];
   }
   return out;
 }
@@ -4432,7 +4913,7 @@ async function holdFullSell(m, ask = null) {
   }
   alertOut("limpets", best ? `Sell ${name}: ${best.station}, ${best.system}` : `Unload ${name}: your carrier`, shown.join(" · "),
            {tag: "hold_full_sell", say: said.join(" ")});
-  if (best) holdSellSaid = posId();   // S21: the recap's follow-up does not say a price again in this system
+  if (best) holdSellSaid = visitKey();   // S21: the recap's follow-up does not say a price again in this system
 }
 // ---- round 10's S21: a mining recap as you leave the system or dock (the server's mining_recap moment: the ring's
 // stints since you arrived, MINING_RECAP_MIN_T tons at least), under the ring row, in plain words: "4 B Ring: 86 tons in
@@ -4441,7 +4922,8 @@ async function holdFullSell(m, ask = null) {
 // slow (RECAP_SELL_WAIT_MS) or off, or once you have left the system. The card (never the voice) adds the best untouched
 // rock prospected (the moment's `best` [id, name, %], plan 2026-11-06 part 3): "best rock: Platinum 38 %" ----
 const RECAP_SELL_WAIT_MS = 15000;
-let holdSellSaid = null;   // the system (posId) the hold-full line last named a place to sell in
+let holdSellSaid = null;   // the visit (visitKey) the hold-full line last named a place to sell in
+const visitKey = () => data && data.position ? `${posId()}|${data.position.ts || ""}` : null;   // this stay in this system
 // "45 minutes", "an hour", "an hour and ten", "2 hours and five", "an hour and 35"
 function recapDuration(secs) {
   const mins = Math.max(1, Math.round((secs || 0) / 60));
@@ -4451,17 +4933,19 @@ function recapDuration(secs) {
 }
 function miningRecapText(m) {
   const rate = m.seconds >= 60 ? Math.round(m.tons * 3600 / m.seconds) : null, n = m.motherlodes || 0;
-  const lodes = n ? (n === 1 ? "a motherlode" : `${n} motherlodes`) : "";
+  const c = m.cracked || 0, each = c ? Math.round((m.core_tons || 0) / c) : 0;   // cores cracked: what they gave, not what was seen
+  const lodes = c ? `${coresWord(c)}${each ? `, ${m.core_tons} t${c > 1 ? uiText("syncMining.each", ", {each} a core", {each}) : ""}` : ""}` : n ? (n === 1 ? "a motherlode" : `${n} motherlodes`) : "";
+  const lodesSaid = c ? `${c === 1 ? "a core" : `${c} cores`}${each ? (c > 1 ? `, ${each} tons a core` : ` of ${each} tons`) : ""}` : lodes;
   const all = Math.round((m.seconds || 0) / 60), h = Math.floor(all / 60), min = all % 60;   // whole minutes first: never "1 h 60"
-  return {title: `⛏ ${m.ring}: ${m.tons} t in ${h ? `${h} h ${String(min).padStart(2, "0")}` : `${Math.max(1, min)} min`}`,
-          body: [rate != null && `${rate} t/h`, lodes, `${m.stints} stint${m.stints === 1 ? "" : "s"}`,
-                 Array.isArray(m.best) && m.best[2] > 0 && `best rock: ${m.best[1] || m.best[0]} ${Math.round(m.best[2])} %`].filter(Boolean).join(" · "),
-          say: `${m.ring}: ${m.tons} tons in ${recapDuration(m.seconds)}` + (rate != null ? `, ${rate} an hour` : "") + (lodes ? `, ${lodes}` : "") + "."};
+  return {title: uiText("syncMining.recap", "⛏ {ring}: {tons} t in {duration}", {ring: m.ring, tons: m.tons, duration: h ? `${h} h ${String(min).padStart(2, "0")}` : `${Math.max(1, min)} min`}),
+          body: [rate != null && `${rate} t/h`, c || !n ? lodes : uiText("syncMining.lodes", "{label}", {label: lodes, n}), uiText("syncMining.times", "{n} stint{plural}", {n: m.stints, plural: m.stints === 1 ? "" : "s"}),
+                 Array.isArray(m.best) && m.best[2] > 0 && uiText("syncMining.best", "best rock: {name} {pct} %", {name: commodityLabel(m.best[1] || m.best[0], m.best[0]), pct: Math.round(m.best[2])})].filter(Boolean).join(" · "),
+          say: `${m.ring}: ${m.tons} tons in ${recapDuration(m.seconds)}` + (rate != null ? `, ${rate} an hour` : "") + (lodesSaid ? `, ${lodesSaid}` : "") + "."};
 }
 async function miningRecapOut(m, ask = null) {
   const t = miningRecapText(m);
   alertOut("ring", t.title, t.body, {tag: "mining_recap", say: t.say});
-  if (m.how !== "dock" || !Array.isArray(m.top) || (holdSellSaid != null && String(holdSellSaid) === m.system)) return;
+  if (m.how !== "dock" || !Array.isArray(m.top) || (holdSellSaid != null && holdSellSaid === visitKey())) return;
   const [id, name, tons] = m.top;
   ask = ask || ((within, sort, carriers) => holdSellAsk(id, tons, within, sort, carriers));
   const rows = await Promise.race([ask(100, "price", false), new Promise(r => setTimeout(() => r(null), RECAP_SELL_WAIT_MS))]);
@@ -4694,8 +5178,9 @@ function wrongSuitText(m) {
 function leftBodyText(m) {
   const parts = Object.entries(m.partial || {}).map(([g, n]) => `${g} ${n} of 3`);
   if (m.touched) {
+    const small = bioSmallHere(m);
     for (const u of m.untouched || [])
-      if (u.value == null || u.value >= bioMinNow()) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
+      if (!small(u)) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
     if (m.unidentified) parts.push(`${m.unidentified} signal${m.unidentified === 1 ? "" : "s"} not identified`);
   }
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}` : parts[0] || "";
@@ -4703,13 +5188,41 @@ function leftBodyText(m) {
 // what is still worth sampling on a body after a species is done: "" only when nothing at all is left (with only
 // genera under your bio threshold left: "only 1 small one", so the line never says the body is finished);
 // signals no DSS has named (unidentified) are always left, whatever they turn out to be
-function bioLeftText(m) {
+// a species not started that is "small": priced under speciesLevel() and not new to your codex while codex finds count
+// (review round 13 D: bioCounting's rule; the moment's untouched carry codex_new / codex_galaxy). `f`: the body's
+// first-footfall factor (the moment's `factor`), the value judged with it when first footfall counts (issue #34)
+const bioSmall = (u, f = 1) => !u.started && u.value != null && u.value * ffFactor(f) < speciesLevel() && !(codexNewCounts() && (u.codex_new || u.codex_galaxy));
+// the same for a moment's body (its untouched, partial, factor), as a test for one species. With a species minimum set, what
+// is left must also add up to the body minimum, as Here and the leaving warnings judge it (worthLeavingFor): else every
+// priced one is small. Not with a run under way or a codex find there: you would stop at that body anyway.
+// (the author, 2026-12-24: "Bacterium untouched, up to 5.0M" with 2M and 10M set, first footfall counted)
+function bioSmallHere(m) {
+  const kept = (m.untouched || []).filter(u => !bioSmall(u, m.factor));
+  const under = !!bioSpeciesMinNow() && !Object.keys(m.partial || {}).length
+    && !(codexNewCounts() && kept.some(u => u.codex_new || u.codex_galaxy))
+    && kept.reduce((n, u) => n + (u.value || 0), 0) * ffFactor(m.factor) < bioMinNow();
+  return u => bioSmall(u, m.factor) || (under && !u.started && u.value != null);
+}
+function bioLeftParts(m) {
+  const isSmall = bioSmallHere(m);
   const all = [...Object.keys(m.partial || {}).map(g => ({genus: g, value: null, started: true})), ...(m.untouched || [])];
-  const big = all.filter(u => u.started || u.value == null || u.value >= bioMinNow()), small = all.length - big.length;
+  const big = all.filter(u => !isSmall(u)), smalls = all.filter(isSmall), small = smalls.length;
   const names = big.map(u => u.genus);
   if (m.unidentified > 0) names.push(`${m.unidentified} more signal${m.unidentified === 1 ? "" : "s"} not identified`);
-  if (!names.length) return small ? `only ${small} small one${small === 1 ? "" : "s"}` : "";
-  return andList(names) + (small ? `, plus ${small} small one${small === 1 ? "" : "s"}` : "");
+  return {names, small: small ? `${small} small one${small === 1 ? "" : "s"}` : "", smallSum: smalls.reduce((n, u) => n + u.value, 0)};
+}
+// the third sample's line: bio_done_enough ("nothing worth staying for") only when the body is not worth staying for:
+// only small ones left and, with the species minimum off (each judged against the body minimum), together still under
+// it (review round 13 E: 7M + 6M left said "nothing worth staying for" while Now kept the body at 13M); else as before
+function bioDoneKey(m) {
+  const {names, small, smallSum} = bioLeftParts(m);
+  if (!names.length && small && (bioSpeciesMinNow() || smallSum * ffFactor(m.factor) < bioMinNow())) return "bio_done_enough";
+  return names.length || small ? "bio_done_more" : "bio_done_last";
+}
+function bioLeftText(m) {
+  const {names, small} = bioLeftParts(m);
+  if (!names.length) return small ? `only ${small}` : "";
+  return andList(names) + (small ? `, plus ${small}` : "");
 }
 // the approach: what the bio signals could be ("" without any)
 function bodyBriefText(m) {
@@ -4818,6 +5331,11 @@ function sayPhenomenaReported(m) {
   alertOut("phenomena", `🌀 Reported here: ${what}`, [m.system_name, more.trim()].filter(Boolean).join(" · "),
            {say: () => line("phenomena_reported", {what}, `I have reports of ${what} in this system.`) + more});
 }
+// a honk never pressed ("gave up waiting: the galaxy map is open"): what it waited for, in the server's words
+const honkSkipped = why => /combat mode/.test(why) ? "Honk skipped. The HUD stayed in combat mode."
+  : honkGroup(why) ? `Honk skipped. Fire group ${honkGroup(why)} stayed selected.`
+  : /galaxy map|system map|orrery/.test(why) ? "Honk skipped. The map stayed open."
+  : /panel|FSS|codex|scanner|services/.test(why) ? "Honk skipped. A panel stayed open." : "Honk skipped.";
 function sayJumponium(j) {
   const material = (j.name || j.material || "").toLowerCase(), pct = `${j.pct} percent`;
   if (jumponiumOn()) toast(`⛽ ${j.body}: ${material} ${j.pct}%`);
@@ -4901,11 +5419,11 @@ function destSpoken(b, {it, v}) {
   const f = bioFactor(b), n = b.bio || (b.genera || []).length;
   const upTo = it && it.kind === "bio" && it.value ? it.value : b.bio_options ? b.bio_options.high * f
     : (b.bio_guess || []).slice(0, n).reduce((a, x) => a + (x.value || 0) * f, 0);
-  const bits = [b.type === "Planet" && b.gravity != null && `${b.gravity.toFixed(1)} g`,
+  const bits = [b.type === "Planet" && b.gravity != null && (b.gravity < 0.05 ? "under 0.1 g" : `${b.gravity.toFixed(1)} g`),
     b.atmosphere && b.atmosphere !== "None" && String(b.atmosphere).toLowerCase(),
     n && `${n} bio signal${n === 1 ? "" : "s"}${upTo ? `, up to ${credits(upTo)}` : ""}`,
     it && it.kind === "map" && mapValueSaid(it.u || {increment: it.value}),
-    {worth: "worth it", skip: "maybe skip it", under: "under your threshold", scoop: "scoopable", noscoop: "not scoopable"}[v]];
+    {worth: "worth it", skip: "maybe skip it", under: "under your threshold", skipped: "you skipped it", mapped: "mapped before", scoop: "scoopable", noscoop: "not scoopable"}[v]];
   return `${b.name}: ${bits.filter(Boolean).join(", ")}`;
 }
 // the session recap at quit: "" under three jumps (a quick relog is not a session); zero counts are left out
@@ -4958,12 +5476,12 @@ function firstsIcon(f) {
   if (!f) return "";
   let h = "";
   if (f.system) {
-    const why = {sold: `You discovered this system (sold ${day(f.system_ts)})`,
-                 unsold: "You discovered this system: data not sold yet",
-                 lost: `You discovered this system, but the data was lost when your ship was destroyed ${day(f.system_ts)}`}[f.system_state]
-                || "You discovered this system";
-    const extra = f.sale !== f.system_state && f.sale === "unsold" ? " · other data here still unsold" : "";
-    h += `<span class="first ${f.system_state || ""}" title="${why}${extra}">🏁</span>`;
+    const why = {sold: uiText("near.discoverySold", "You discovered this system (sold {date})", {date: day(f.system_ts)}),
+                 unsold: uiText("near.discoveryUnsold", "You discovered this system: data not sold yet"),
+                 lost: uiText("near.discoveryLost", "You discovered this system, but the data was lost when your ship was destroyed {date}", {date: day(f.system_ts)})}[f.system_state]
+                || uiText("near.discovery", "You discovered this system");
+    const extra = f.sale !== f.system_state && f.sale === "unsold" ? uiText("near.otherUnsold", " · other data here still unsold") : "";
+    h += `<span class="first ${f.system_state || ""}" title="${esc(why + extra)}">🏁</span>`;
   }
   if (f.footfall) h += `<span class="first" title="${uiText("web.first-footfall-on-count-bod-plural", "First footfall on {count} bod{plural}", {count: String(f.footfall), plural: String(f.footfall > 1 ? "ies" : "y")})}">👣</span>`;
   return h;
@@ -5003,11 +5521,15 @@ function unsoldThresholds(u) {
   const [dw, du] = (u && u.thresholds) || [50000000, 250000000];
   return [unsoldCfg.warn ?? dw, unsoldCfg.urgent ?? du];
 }
+// What a fleet carrier's Universal Cartographics, your own too, pays of a station's price (the server's CARRIER_UC_SHARE);
+// Vista Genomics pays in full everywhere
+const CARRIER_UC = 0.75;
+const cartoAtCarrier = n => `<span class="unk ucAt" title="${uiText("update.map.share", "at a fleet carrier, your own too: Universal Cartographics pays 75 % there (Vista Genomics pays exobiology in full)")}">(${credits(n * CARRIER_UC)} 🚢)</span>`;
 // What the station you are docked at buys of your unsold data (cartographics at Universal Cartographics,
 // exobiology at Vista Genomics), and its level: a UC-only carrier is no place to sell 300M of bio.
 function sellableHere(dk, u) {
   if (!dk || !(dk.has_uc || dk.has_vista) || !u || u.error || u.total == null) return null;
-  const value = (dk.has_uc ? (u.carto || {}).estimated_payout || 0 : 0) + (dk.has_vista ? (u.bio || {}).estimated_value || 0 : 0);
+  const value = (dk.has_uc ? ((u.carto || {}).estimated_payout || 0) * (dk.type === "FleetCarrier" ? CARRIER_UC : 1) : 0) + (dk.has_vista ? (u.bio || {}).estimated_value || 0 : 0);
   return {value, level: unsoldLevel({...u, total: value})};
 }
 const leftToSell = u => [(u.carto || {}).estimated_payout && `${credits(u.carto.estimated_payout)} cr cartographics (Universal Cartographics)`,
@@ -5053,11 +5575,14 @@ function renderUnsold() {
   if (u.error) { el.innerHTML = `<div class="val"><span class="unk">${esc(uiText("tile.unavailable", "unavailable"))}</span></div>` + vl; fl.textContent = uiText("unsold.failed", String(u.error).slice(0, 80)); fl.title = u.error; return; }
   fl.removeAttribute("title");
   const f = u.firsts;
-  const rebuy = riskRebuy(), ss = data.since_sale;
+  const rebuy = riskRebuy(), ss = data.since_sale, carto = u.carto.estimated_payout ?? u.carto.estimated_value;
   el.innerHTML = `<div class="val">${credits(u.total)} cr${rebuy ? ` <span class="unk" title="${esc(uiText("unsold.rebuyHelp", "what the data on board is worth, in rebuys of your ship ({rebuy} cr)", {rebuy: credits(rebuy)}))}">= ${(u.total / rebuy).toFixed(u.total / rebuy < 10 ? 1 : 0)}${esc(uiText("tile.rebuy", "× rebuy"))}</span>` : ""}</div>` +
-    `<div class="ln">🗺 <b>${credits(u.carto.estimated_payout ?? u.carto.estimated_value)}</b> · 🧬 <b>${credits(u.bio.estimated_value)}</b></div>` +
+    `<div class="ln">🗺 <b>${credits(carto)}</b>${carto > 0 ? ` ${cartoAtCarrier(carto)}` : ""} · 🧬 <b>${credits(u.bio.estimated_value)}</b></div>` +
     (ss ? `<div class="ln" title="${esc(uiText("unsold.sinceUCHelp", "since your last sale to Universal Cartographics ({date})", {date: ss.ts.slice(0, 10)}))}"><b>${ss.days}</b> d · <b>${Math.round(ss.ly).toLocaleString()}</b> ${esc(uiText("tile.sinceSale", "ly since you last sold"))}</div>` : "") +
     sellersLine() + vl;
+  // no room beside the exobiology (a narrow window, large text): the carrier's figure goes to the line's hover
+  const at = el.querySelector(".ucAt"), ln = at && at.parentElement;
+  if (at && ln.scrollWidth > ln.clientWidth) { ln.title = `${at.textContent}: ${at.title}`; at.hidden = true; }
   fl.innerHTML = (!f || !(f.systems || f.planets || f.mapped) ? uiText("tile.noFirsts", "no unsold firsts") :
     `🏁 <b>${f.systems}</b> ${uiText("tile.systems", f.systems === 1 ? "system" : "systems")} · <b>${f.planets}</b> ${uiText("tile.planets", f.planets === 1 ? "planet" : "planets")} · <b>${f.mapped}</b> ${uiText("tile.mapped", "mapped unsold")}`) +
     firstsSeenLine(data.firsts_watch);
@@ -5191,9 +5716,77 @@ function sysRowHtml(s, c) {
     <td>${star(s)}</td><td class="bodies" data-pop data-id="${esc(s.id)}">${bodies(s)}${nb ? `<div class="sf3 sub2 notable">${nb}</div>` : ""}</td>
     <td class="notable c3hide">${nb}</td><td class="num hide-sm" title="${valueTitle(s)}">${valueCell(s)}</td><td class="num hide-sm c2hide">${known}</td></tr>`;
 }
+// Nearby's key (the author, 2026-12-23): what the icons mean, under the list in Standard mode and under the boxel's
+// systems (above Boxels nearby) in Boxel mode. As Here's (HERE_LEGEND): only the icons these rows show, a few words
+// each. Each entry: [test, the icon as shown, what it means, narrow]; a test gets q(selector), has(selector, text)
+// and is(selector, text: all of it); narrow: a mark that only a compact table shows in place of words (page.css hides
+// the entry beside a full one)
+const NEAR_LEGEND = [
+  [q => q(".bm:not(.on)"), `<span class="bm">☆</span>`, "bookmark it"],
+  [q => q(".bm.on"), `<span class="bm on">★</span>`, "bookmarked"],
+  [q => q(".hwyaim"), mk("destination", {gap: false}), "target it in the galaxy map"],
+  [q => q(".prevmark"), `<span class="prevmark">↩</span>`, "you just came from here"],
+  [(q, has) => has(".first", "🏁"), "🏁", uiText("update.label.discovered", "you discovered it")],   // sold or not: its hover (a flag takes no colour)
+  [(q, has) => has(".first", "👣"), "👣", "first footfall"],
+  [q => q(".rec"), "🏆", "holds one of Your records (My firsts)"],
+  [q => q(".s-nobodies"), "—", "no scan data", true],
+  [q => q(".s-unreported"), "?", "unreported", true],
+  [q => q(".s-unasked"), "…", "not looked up", true],
+  [q => q(".s-explored"), "✓", "fully scanned", true],
+  [q => q(".s-mapped"), "🗺", "bodies you mapped", true],
+  [q => q(".s-own"), "own", "data from your scans only", true],
+  [q => q(".s-old"), "🪦", "Spansh's data is from before Odyssey"],
+  [q => q(".scoop"), `<span class="scoop">⛽</span>`, "scoopable star"],
+  [q => q(".noscoop"), `<span class="noscoop">✕</span>`, "not scoopable"],
+  [(q, has, is) => is("td > .unk, .ic", "?"), `<span class="unk">?</span>`, "not known yet"],
+  [(q, has, is) => is("td > .unk", "—"), `<span class="unk">—</span>`, "no bodies known"],
+  [q => q(".ic.star"), icon("star", "i-star", "", uiText("legend.stars", "stars")), "stars"],
+  [q => q(".ic.ring"), icon("ring", "i-ring", "", uiText("legend.ringed planets", "ringed planets")), "ringed planets"],
+  [q => q(".ic.plain"), icon("plain", "i-plain", "", uiText("legend.planets without rings", "planets without rings")), "planets without rings"],
+  [q => q(".ic.hot"), icon("hot", "i-hot", "", uiText("legend.ring hotspots", "ring hotspots")), "ring hotspots"],
+  [q => q(".ic.mine"), `<span class="ic mine">⛏</span>`, "planetary mining locations"],
+  [q => q(".nb.ELW"), `<span class="nb ELW">ELW</span>`, "Earth-like world"],
+  [q => q(".nb.WW"), `<span class="nb WW">WW</span>`, "water world"],
+  [q => q(".nb.AW"), `<span class="nb AW">AW</span>`, "ammonia world"],
+  [q => q(".nb.T"), `<span class="nb T">T</span>`, "terraformable"],
+  [q => q(".nb.bio"), "🧬≤", "the most its exobiology could pay"],
+  [q => q(".nb.bio .cxn:not(.cxgal)"), `🧬<span class="cxnew">✦</span>`, "a species surely new to your codex in this region"],
+  [q => q(".nb.bio .cxn.cxgal"), `🧬<span class="cxnew cxgal">✪</span>`, "a species surely new to your codex anywhere"],
+  [(q, has) => has(".nb:not(.bio)", "🧬?"), "🧬?", "bio possible: check the FSS"],
+  [q => q(".ggg:not(.sure)"), gggIcon(false, ""), "potential green gas giant"],
+  [q => q(".ggg.sure"), gggIcon(true, ""), "green gas giant"],
+  [q => q(".nb.cxtype:not(.cxgal)"), `<span class="cxnew cxtype">✦</span>`, "a star or planet type new to your codex in this region"],
+  [q => q(".nb.cxtype.cxgal"), `<span class="cxnew cxtype cxgal">✪</span>`, "a star or planet type new to your codex anywhere"],
+  [q => q(".nb.nsp"), "🌀", "stellar phenomena (dimmed: all visited)"],
+  [q => q(".nb.rarestar"), "⭐", "rare star"],
+  [(q, has) => has(".nb.sites", "🏛"), "🏛", "Guardian sites"],
+  [(q, has) => has(".nb.sites", "👾"), "👾", "Thargoid sites"],
+  [(q, has) => has(".nb.sites", "❔"), "❔", "a planetary anomaly"],
+  [(q, has) => has(".nb.sites", "📡"), "📡", "other surface signals the game does not name"],
+  [q => q(".nb.poi .mk-titan"), mk("titan", {gap: false}), "Titan"],
+  [(q, has) => has(".nb.poi", "📍"), "📍", "a signal worth a detour"],
+  [q => q(".nb.old"), "old", "data from before Odyssey", true],
+  [q => q(".nb.cur"), "🔭", "something unusual"],
+  [q => q(".nb.sight"), "📜", "in EDAstro's catalogue of sights"],
+];
+function nearLegendHtml(root) {
+  const q = sel => !!root.querySelector(sel);
+  const has = (sel, text) => [...root.querySelectorAll(sel)].some(e => e.textContent.includes(text));
+  const is = (sel, text) => [...root.querySelectorAll(sel)].some(e => e.textContent.trim() === text);
+  return NEAR_LEGEND.filter(([t]) => t(q, has, is)).map(([, ic, what, narrow]) =>
+    `<span class="lg${narrow ? " narrow" : ""}"><span class="lgi badges">${ic}</span> ${esc(uiText("legend." + what, what))}</span>`).join("");
+}
+function drawNearLegend() {
+  const el = document.getElementById("nearLegend"), html = nearLegendHtml(document.getElementById("rows"));
+  el.hidden = !html;
+  if (el.dataset.drawn !== html) { el.dataset.drawn = html; el.innerHTML = html; }
+}
 // whether Nearby's table (#rows) is on screen: render() builds its rows only then (S24)
 const nearRowsShown = () => view === "near" || view === "overview";
 function render() {
+  // you jumped into the system Here was viewing: it is the one you are in now, with its to-do line and its surface map
+  // (Nearby's pane beside the list stays open: renderHere)
+  if (view !== "near" && pinnedSystem && pinnedSystem === posId()) pinnedSystem = null;
   recordsWanted();   // the lists' 🏆
   if (boxelPinDrawn !== pinnedSystem || boxelRecDrawn !== REC.ver) drawBoxel();   // a pin cleared elsewhere (a tab switch),
   // or records that came while another tab was open (review 2026-10-26): the rows' highlight and 🏆 follow
@@ -5218,7 +5811,7 @@ function render() {
   document.getElementById("here").innerHTML = !p ? esc(noJumpText()) :
     `<span class="copy" data-name="${esc(p.name)}" title="${esc(uiText("common.copy", "click to copy"))}"` +
     (known ? ` data-pop data-id="${esc(here.id)}"` : "") + `>${esc(p.name)}</span>` + (here ? firstsIcon(here.firsts) : "") +
-    (here ? bmIcon(here.id, here.name, bms) : "") + (from ? ` <span class="from" title="${esc(from)}">${esc(from)}</span>` : "");
+    bmIcon(posId(), p.name, bms) + (from ? ` <span class="from" title="${esc(from)}">${esc(from)}</span>` : "");
   refocus("here", fkHere);
   applyAppMode();
   placeOverview();
@@ -5249,7 +5842,8 @@ function render() {
   if (view === "here" || nearPinned || view === "overview" || view === "now") {   // Now reads Here's data
     loadHere();
     // tab and pane keep different modes; and the in-game target moves without a scan (review F4): redraw, no refetch
-    if (hereData && (lastHereCtx !== hereCtx() || lastHereDest !== hereDestKey() || lastHerePlan !== herePlanKey())) renderHere();
+    if (hereData && (lastHereCtx !== hereCtx() || lastHereDest !== hereDestKey() || lastHerePlan !== herePlanKey()
+                     || lastHereLevels !== hereLevelsKey())) renderHere();
   }
   if (view === "hist") { renderLastSession(); loadHistory(); }
   renderStrip();
@@ -5278,7 +5872,9 @@ function render() {
     if (!M.open) M.key = null; M.open = true; loadMap(); drawMap();
     // S72: what a click does here (the card under the pointer says it per system)
     const cw = document.getElementById("mClickWhat");   // the tablet's hint is its own (a tap shows the card)
-    if (cw) cw.textContent = canAim() ? uiText("map.aim", "target it in game{delay} (your own system: copy its name)", {delay: hwyFront() ? "" : " (5 s)"}) : uiText("map.copy", "copy its name");
+    const words = canAim() ? uiText("update.aim", "target it in game{delay} (your own system: copy its name)", {delay: hwyFront() ? "" : " (5 s)"}) : uiText("update.copy", "copy its name");
+    if (cw) cw.textContent = words;
+    const gw = document.getElementById("gClickWhat"); if (gw) gw.textContent = words;
   } else M.open = false;
   if (view === "hwy") { loadHwy(); loadRich(); }
   refreshPop();
@@ -5358,6 +5954,7 @@ function render() {
     document.getElementById("rows").innerHTML = rows.map(s => sysRowHtml(s, rowCtx)).join("") ||
       `<tr><td colspan="11" class="unk">${emptyMessage(rows)}</td></tr>`;
     refocus("rows", fkRows);
+    drawNearLegend();
   }
   renderBoxelMode();
   renderRoutePane();
@@ -5452,10 +6049,13 @@ async function loadRouteList() {   // the newest answer only; a key moved during
   if (RT.loading) return;
   RT.loading = true;
   const k = RT.key, w = store.get("routeWhich", "");
-  try { const r = await fetch("api/route/list" + (w ? `?which=${encodeURIComponent(w)}` : "")); if (r.ok) RT.data = await r.json(); } catch {}
+  let got = null;
+  try { const r = await fetch("api/route/list" + (w ? `?which=${encodeURIComponent(w)}` : "")); if (r.ok) got = await r.json(); } catch {}
+  if (got) RT.data = got;
   RT.loading = false;
   drawRouteList();
   if (RT.key !== k) loadRouteList();
+  else if (!got) RT.key = null;   // a failed one is asked again at the next render, as Here's (the loaders below too)
 }
 function renderRoutePane() {
   const choices = (data.route_lists && data.route_lists.choices) || [];
@@ -5470,7 +6070,7 @@ function renderRoutePane() {
   nw.classList.toggle("routeon", on);
   nw.classList.toggle("routeonly", on && !app);   // a scrolling page: a pane under a long list would be off screen
   nw.style.setProperty("--routeh", (RT.split || routeSplitPct()) + "%");
-  if (!on) return;
+  if (!on || !nearRowsShown()) return;   // as Boxel: nothing asked, or drawn, for a pane nobody sees
   const key = `${data.route_lists.key}|${store.get("routeWhich", "")}`;
   if (key !== RT.key) { RT.key = key; loadRouteList(); }
   drawRouteList();   // the rows' marks follow the payload (target, next stop, pinned) between fetches
@@ -5549,17 +6149,20 @@ async function loadBoxel() {
   if (boxelLoading) return;
   boxelLoading = true;
   const k = boxelKey;
-  try { const r = await fetch("api/boxel"); if (r.ok) boxelData = await r.json(); } catch {}
+  let got = null;
+  try { const r = await fetch("api/boxel"); if (r.ok) got = await r.json(); } catch {}
+  if (got) boxelData = got;
   boxelLoading = false;
   drawBoxel();
   if (boxelKey !== k) loadBoxel();
+  else if (!got) boxelKey = null;
 }
 async function loadBoxelNear() {
-  const g = newRequest("boxelNear");
+  const g = newRequest("boxelNear"), k = boxelNearKey;
   let got = null;
   try { const r = await fetch("api/boxel/nearby"); if (r.ok) got = await r.json(); } catch {}
   if (!isNewest("boxelNear", g)) return;
-  if (got) boxelNear = got;
+  if (got) boxelNear = got; else if (boxelNearKey === k) boxelNearKey = null;
   drawBoxel();
 }
 async function boxelPost(body) {
@@ -5576,7 +6179,7 @@ function renderBoxelMode() {
   document.getElementById("overView").classList.toggle("boxel", on);   // Focus/Lock sits on the Overview's bar there
   document.getElementById("nearPane").hidden = on;
   document.getElementById("boxelPane").hidden = !on;
-  if (!on || !data) return;
+  if (!on || !data || !nearRowsShown()) return;   // on another view: asked for when Nearby or the Overview opens
   const key = data.boxel && data.boxel.key;
   if (key !== boxelKey) { boxelKey = key; loadBoxel(); }
   const nk = `${posId()}|${key}`;   // a jump, or Spansh's answers about the boxels nearby
@@ -5592,11 +6195,11 @@ async function loadBoxelGrid() {
   const q = new URLSearchParams(), mc = store.get("bxGridMc", "");
   if (mc) q.set("mc", mc);
   if (bxGridLayer != null) q.set("layer", bxGridLayer);
-  const g = newRequest("boxelGrid");
+  const g = newRequest("boxelGrid"), k = boxelGridKey;
   let got = null;
   try { const r = await fetch(`api/boxel/sector?${q}`); if (r.ok) got = await r.json(); } catch {}
   if (!isNewest("boxelGrid", g)) return;
-  if (got) boxelGrid = got;
+  if (got) boxelGrid = got; else if (boxelGridKey === k) boxelGridKey = null;
   drawBoxel();
 }
 function bxLetters(bx, by, bz) {
@@ -5641,13 +6244,55 @@ function boxelKnown(r) {
   return `<span class="unk" title="${uiText("web.spansh-knows-it-someone-has-been-here-detail", "Spansh knows it: someone has been here{detail}", {detail: String(r.scanned ? ", and every body is reported" : "; bodies nobody reported may still be first discoveries")})}">${words}</span>`;
 }
 const BOXEL_WARNING = "Outrider cannot know how many systems a boxel holds: explore until a name the galaxy map cannot find.";
+// Translate only recognised mass-code statistics, leaving other server messages intact.
+const boxelTerm = name => uiText("boxel.term." + name, name);
+function boxelSummary(line) {
+  if (UI_LANGUAGE !== "zh-CN" || !line) return line;
+  const terms = list => list.split(", ").map(item =>
+    item.replace(/^(.+) ([\d.]+[%×])$/, (_, label, n) => boxelTerm(label) + " " + n)).join("、");
+  const main = /^main star (.+?)(?: · only ([\d,]+) systems measured)?$/.exec(line);
+  if (main) return uiText("boxel.main", "main star {stars}", {stars: terms(main[1])}) +
+    (main[2] ? uiText("boxel.thin", " · only {n} systems measured", {n: main[2]}) : "");
+  const bio = /^biology in (\d+)% of systems \(([\d.]+×)\)(?:, ([\d.]+) signals where there is life)? · (.+)$/.exec(line);
+  if (!bio) return line;
+  const [, pct, lift, n, more] = bio;
+  return uiText("boxel.biology", "biology in {pct}% of systems ({lift})", {pct, lift}) +
+    (n ? uiText("boxel.rich", ", {n} signals where there is life", {n}) : "") + " · " +
+    (more.startsWith("more ") ? uiText("boxel.more", "more {items}", {items: terms(more.slice(5))}) : boxelTerm(more));
+}
 const boxelCodeLine = (mc, c) => { const y = c && c.yours;
-  const kind = esc(c ? uiText("boxel.kind." + mc, c.kind ?? "") : "");
+  const kind = esc(c ? boxelSummary(c.kind ?? "") : "");
   return `<b>${mc}</b> ${uiText("web.width-ly-cubes-class", "· {width} ly cubes · {class}", {width: c?.size, class: kind})}` + (y && y.systems ? ` <span class="bxyours">${uiText("web.from-your-count-kind-system-plural", "· from your {count} {kind} system{plural}:", {count: String(y.systems), kind: String(mc), plural: String(y.systems === 1 ? "" : "s")})} ` +
     uiText("boxel.bio", "{pct}% with biology", {pct: Math.round(100 * y.bio / y.systems)}) +
     (y.elw ? uiText("boxel.earths", ", {count} Earth-like", {count: y.elw}) : "") +
     (y.ww ? uiText("boxel.waters", ", {count} water world{plural}", {count: y.ww, plural: y.ww === 1 ? "" : "s"}) : "") +
+    (y.hmc ? uiText("boxel.hmc", ", {count} high metal content", {count: y.hmc}) : "") +
     (y.terraformable ? uiText("boxel.terraformable", ", {count} terraformable", {count: y.terraformable}) : "") + "</span>" : ""); };
+// What each mass code holds (the author, 2026-12-13): players' scans per code as a folded table, each code's line
+// (what it is good for) above it, then items down, codes across (it fits a narrow pane), each cell the share of systems with at least one (a mean for the "a system" rows);
+// .bxhi at the line's lift or more over the average, .bxlo at half or less; its title sets your own share beside it
+// (State.boxel_code_stats' `has`). t: outrider.boxel_codes.table(); codes: boxel_nearby's codes (yours)
+const bxTabNum = (v, mean) => !v ? "·" : v < 0.1 ? "<0.1" : mean || v < 10 ? v.toFixed(1) : String(Math.round(v));
+const BX_TAB_SHORT = {"brown dwarfs": "BD", "neutron stars": "NS", "black holes": "BH", "Wolf-Rayets": "WR"};
+function boxelTableHtml(t, codes) {
+  if (!t || !t.codes) return "";
+  const cs = Object.keys(t.codes), avg = t.all.values;
+  const cell = (c, k, label, mean) => {
+    const v = t.codes[c].values[k], a = avg[k], lift = a ? v / a : null, y = codes && codes[c] && codes[c].yours;
+    const mine = !mean && y && y.systems && y.has && y.has[k] != null ? uiText("boxel.mine", "; yours: {pct}% of your {n}", {pct: Math.round(100 * y.has[k] / y.systems), n: y.systems}) : "";
+    const cls = lift == null ? "" : lift >= t.lift ? "bxhi" : lift <= 0.5 ? "bxlo" : "";
+    return `<td class="num${cls ? " " + cls : ""}" title="${esc(c)}: ${esc(label)} ${mean ? uiText("boxel.mean", "{n} a system", {n: bxTabNum(v, true)}) : uiText("boxel.share", "in {pct}% of systems", {pct: v})}` +
+      `${lift != null ? uiText("boxel.lift", ", {lift}× the average ({avg})", {lift: lift.toFixed(1), avg: bxTabNum(a, mean) + (mean ? "" : "%")}) : ""}${mine}">${bxTabNum(v, mean)}</td>`; };
+  return `<details class="bxtab"${store.get("bxTabOpen", false) ? " open" : ""}><summary>${uiText("boxel.what", "What each mass code holds")} <span class="sum-note">${uiText("boxel.period", "players' fully scanned systems, {period}", {period: esc(boxelTerm(t.period))})}</span></summary>` +
+    `<ul class="bxlines">${cs.map(c => `<li><b>${c}</b> · ${esc(boxelSummary(t.codes[c].line))}</li>`).join("")}</ul>` + `<div class="bxtabwrap"><table class="bxtable"><thead><tr><th class="bxcorner">${uiText("boxel.percent", "% of systems")}</th>${cs.map(c => `<th class="num">${c}</th>`).join("")}<th class="num">${uiText("boxel.all", "all")}</th></tr></thead><tbody>` +
+    `<tr class="bxmain"><td>${uiText("col.star", "Main star")}</td>${cs.map(c => `<td class="num" title="${esc(c)}: ${t.codes[c].main.map(([k, p]) => `${esc(boxelTerm(k))} ${p}%`).join(", ")}">` +
+      `${t.codes[c].main.map(([k, p]) => `${esc(BX_TAB_SHORT[k] || k)} ${p}%`).join("<br>")}</td>`).join("")}<td></td></tr>` +
+    t.items.map(([k, label, mean]) => `<tr><td>${esc(boxelTerm(label))}</td>${cs.map(c => cell(c, k, boxelTerm(label), mean)).join("")}<td class="num">${bxTabNum(avg[k], mean)}</td></tr>`).join("") +
+    `<tr class="bxn"><td>${uiText("boxel.measured", "Systems measured")}</td>${[...cs.map(c => t.codes[c].systems), t.all.systems].map(n =>
+      `<td class="num" title="${n.toLocaleString()}">${n >= 1000 ? Math.round(n / 1000).toLocaleString() + "k" : n}</td>`).join("")}</tr>` +
+    `</tbody></table></div><div class="hint">${uiText("boxel.hint", "The share of fully scanned systems with at least one;")} <span class="bxhi">${uiText("boxel.bold", "bold")}</span>${uiText("boxel.high", ": {lift}× the average or more, ", {lift: t.lift})}` +
+    `<span class="bxlo">${uiText("boxel.dim", "dim")}</span>${uiText("boxel.low", ": half or less; hover a figure for yours. Main stars: BD brown dwarfs, NS neutron stars, BH black holes, WR Wolf-Rayets. Systems players visited, not the galaxy; biology and geology need the FSS and anemones a codex scan, so those are at least these. Black holes and neutron stars are much rarer beyond about 15,000 ly from the galactic centre and commoner over 1,000 ly above or below the plane.")}</div></details>`;
+}
 var boxelPinDrawn = null, boxelRecDrawn;   // (var: render may run before this line) the pin the boxel table was last drawn with (render redraws it when that changes)
 function drawBoxel() {
   const el = document.getElementById("boxelPane");
@@ -5656,7 +6301,7 @@ function drawBoxel() {
   const d = boxelData, pc = data && data.game_pc !== false;
   let html = "";
   if (!d) html = `<div class="unk">${uiText("common.loading", "loading…")}</div>`;
-  else if (!d.boxel) html = `<div class="bxhead unk">${esc(d.why || "no boxel")}</div>`;
+  else if (!d.boxel) html = `<div class="bxhead unk">${esc(boxelTerm(d.why || "no boxel"))}</div>`;
   else {
     const b = d.boxel, nxt = d.next != null ? d.rows.find(r => r.n === d.next) : null;
     const spansh = d.spansh_asking ? "asking Spansh…" : d.spansh_error ? `<span class="warnc">${esc(d.spansh_error)}</span>`
@@ -5666,7 +6311,7 @@ function drawBoxel() {
     html += `<div class="bxhead">${fin}<span class="bxname copy" data-name="${esc(b.label)}" title="${uiText("web.click-to-copy", "click to copy")}">${esc(b.label)}</span>` +
       `${b.here ? " · you are here" : b.distance != null ? ` · ${b.distance.toFixed(0)} ly away` : ""} · <span class="bxkind">${boxelCodeLine(b.mc, {size: b.size, kind: b.kind, yours: boxelNear && boxelNear.codes && boxelNear.codes[b.mc] && boxelNear.codes[b.mc].yours})}</span>` +
       `<div class="hint">${uiText("web.you-have-visited-count-total-detail-note", "you have visited {count}{total}{detail}{note}", {count: String(d.visited), total: String(spansh ? ` · ${spansh}` : ""), detail: String(d.top >= 0 ? ` · highest known <b>-${d.top}</b>` : ""), note: String(d.end != null ? ` · -${d.end} not found: probably the end` : "")})}` +
-      ` <span class="bxwarn">⚠ ${BOXEL_WARNING}</span></div></div>` +
+      ` <span class="bxwarn">⚠ ${uiText("boxel.warning", BOXEL_WARNING)}</span></div></div>` +
       `<div class="bxacts">` +
       (pc && nxt && b.standard ? `<span>${uiText("web.next", "Next:")} <b>${esc(nxt.name)}</b>${hwyAimBtn(nxt.name, "boxel", null)}</span>` : "") +
       (!b.picked ? `<button type="button" class="try" data-bxkeep="${esc(b.prefix)}" title="${uiText("web.keep-exploring-this-boxel-when-you-jump", "keep exploring this boxel when you jump out of it (auto-target works on a kept boxel)")}">${uiText("web.keep-this-boxel", "📌 Keep this boxel")}</button>`
@@ -5690,8 +6335,11 @@ function drawBoxel() {
         `<td>${r.visited ? `<span class="ok" title="${uiText("web.you-have-been-here", "you have been here")}">${uiText("web.visited-2", "✓ visited")}</span>` : r.spansh ? boxelKnown(r) : `<span class="unk">${uiText("web.to-try", "to try")}</span>`}</td>` +
         `<td>${s ? star(s) : ""}</td><td${s && s.id ? ` class="bodies" data-pop data-id="${esc(s.id)}"` : ""}>${s ? bodies(s) : ""}</td><td class="num"${s ? ` title="${valueTitle(s)}"` : ""}>${s ? valueCell(s) : ""}</td>` +
         `<td>${pc && b.standard && !r.visited ? hwyAimBtn(r.name, "boxel", r.n, true) : ""}</td></tr>`; };
+    const rowsHtml = d.rows.map(rowHtml).join(""), tpl = document.createElement("template");
+    tpl.innerHTML = rowsHtml;
+    const key = nearLegendHtml(tpl.content);   // the icons' key, as under Nearby's list
     html += `<table id="boxelTable"><thead><tr><th class="num">#</th><th>${uiText("col.system", "System")}</th><th class="num">${uiText("col.dist", "Dist")}</th><th>${uiText("col.status", "Status")}</th><th>${uiText("col.star", "Main star")}</th><th>${uiText("col.bodies", "Bodies")}</th><th class="num">${uiText("col.value", "Value now / max")}</th><th></th></tr></thead>` +
-      `<tbody>${d.rows.map(rowHtml).join("")}</tbody></table>`;
+      `<tbody>${rowsHtml}</tbody></table>` + (key ? `<div class="nearlegend" aria-label="${uiText("near.legendHelp", "what the icons mean")}">${key}</div>` : "");
   }
   // the recommendations: the nearest boxels per mass code, in sectors you have systems in
   const nb = boxelNear;
@@ -5703,10 +6351,10 @@ function drawBoxel() {
         `<div>${esc(x.label)} · ${x.distance.toFixed(0)} ly${x.visited ? uiText("boxel.visitedCount", " · you visited {count}", {count: x.visited}) : ""}` +
         `${x.top != null ? uiText("boxel.top", " · highest known {number}", {number: `<b>-${x.top}</b>`}) : x.spansh_asked ? uiText("boxel.noneKnown", " · none known yet") : ""} ` +
         `<button type="button" class="try" data-bxpick="${esc(x.prefix)}" data-bxsec="${esc(JSON.stringify(x.sector_index))}">${uiText("web.explore-this-boxel", "Explore this boxel")}</button></div>`).join("") + `</div>`).join("") +
-      ((nb.finished || []).length ? `<div class="hint bxdone">done or complete nearby (left out above): ` + nb.finished.map(x =>
+      ((nb.finished || []).length ? `<div class="hint bxdone">${uiText("boxel.doneNear", "done or complete nearby (left out above):")} ` + nb.finished.map(x =>
         `${esc(x.label)} ${x.state === "complete" ? "✓ complete" : "✓ done"}`).join(" · ") + `</div>` : "") +
-      `</details>`;
-  }
+      boxelTableHtml(nb.table, nb.codes) + `</details>`;
+  } else if (nb && nb.table) html += boxelTableHtml(nb.table, nb.codes);   // no boxel nearby to list: the table still
   html += boxelGridHtml(boxelGrid);
   if (el.innerHTML !== html) el.innerHTML = html;
 }
@@ -5740,6 +6388,7 @@ document.getElementById("boxelPane").addEventListener("mouseover", e => {
 document.getElementById("boxelPane").addEventListener("toggle", e => {
   if (e.target.classList && e.target.classList.contains("bxgrid")) store.set("bxGridOpen", e.target.open);
   if (e.target.classList && e.target.classList.contains("bxnear")) store.set("bxNearOpen", e.target.open);
+  if (e.target.classList && e.target.classList.contains("bxtab")) store.set("bxTabOpen", e.target.open);
 }, true);
 document.getElementById("boxelPane").addEventListener("change", e => {
   if (e.target.id === "bxAuto") boxelPost({auto: e.target.checked});
@@ -5765,8 +6414,10 @@ const sweepTick = name => `<input type="checkbox" class="swtick" data-sweep="${e
 function drawSweep(msg) {
   const n = SW.names.size, sv = data && data.survey, slot = sv && !sv.complete ? ` It replaces your ${surveyOf(sv.kind).what}.` : "";
   document.querySelectorAll(".swbtn").forEach(b => {
-    b.hidden = !n; b.disabled = SW.busy; b.textContent = uiText("web.plot-a-sweep-count", "🧹 Plot a sweep ({count})", {count: String(n)});
-    b.title = uiText("web.a-route-through-the-count-system-plural-ticked", "a route through the {count} system{plural} ticked, in the order Spansh's tourist router flies them, from where you are.{detail}", {count: String(n), plural: String(n === 1 ? "" : "s"), detail: String(slot)});
+    b.hidden = !n; b.disabled = SW.busy; b.textContent = `🧹 Plot a sweep (${n})`;
+    // named: a ticked row may be filtered away, or on another tab
+    b.title = `a route through the ${n} system${n === 1 ? "" : "s"} ticked, in the order Spansh's tourist router flies them, from where you are.${slot}\n` +
+      [...SW.names].slice(0, 20).join("\n") + (n > 20 ? `\nand ${n - 20} more` : "");
   });
   document.querySelectorAll(".swclear").forEach(b => { b.hidden = !n; });
   if (msg !== undefined) document.querySelectorAll(".swmsg").forEach(e => { e.textContent = msg.text || ""; e.className = `swmsg ${msg.cls || ""}`; });
@@ -5800,6 +6451,10 @@ async function plotSweep() {
 }
 function renderBookmarks(bms) {
   const list = Object.values(bms);
+  // a bookmark removed takes its tick with it, unless another list still shows it ticked
+  const now = new Set(list.map(b => b.name)), ticks = [...document.querySelectorAll(".swtick")].filter(c => !c.closest("#bmRows"));
+  for (const n of SW.bms || []) if (!now.has(n) && !ticks.some(c => c.dataset.sweep === n)) SW.names.delete(n);
+  SW.bms = now;
   list.sort(sortWith("bm", sortKey("bm") === "name"
     ? (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})
     : (a, b) => (a.distance ?? 1e9) - (b.distance ?? 1e9)));
@@ -6034,7 +6689,7 @@ const ringsText = (b, sys = hereData && hereData.id64) => {
   return [head, ...(b.ring_details || []).map(r => {
     const hs = Object.entries(r.hotspots || {}).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
     return `${r.name} · ${r.type || "?"}: ${hs.length ? hs.map(([k, v]) => `${mineral(k)} ${v}`).join(", ") : r.mapped ? "mapped, no hotspots" : "not mapped"}` +
-      (rec[r.name] || []).map(g => `\n  you, ${hotspotLine(g)}`).join("");
+      (rec[r.name] || []).map(g => `\n  ${uiText("syncMining.you", "you, {summary}", {summary: hotspotLine(g)})}`).join("");
   }), sys != null ? ringPricesLine(b, sys) : ""].filter(Boolean).join("\n");
 };
 // 📋 beside Here's ⬇ CSV (explorer ideas, item 6): a short Markdown summary of the system for Reddit or Discord, from
@@ -6134,12 +6789,15 @@ function renderHere() {
     if (selectedBody) closeBody();
     return;
   }
-  const pinned = !!pinnedSystem, row = pinned && data.systems.find(s => s.id === pinnedSystem);
+  // the pane's ✕ while a system was picked into it; "viewing" only while that is not the system you are in
+  const pane = !!pinnedSystem, pinned = pane && pinnedSystem !== posId(), row = pinned && data.systems.find(s => s.id === pinnedSystem);
   // a system opened by name from Search may be far outside the sphere: its distance is the lookup's
   // from you, not from Nearby's centre when Nearby is around another system (review 2026-10-23 S5-B5)
-  const away = row ? lyFromYou(row) : pinned && foundSys[pinnedSystem] ? foundSys[pinnedSystem].distance : null;
+  // (worked out from where you are now: the lookup's own figure is from where you asked)
+  const fs = pinned && !row ? foundSys[pinnedSystem] : null, me = data.position;
+  const away = row ? lyFromYou(row) : !fs ? null : fs.x != null && me && me.x != null ? Math.hypot(me.x - fs.x, me.y - fs.y, me.z - fs.z) : fs.distance;
   document.getElementById("hereView").classList.toggle("noorbits", !hereOrbits());
-  head.innerHTML = (pinned ? `<button type="button" class="unpin" onclick="unpinSystem()" title="${uiText("web.back-to-the-system-you-are-in", "back to the system you are in")}">✕</button><span class="pintag">${uiText("web.viewing", "viewing")}</span> ` : "") +
+  head.innerHTML = (pane ? `<button type="button" class="unpin" onclick="unpinSystem()" title="${pinned ? uiText("web.back-to-the-system-you-are-in", "back to the system you are in") : uiText("update.close", "close")}">✕</button>${pinned ? `<span class="pintag">${uiText("update.bio.viewing", "viewing")}</span>` : ""} ` : "") +
     // the bookmark star (its dialog also sets the next stop) for a viewed system, which may be in no other list
     (pinned ? bmIcon(pinnedSystem, h.name, bmMap()) + " " : "") +
     `<b>${esc(h.name)}</b>` + (away != null ? ` <span class="unk">${uiText("web.distance-ly-away", "· {distance} ly away", {distance: String(away.toFixed(2))})}</span>` : "") +
@@ -6159,7 +6817,7 @@ function renderHere() {
   const firstsBlock = h.firsts ? firstsHtml(h.firsts, false) : "";
   lv.innerHTML = firstsBlock + (pinned ? (!h.firsts ? `<span class="unk">${row ? esc(row.status) : ""}${row && row.visited ? " · you have been here" : ""}</span>` : "")
     : !l ? `<span class="unk">${esc(uiText("here.noScan", "Nothing of yours scanned here yet."))}</span>` : checklistHtml(l));
-  lastHereCtx = hereCtx(); lastHereDest = hereDestKey(); lastHerePlan = herePlanKey();
+  lastHereCtx = hereCtx(); lastHereDest = hereDestKey(); lastHerePlan = herePlanKey(); lastHereLevels = hereLevelsKey();
   const hm = h.tree ? hereMode() : {top: "list", split: false};
   document.getElementById("hereTable").classList.toggle("nosort", hm.top === "text");   // the tree is never sorted
   const show3d = hm.top === "3d", showTable = hm.top !== "schematic" && !show3d, showSch = hm.top === "schematic" || (hm.split && !show3d);
@@ -6192,46 +6850,75 @@ function renderHere() {
     const ct = g => colonyM(g) ? ` title="${esc(g)}: samples ${colonyM(g)} m apart"` : "";
     const bio = [], f = bioFactor(b), atm = b.type === "Planet" && b.atmosphere && b.atmosphere !== "None" ? b.atmosphere : "";
     const guessOf = g => (b.bio_guess || []).find(x => x.genus === g), hb = hereBio();
-    if (hb.minSig && b.bio && b.bio < hb.minSig) bio.push(`<span class="unk" title="${uiText("web.fewer-than-count-signals-left-out-settings-display", "fewer than {count} signals: left out (Settings, Display)", {count: String(hb.minSig)})}">${uiText("web.count-sig", "{count} sig", {count: String(b.bio)})}</span>`);
-    const guessTxt = x => !x || !x.best ? "" : x.seen
+    if (hb.minSig && b.bio && b.bio < hb.minSig) bio.push(`<span class="unk" title="${uiText("update.fewSignals", "fewer than {min} signals: left out (Settings, Display)", {min: hb.minSig})}">${uiText("update.sig", "{count} sig", {count: b.bio})}</span>`);
+    // n: the genus' samples ("0/3") when the guess stands for the genus, none taken (the author, 2026-12-12: "Bacterium
+    // 0/3" and its codex line wrapped apart and read as Bacterium twice: one item now, as a finished species is)
+    // each item in the map legend's order (the author, 2026-12-12): the name, 📷, the codex mark (📖, ✦ a new entry, 💰
+    // a voucher), then the samples or ✓, then what it pays
+    const cxIcons = c => c ? ` 📖${c.voucher ? "💰" : c.new ? "✦" : ""}` : "";
+    // under your per-species minimum: the item's name dimmed and in italics, "small" after its value, as the map's legend
+    // (the author, 2026-12-12; speciesIsSmall's rule: bonus-free unless first footfall counts, never one new to your codex
+    // while codex finds count)
+    const smCls = (v, codexNew) => speciesIsSmall(v, codexNew, f) ? " small" : "";
+    // a composition scan's codex row on this body: by its English name, else by its code (review round 13 W: a game in
+    // another language, or no colour tables, never matched by name, so the entry showed twice)
+    const seenCx = x => b.codex.find(c => c.name === x.variant || (x.variant_code && c.code === x.variant_code));
+    const guessTxt = (x, n = "") => !x || !x.best ? "" : x.seen
       // your codex entry on this body names it (a composition scan, the ship's too: the author, 2026-10-23): no guess
-      ? ` <span class="sp seen" title="${uiText("web.your-codex-entry-on-this-body-entry-a", "your codex entry on this body: {entry} (a composition scan)", {entry: String(esc(x.variant || x.best))})}"${spPicData("", "", x.variant || x.best)}>📖 ${dual(colourName(x.variant || x.best), esc(x.best.split(" ").slice(1).join(" ")), {title: false})}` +
+      ? ` <span class="sp seen${smCls(x.value)}" title="${uiText("update.detail.codexHere", "your codex entry on this body: ")}${esc(x.variant || x.best)}${uiText("update.detail.composition", " (a composition scan)")}${n && colonyM(x.genus) ? uiText("update.spacing", " · samples {metres} m apart", {metres: colonyM(x.genus)}) : ""}"${spPicData("", "", x.variant || x.best)}>${dual(colourName(x.variant || x.best), esc(n ? x.genus : shortSpecies(x.best, x.genus)), {title: false})}` +
         // its codex line is merged into the row: its marks with it (💰 a voucher, ✦ new: review 2026-10-23 M3)
-        `${(c => c ? (c.voucher ? " 💰" : c.new ? " ✦" : "") + clCam(c.own_pic) : "")(b.codex.find(c => c.name === x.variant))} <span class="unk">${credits(x.value * f)}</span></span>`
-      : ` <span class="unk" title="${uiText("web.likeliest-by-value-species", "likeliest by value: {species}", {species: String(esc(x.species.join(" / ") + historyTip(x)))})}"${spPicData("", "", x.best)}>(${esc(x.best.split(" ").slice(1).join(" "))}? ${credits(x.value * f)})</span>` + codexMark(x, h.region);
+        `${(c => c ? clCam(c.own_pic) + cxIcons(c) : " 📖")(seenCx(x))}${n ? ` ${n}` : ""} <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value, false, f)}</span>`
+      : ` <span class="unk" title="${uiText("update.detail.likelyByValue", "likeliest by value: ")}${esc(x.species.join(" / ") + historyTip(x))}"${spPicData("", "", x.best)}>(${esc(shortSpecies(x.best, x.genus))}? ${credits(x.value * f)})</span>` + codexMark(x, h.region);
     // S23: the species commanders' uploads reported to Spansh here, with the colour they reported: facts, beside the guess
     const rep = b.reported || [], repShown = new Set();
     const repTxt = g => rep.filter(x => g === null ? !repShown.has(x) : x.genus === g).map(x => { repShown.add(x);
-      return ` <span class="sp rep" title="${uiText("web.reported-to-spansh-by-commanders-uploads", "reported to Spansh by commanders' uploads")}">👥 ${dual(colourName(x.species + (x.variant ? " - " + x.variant : "")),
-        esc(x.species.split(" ").slice(1).join(" ") || x.species), {title: false})} <span class="unk">${credits(x.value * f)}</span></span>`; }).join("");
+      return ` <span class="sp rep" title="${uiText("update.map.reported", "reported to Spansh by commanders' uploads")}">👥 ${dual(colourName(x.species + (x.variant ? " - " + x.variant : "")),
+        esc(shortSpecies(x.species, x.genus)), {title: false})} <span class="unk">${credits(x.value * f)}</span></span>`; }).join("");
     // a finished species is one line: its codex entry with what it pays ("📖 Bacterium Alcyoneum - Red ✦ 8.3M"), not
     // "Bacterium 3/3 ✓ 8.3M" and the codex line again (the author, 2026-10-11)
     const codexOf = o => b.codex.find(c => c.name === o.variant) || (o.species ? b.codex.find(c => c.name.startsWith(o.species + " - ")) : null);
     const merged = new Set();
+    // one line per genus, A to Z, each written as a finished one is: name, its samples (✓ when done), marks, value
+    // (the author, 2026-12-12: the genera ran together, wrapping anywhere); `line` collects them, sorted below
+    const lines = [], lineOut = h => lines.push(h);
+    const colonyTxt = g => colonyM(g) ? ` · samples ${colonyM(g)} m apart` : "";
     for (const g of hb.minSig && b.bio && b.bio < hb.minSig ? [] : bioGenera(b)) {
-      const o = b.organics.find(o => o.genus === g);
+      const o = b.organics.find(o => o.genus === g), bio = {push: html => lineOut({g, html})};
       if (o && o.done && !o.lost) rep.forEach(x => { if (x.genus === g) repShown.add(x); });   // analysed: yours says it
       if (hb.hideDone && o && o.done && !o.lost) continue;
       if (o && o.done && !o.lost) {
         const c = codexOf(o), name = c ? c.name : o.variant || o.species || g;
         if (c) merged.add(c);
-        bio.push(`<span class="sp done" title="${c ? `codex: ${esc(name)} · analysed` : `${esc(name)}: analysed (no codex entry on this body)`}${colonyM(g) ? ` · samples ${colonyM(g)} m apart` : ""}"` +
+        bio.push(`<span class="sp done${smCls(o.value)}" title="${c ? `codex: ${esc(name)} · analysed` : `${esc(name)}: analysed (no codex entry on this body)`}${colonyM(g) ? ` · samples ${colonyM(g)} m apart` : ""}"` +
                  `${spPicData(o.code, o.variant_code || (c && c.code), name !== g ? name : "")}>` +
-                 `${c ? "📖" : "✓"} ${dual(colourName(name), esc(g), {title: false})}${c ? (c.voucher ? " 💰" : c.new ? " ✦" : "") : ""}${clCam(o.own_pic || (c && c.own_pic))}` +
-                 `${o.value ? ` <span class="unk">${credits(o.value * f)}</span>` : ""}</span>`);
+                 // its ✓ where a run's "2/3" is (the author, 2026-12-12), after the marks as in the map's legend
+                 `${dual(colourName(name), esc(g), {title: false})}${clCam(o.own_pic || (c && c.own_pic))}${cxIcons(c)} ✓` +
+                 `${o.value ? ` <span class="unk">${credits(o.value * f)}</span>${speciesSmallHtml(o.value, false, f)}` : ""}</span>`);
         continue;
       }
-      bio.push(o ? `<span class="sp ${o.lost ? "lost" : o.done ? "done" : "part"}" title="${esc(o.species || "")}${o.variant ? " · " + esc(o.variant) : ""}${o.lost ? " · lost with the ship, sample again" : ""}${colonyM(g) ? ` · samples ${colonyM(g)} m apart` : ""}"${spPicData(o.code, o.variant_code, o.variant || o.species)}>${esc(g)} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}${!o.lost && o.value ? ` <span class="unk">${credits(o.value * f)}</span>` : ""}${clCam(o.own_pic)}</span>` +
+      // a run under way: its species (its codex entry from this body merged in, as a finished one's: the author,
+      // 2026-12-12), its samples, what it pays
+      const c = o && !o.lost ? codexOf(o) : null, name = c ? c.name : o && (o.variant || o.species) || g;
+      if (c) merged.add(c);
+      bio.push(o ? `<span class="sp ${o.lost ? "lost" : "part" + smCls(o.value)}" title="${c ? `codex: ${esc(name)} · ` : ""}${esc(o.species || "")}${!c && o.variant ? " · " + esc(o.variant) : ""}${o.lost ? " · lost with the ship, sample again" : ""}${colonyTxt(g)}"${spPicData(o.code, o.variant_code || (c && c.code), o.variant || o.species)}>` +
+                   `${o.lost ? esc(g) : dual(colourName(name), esc(g), {title: false})}${clCam(o.own_pic || (c && c.own_pic))}${cxIcons(c)} ${o.lost ? "lost ✗" : `${o.samples}/3`}${!o.lost && o.value ? ` <span class="unk">${credits(o.value * f)}</span>${speciesSmallHtml(o.value, false, f)}` : ""}</span>` +
                    // a run under way prices the species you logged (known from its first sample), like the pop-up and
                    // the panel; the predictor's guess is only for a lost run or one whose species has no price
                    (o.lost || (!o.done && !o.value) ? guessTxt(guessOf(g)) : "") + repTxt(g)
-                 : `<span class="sp"${ct(g)}>${esc(g)} 0/3</span>` + guessTxt(guessOf(g)) + repTxt(g));
-      { const x = !o && guessOf(g), c = x && x.seen && b.codex.find(c => c.name === x.variant);
+                 : (x => x && x.best && x.seen ? guessTxt(x, "0/3").trimStart()
+                   // not started: the genus and the likeliest species ("Bacterium Aurasus? 0/3 ✪ Green 5.0M"), the guess muted
+                   : x && x.best ? `<span class="sp guess${smCls(x.value, x.codex_new || x.codex_galaxy_new)}" title="${uiText("update.detail.likelyByValue", "likeliest by value: ")}${esc(x.species.join(" / ") + colonyTxt(g) + historyTip(x))}"${spPicData("", "", x.best)}>` +
+                     `${dual(guessName(g, x.best), esc(g), {title: false})}${codexMark(x, h.region)} 0/3 <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new, f)}</span>`
+                   : `<span class="sp"${ct(g)}>${esc(g)} 0/3</span>`)(guessOf(g)) + repTxt(g));
+      { const x = !o && guessOf(g), c = x && x.seen && seenCx(x);
         if (c) merged.add(c); }   // its codex line is the row's already
     }
+    lines.sort((x, y) => x.g.localeCompare(y.g));
+    for (const l of lines) bio.push(`<div class="bl">${l.html}</div>`);
+    const lined = lines.length > 0;   // a line of their own already: what follows needs no <br>
     // reported species of a genus not named here yet (before the DSS): a line of their own
     const repRest = hb.minSig && b.bio && b.bio < hb.minSig ? "" : repTxt(null);
-    if (repRest) bio.push((bio.length ? "<br>" : "") + repRest.trim());
+    if (repRest) bio.push((bio.length && !lined ? "<br>" : "") + repRest.trim());
     // signals no genus accounts for: before a DSS, and after a sample taken without one (that genus is listed above)
     const unk = hb.minSig && b.bio && b.bio < hb.minSig ? null : bioUnknown(b);
     if (unk) {
@@ -6240,12 +6927,13 @@ function renderHere() {
       // what they could be, without "or" between each: the count already says how many of them are there
       const range = opt ? ` · ${credits(opt.low * f)}–${credits(opt.high * f)}` : "", colon = gl.length ? ":" : "";
       const unkShort = (bioGenera(b).length ? `+${unk.n} sig` : `${unk.n} sig, no DSS`) + range + colon;
-      bio.push((bio.length ? "<br>" : "") + `<span class="unk">${dual(unk.label + range + colon, unkShort)}</span>` + (gl.length
-        ? `<br>${opt ? "" : `<span class="unk">${dual("likely: ", "", {title: false})}</span>`}${gl.map(x => `<span class="sp" title="${esc(x.species.join(" / ") + historyTip(x))}">${esc(x.genus)} <span class="unk">≤${credits((x.value || 0) * f)}</span>${codexMark(x, h.region)}</span>`).join("")}` : ""));
+      // after the lines a <br> only when reported species follow them inline (review round 13 #33: they ran together)
+      bio.push((bio.length && (!lined || repRest) ? "<br>" : "") + `<span class="unk">${dual(unk.label + range + colon, unkShort)}</span>` + (gl.length
+        ? `<br>${opt ? "" : `<span class="unk">${dual("likely: ", "", {title: false})}</span>`}${gl.map(x => `<span class="sp" title="${esc(x.species.join(" / ") + historyTip(x))}">${optionName(x)} <span class="unk">≤${credits((x.value || 0) * f)}</span>${codexMark(x, h.region)}</span>`).join("")}` : ""));
     }
     // the codex name ("Bacterium Volu - Gold") repeats the run's species: a compact table shows only 📖 and its mark
     const codex = b.codex.filter(c => !merged.has(c)).map(c =>
-      `<span class="sp" title="${uiText("web.codex-entry", "codex: {entry}", {entry: String(esc(c.name))})}">📖 ${dual(colourName(c.name), "", {title: false})}${c.voucher ? " 💰" : c.new ? " ✦" : ""}${clCam(c.own_pic)}</span>`).join("");
+      `<span class="sp" title="${uiText("web.codex-entry", "codex: {entry}", {entry: esc(c.name)})}">${dual(colourName(c.name), "", {title: false})}${clCam(c.own_pic)}${cxIcons(c)}</span>`).join("");
     const firsts = [b.first_discovered && `<span class="fl" title="${uiText("web.first-discovered", "first discovered")}">🏁</span>`, b.first_mapped && `<span class="fl" title="${uiText("web.first-mapped", "first mapped")}">🗺</span>`,
                     !b.first_mapped && b.mapped && `<span class="fl unk" title="${uiText("web.mapped-not-first", "mapped (not first)")}">🗺</span>`,
                     b.first_footfall && `<span class="fl" title="${uiText("web.first-footfall", "first footfall")}">👣</span>`, !b.scanned && `<span class="unk" title="${uiText("web.known-to-spansh-not-scanned-by-you", "known to Spansh, not scanned by you")}">—</span>`].filter(Boolean).join("");
@@ -6300,7 +6988,7 @@ const HERE_LEGEND = [
   [q => q(".ggg.sure"), gggIcon(true, ""), "green gas giant"],
   [q => q(".rec"), "🏆", "holds one of Your records (My firsts)"],
   [q => q(".shotmark"), "📷", "your screenshots of it (open the body)"],
-  [q => q(".sp .clcam"), "📷", "beside a species: a picture of that colour in your codex folders"],
+  [q => q(".sp .clcam"), "📷", "beside a species or a geology formation: a picture of it (that colour) in your codex folders"],
   [q => q(".nb.ELW"), `<span class="nb ELW">ELW</span>`, "Earth-like world"],
   [q => q(".nb.WW"), `<span class="nb WW">WW</span>`, "water world"],
   [q => q(".nb.AW"), `<span class="nb AW">AW</span>`, "ammonia world"],
@@ -6320,7 +7008,8 @@ const HERE_LEGEND = [
   [q => q(".sp.part"), "1/3", "samples of a species taken"],
   [(q, s, has) => has(".sp.done", "✓"), "✓", "species analysed"],
   [q => q(".sp.lost"), "✗", "samples lost with the ship: sample again"],
-  [q => q('span.unk[title^="likeliest by value"]'), "?", "the likeliest species, not yet known"],
+  // a not-started guess (.sp.guess) or a run's priced guess (review round 13 T: the guess item lost the span.unk form)
+  [q => q('.sp.guess, span.unk[title^="likeliest by value"]'), "?", "the likeliest species, not yet known"],
   [q => q(".sp.rep"), "👥", "species reported to Spansh by other commanders"],
   [(q, s, has) => has("td.bio .sp", "≤"), "≤", "the most the likely species could pay"],
   [q => q(".cxgal:not(.cxtype):not(.cxgeo)"), `<span class="cxnew cxgal">✪</span>`, "new to your codex anywhere"],
@@ -6406,7 +7095,10 @@ function setHereMode(mode) {
   else m.top = mode;   // list or tree: swaps the top half, split stays as it was
   store.set("hereModes", hereModes);
 }
-let lastHereCtx = null, lastHereDest = null, lastHerePlan = null;
+let lastHereCtx = null, lastHereDest = null, lastHerePlan = null, lastHereLevels = null;
+// the levels Here's Bio column and to-do line judge by ("small", the dimmed names): a change here, or from another device
+// through the shared levels, redraws it (Fable round 14: Here kept the old marks until the next scan)
+const hereLevelsKey = () => JSON.stringify([bioMinNow(), bioSpeciesMinNow(), codexNewCounts(), bioFootfallCounts()]);
 // S30: the first stop picked (in another window, by the overlay's player): Here's order and numbers follow it
 const herePlanKey = () => JSON.stringify([(data && data.plan_first) || null, (data && data.plan_skip) || null]);
 // the body targeted in-game, as Here last drew it (its heading-to line and highlighted row follow the target)
@@ -6686,7 +7378,7 @@ function bodyPopHtml(b, region, sys = null) {   // sys: the body's system id64 s
       // a logged species pays its own price (a lost one again once resampled); the best guess only bounds the rest
       const price = o ? (o.value ? (o.lost ? `<span class="unk">${credits(o.value * f)}</span>` : credits(o.value * f)) : "")
                       : x && x.value ? "≤" + credits(x.value * f) : "";
-      lines.push(`<li><span>${esc(g)}${colonyTxt(g)}${o ? ` · ${esc(o.species || "")} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}` : x && x.best ? ` · <span${x.history ? ` title="${esc(historyTip(x).trim())}"` : ""}>${uiText("web.likely-species", "likely {species}", {species: String(esc(x.best.split(" ").slice(1).join(" ")))})}</span>${variantTxt(x)}` : ""}</span><b>${price}</b></li>`);
+      lines.push(`<li><span>${esc(g)}${colonyTxt(g)}${o ? ` · ${esc(o.species || "")} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}` : x && x.best ? ` · <span${x.history ? ` title="${esc(historyTip(x).trim())}"` : ""}>${uiText("update.likely", "likely ")}${esc(shortSpecies(x.best, g))}</span>${variantTxt(x)}` : ""}</span><b>${price}</b></li>`);
     }
     const unk = bioUnknown(b);   // signals no genus above accounts for, and what they could be
     if (unk) {
@@ -6712,14 +7404,18 @@ function bodyPopHtml(b, region, sys = null) {   // sys: the body's system id64 s
 }
 
 // ---- body detail panel ----
-let selectedBody = null, selectedSystem = null, bodyData = null;
+let selectedBody = null, selectedSystem = null, bodyData = null, bodySig = "";
 async function reloadBody() {
   const name = selectedBody, sys = selectedSystem, g = newRequest("body");
   let fresh;
   try { fresh = await apiJson(`api/body?system=${sys}&name=${encodeURIComponent(name)}`); } catch (err) { fresh = {error: err.message}; }
   if (!isNewest("body", g)) return;   // an older request answering late (it waited on Spansh) is not the panel's
   if (selectedBody !== name || selectedSystem !== sys) return;
-  bodyData = fresh; renderBody();
+  // the same answer (Here asks again at every scan, and every 4 s while Spansh's details arrive): nothing to redraw,
+  // with Here's region and your codex as they were too (its geology's ✪ and ✦)
+  const sig = JSON.stringify([fresh, hereData && hereData.id64, hereData && hereData.region, data && data.codex_types]);
+  const same = bodyData && !bodyData.error && bodySig === sig;
+  bodyData = fresh; bodySig = sig; if (!same) renderBody();
   if (fresh && !fresh.error && await ringPricesAsk(fresh, sys) && selectedBody === name && selectedSystem === sys) { renderBody(); renderHere(); }
 }
 async function openBody(name) {
@@ -6771,6 +7467,8 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
   let h = `<h3><b>${esc(d.full_name)}</b> <span class="cls">${esc(gameClass(pick(own.PlanetClass && row.subtype, sp.subType) || row.subtype || own.StarType || ""))}</span>` +
     `<button type="button" onclick="copyText(${esc(JSON.stringify(d.full_name))})">${esc(uiText("body.copy", "copy name"))}</button><button type="button" onclick="${closeJs}" aria-label="${esc(uiText("common.close", "Close"))}">✕</button></h3>`;
   let physSec = "", orbitSec = "", compSec = "", ringSec = "";
+  // the body's reserves (your scan's, else Spansh's), one word: "Pristine"
+  const reserve = String(row.reserve || (d.own && (RESERVE_WORDS[d.own.ReserveLevel] || d.own.ReserveLevel)) || (d.spansh && d.spansh.reserveLevel) || "").replace(/Resources$/, "") || null;
   if (isStar) physSec = sec("star", "Star", kv([
     ["Class", (own.StarType ? `${esc(own.StarType)}${own.Subclass != null ? own.Subclass : ""} ${esc(own.Luminosity || "")}` : `${esc(sp.spectralClass || sp.subType || "")} ${esc(sp.luminosity || "")}`).trim()],
     ["Kind", esc(starWords(own.StarType || (sp.spectralClass || "").replace(/\d+$/, ""), own.Luminosity || sp.luminosity)) || null],
@@ -6794,7 +7492,7 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     ["Volcanism", esc(pick(own.Volcanism, sp.volcanismType) || uiText("body.none", "none"))],
     ["Landable", (has(own.Landable) ? own.Landable : sp.isLandable) ? uiText("body.yes", "yes") : uiText("body.no", "no")],
     ["Terraforming", esc(pick(own.TerraformState, sp.terraformingState) || uiText("body.notTerraformable", "not terraformable"))],
-    ["Reserves", esc(pick(own.ReserveLevel, sp.reserveLevel))],
+    ["Reserves", reserve ? esc(reserve) : null],
   ]));
   orbitSec = sec("orbit", "Orbit and rotation", kv([
     ["Orbits", row.orbit ? `<span title="${esc(orbitTitle(row.orbit))}">${uiText("web.tilt-at-time-detail", "{tilt} at {time}{detail}", {tilt: String(esc(row.orbit.of)), time: String(esc(orbitLs(row.orbit.ls))), detail: String(row.orbit.near != null ? ` <span class="unk">${uiText("web.from-to-to", "({from} to {to})", {from: String(esc(orbitLs(row.orbit.near))), to: String(esc(orbitLs(row.orbit.far)))})}</span>` : "")})}</span>` : null],
@@ -6813,13 +7511,13 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     if (solid) compSec += sec("composition", "Composition", `<dl><dt>${uiText("web.solid", "Solid")}</dt><dd>${solid}</dd></dl>`);
     if (mats) compSec += sec("materials", "Materials", mats);
   }
-  // the body's reserves (your scan's, else Spansh's) with the heading: miners hunt pristine rings
-  const reserve = row.reserve || (d.own && RESERVE_WORDS[d.own.ReserveLevel]) || (d.spansh && d.spansh.reserveLevel) || null;
-  if ((d.rings || []).length) ringSec = sec("rings", `Rings${reserve ? ` · ${esc(String(reserve).replace(/Resources$/, ""))} reserves` : ""}`, `<table><thead><tr><th>${uiText("web.ring", "Ring")}</th><th>${uiText("web.type", "Type")}</th><th class="num">${uiText("web.mass-mt", "Mass Mt")}</th><th class="num">${uiText("web.inner-km", "Inner km")}</th><th class="num">${uiText("web.outer-km", "Outer km")}</th><th class="num">${uiText("web.width-km", "Width km")}</th><th class="num">${uiText("web.density-mt-km", "Density Mt/km²")}</th></tr></thead><tbody>` +
+  // its reserves with the heading: miners hunt pristine rings
+  if ((d.rings || []).length) ringSec = sec("rings", `Rings${reserve ? ` · ${esc(reserve)} reserves` : ""}`, `<table><thead><tr><th>${uiText("web.ring", "Ring")}</th><th>${uiText("web.type", "Type")}</th><th class="num">${uiText("web.mass-mt", "Mass Mt")}</th><th class="num">${uiText("web.inner-km", "Inner km")}</th><th class="num">${uiText("web.outer-km", "Outer km")}</th><th class="num">${uiText("web.width-km", "Width km")}</th><th class="num">${uiText("web.density-mt-km", "Density Mt/km²")}</th></tr></thead><tbody>` +
     d.rings.map(r => {
       const hs = Object.entries(r.hotspots || {}).sort((a, b) => a[0].localeCompare(b[0]));
       return `<tr class="ring"><td>${esc(short(r.name))}</td><td>${esc(r.type || "")}</td><td class="num">${r.mass != null ? n(r.mass, 0) : ""}</td><td class="num">${r.inner_km != null ? n(r.inner_km, 0) : ""}</td><td class="num">${r.outer_km != null ? n(r.outer_km, 0) : ""}</td><td class="num">${r.width_km != null ? n(r.width_km, 0) : ""}</td><td class="num">${r.density != null ? n(r.density, 4) : ""}</td></tr>` +
-        `<tr class="hs"><td colspan="7">${hs.length ? `<ul>${hs.map(([k, v]) => `<li><b>${esc(k)}</b> ×${v}</li>`).join("")}</ul>` : r.mapped ? "mapped · no hotspots" : "not mapped"}</td></tr>`;
+        `<tr class="hs"><td colspan="7">${hs.length ? `<ul>${hs.map(([k, v]) => `<li><b>${esc(k)}</b> ×${v}</li>`).join("")}</ul>` : r.mapped ? "mapped · no hotspots" : "not mapped"}` +
+        `${(sys != null ? ringGroups(sys, r.name) : []).map(g => `<div class="mrec">${uiText("syncMining.you", "you, {summary}", {summary: esc(hotspotLine(g))})}</div>`).join("")}</td></tr>`;
     }).join("") + `</tbody></table>` + (sys != null && bodyHotMinerals(d).length
       ? `<div class="ringprices">${ringPricesLine(d, sys, true) || `<span class="unk">${esc(ringPricesWait(d, sys))}</span>`}</div>` : ""));
   // Order: bio first (it decides whether to land), then rings and composition, then physical | orbit, then value.
@@ -6850,7 +7548,7 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
   // the geology its signals could be, new to your codex marked (geoCandidatesHtml); the region only for Here's own system
   const geoRegion = hereData && String(hereData.id64) === String(d.id64) ? hereData.region : null;
   const geoSec = row.geo ? sec("geo", `🪨 ${row.geo} geological signal${row.geo === 1 ? "" : "s"}`,
-    geoCandidatesHtml(row, geoRegion) || `<span class="unk">${uiText("web.its-volcanism-does-not-tell-which-kinds", "its volcanism does not tell which kinds")}</span>`) : "";
+    geoCandidatesHtml(row, geoRegion, true) || `<span class="unk">${uiText("web.its-volcanism-does-not-tell-which-kinds", "its volcanism does not tell which kinds")}</span>`) : "";
   const curSec = (row.curiosities || []).length ? sec("curiosities", "🔭 Curiosities", row.curiosities.map(c => `<div><b>${esc(uiText("body.curiosity." + c.tag, c.tag))}</b> · ${esc(uiText("body.curiosityDetail." + c.why, c.why))}</div>`).join("")) : "";
   const mineSec = row.mining || (row.mined || []).length ? sec("mining", row.mining ? `⛏ ${mineCount(row.mining)}` : "⛏ Mining",
     (row.mining ? row.mining_odds ? mineOddsHtml(row.mining_odds) : `<span class="unk">${uiText("web.no-survey-odds-for-this-ground", "no survey odds for this ground")}</span>` : "") + minedHtml(row)) : "";
@@ -6873,9 +7571,14 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     ["Mapped by you", row.mapped ? uiText("body.yes", "yes") : uiText("body.no", "no")], ["Scan", own.ScanType ? `${esc(own.ScanType)} · ${esc(own.timestamp.replace("T", " ").replace("Z", ""))}` : "not scanned by you"],
   ]));
   h += `<div class="src">${uiText("web.sources-sources-detail", "Sources: {sources}{detail}", {sources: String(d.own ? "your journal Scan" : "no scan of yours"), detail: String(d.spansh ? ` · Spansh (updated ${esc((sp.updateTime || "").slice(0, 10))})` : d.spansh_error ? ` · Spansh lookup failed (${esc(d.spansh_error)})` : " · not on Spansh")})}</div>`;
+  // the same body drawn again keeps what you were typing, the opened "Why not" list and its screenshots until they are read again
+  const was = panel.querySelector('[data-sec="pins"] .secbody'), again = was && was.dataset.sys === String(d.id64) && was.dataset.body === d.full_name;
+  const typed = again ? pinTyped(panel) : [], whyOpen = again && !!panel.querySelector("details.ruledout[open]"), oldShots = again && panel.querySelector(".shotlist");
   panel.innerHTML = h.replace("</h3>", "</h3>" + bodyArtHtml(d));   // the picture beside the title, the text round it
+  pinRetype(panel, typed);
+  if (whyOpen) { const ro = panel.querySelector("details.ruledout"); if (ro) ro.open = true; }
   drawBodyArt(panel, d);
-  const sl = panel.querySelector(".shotlist"); if (sl) loadShotList(sl);
+  const sl = panel.querySelector(".shotlist"); if (sl) { if (oldShots) sl.innerHTML = oldShots.innerHTML; loadShotList(sl); }
   const ks = panel.querySelector('[data-sec="pins"] .secbody[data-known]'); if (ks) loadKnownSites(ks);
 }
 // a body panel's screenshots: a thumbnail each (its page: the medium copy, else the full one), when, what it shows, and
@@ -6891,8 +7594,8 @@ async function loadShotList(el) {
     const bigWord = {medium: "the medium copy", full: "full size", crop: "the crop", small: "the small copy", thumb: "a thumbnail"}[big];
     return `<figure class="shot"><a href="api/screenshots/${x.id}/image?size=${big}" target="_blank" rel="noopener" title="${uiText("web.open-it-image", "open it ({image})", {image: String(bigWord)})}">` +
       `<img src="api/screenshots/${x.id}/image?size=thumb" alt="" loading="lazy"></a><figcaption>${esc(localDay(x.ts))} ${esc(localTime(x.ts))}` +
-      `${x.subject ? ` · ${esc(x.subject.name)} <span class="unk">${x.subject.dist} m</span>` : ""}` +
-      `${x.lat != null && x.lon != null ? ` <button type="button" class="mini" data-shotpin="${x.id}" data-lat="${x.lat}" data-lon="${x.lon}" data-name="${esc(`📷 ${localTime(x.ts)}`)}" title="${uiText("web.pin-where-it-was-taken", "pin where it was taken")}">📍</button>` : ""}` +
+      `${x.subject ? ` · ${esc(x.subject.name)}${x.subject.dist != null ? ` <span class="unk">${x.subject.dist} m</span>` : ""}` : ""}` +
+      `${x.lat != null && x.lon != null ? ` <button type="button" class="mini" data-shotpin="${x.id}" data-lat="${x.lat}" data-lon="${x.lon}" data-name="${esc(`📷 ${localTime(x.ts)}`)}" title="${uiText("update.pin", "pin where it was taken")}">📍</button>` : ""}` +
       `</figcaption></figure>`;
   }).join("") : `<span class="unk">${uiText("web.none-here", "none here")}</span>`;
 }
@@ -7250,9 +7953,24 @@ async function loadLeft() {
 // a Left behind row's mapping and biology over your levels, and what they pay together (the table's Worth, the Map's
 // "work left" colouring)
 function leftWorth(r) {
-  const maps = r.maps.filter(m => m.increment >= hlLevel("body")), bio = r.bio.filter(b => b.value >= bioMinNow());
+  // the per-species minimum first (issue #31): a body's species under it left out of its value, its runs under way kept.
+  // While codex finds count, a species new to your codex is never left out and keeps its body whatever the value, as
+  // the leaving warnings judge it (the author, 2026-12-12: the list dropped them; /api/left's codex_new, codex_galaxy)
+  const min = bioSpeciesMinNow(), cx = codexNewCounts(), isNew = u => cx && !!(u.codex_new || u.codex_galaxy);
+  // with first footfall counting (issue #34), both minimums judge a body with its ×5 (/api/left's factor); the values
+  // and the Worth column stay bonus-free
+  const counted = r.bio.map(b => !min || !Array.isArray(b.left) ? b : (k => ({...b, left: k,
+    // the server's sum less the ones left out, as bioCounting: `left` has no run under way, whose worth stays in it
+    value: Math.max(0, (b.value || 0) - b.left.reduce((n, u) => n + (k.includes(u) ? 0 : u.value || 0), 0)),
+    codex_new: k.some(u => u.codex_new) || !!b.maybe_new, codex_galaxy: k.some(u => u.codex_galaxy) || !!b.maybe_galaxy,
+    genera: b.genera == null || (b.started || []).length ? b.genera : b.genera.filter(g => k.some(u => u.genus === g))}))(b.left.filter(u => u.value == null || u.value * ffFactor(b.factor) >= min || isNew(u))));
+  const maps = r.maps.filter(m => m.increment >= hlLevel("body")),
+    bio = counted.filter(b => (min && (b.started || []).length) || b.value * ffFactor(b.factor) >= bioMinNow() || isNew(b));
   return {maps, bio, worth: maps.reduce((n, m) => n + m.increment, 0) + bio.reduce((n, b) => n + b.value, 0)};
 }
+// a Left behind body's codex mark while codex finds count: ✪ new to your codex anywhere, else ✦ new in its region
+const leftCodexMark = b => !codexNewCounts() ? "" : b.codex_galaxy ? ` <span class="cxnew cxgal" title="${uiText("update.newGal", "a species new to your codex anywhere")}">✪</span>`
+  : b.codex_new ? ` <span class="cxnew" title="${uiText("update.newReg", "a species new to your codex in that region")}">✦</span>` : "";
 function renderLeft() {
   mapWorkRedraw();
   const el = document.getElementById("leftRows"), d = leftData;
@@ -7263,7 +7981,7 @@ function renderLeft() {
       maps.length ? "map " + maps.map(m => `<b>${esc(m.body)}</b> <span class="unk">${sfText("planet", m.subtype)}${m.terraformable ? " T" : ""} +${credits(m.increment)}</span>`).join(", ") : "",
       // genera null: FSS signals nobody DSS'd, priced as the leaving alert prices them (an upper bound)
       bio.length ? "bio " + bio.map(b => `<b>${esc(b.body)}</b> <span class="unk">${b.genera === null ? `${b.signals} signal${b.signals === 1 ? "" : "s"}, not DSS'd`
-        : b.genera.map(esc).join(", ")} ≤${credits(b.value)}</span>`).join(", ") : "",
+        : b.genera.map(esc).join(", ")} ≤${credits(b.value)}</span>${leftCodexMark(b)}`).join(", ") : "",
       // bodies you never scanned whose Spansh record is pre-Odyssey: a mark, not counted in Worth
       r.old_data ? `<span class="unk old" title="${oldDataTitle(r.old_data)}">${uiText("web.old-data-count-bod-plural", "old data: {count} bod{plural}", {count: String(r.old_data.bodies), plural: String(r.old_data.bodies === 1 ? "y" : "ies")})}</span>` : ""].filter(Boolean);
     return {r, bits, worth, keep: maps.length || bio.length || r.unfound || r.old_data};
@@ -7572,7 +8290,7 @@ document.getElementById("nearRows").addEventListener("click", e => {
   // opened from Materials: Plot Route comes forward to show the plot
   if (NR.over && view !== "hwy") { const v = document.querySelector('[data-view="hwy"]'); if (v) v.click(); }
   NR.over = null;
-  hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+  plotWhenFresh(true);
 });
 document.getElementById("nearDlg").addEventListener("close", () => { NR.over = null; });
 // Enter in the Around name box looks there (the dialog's form would close on it)
@@ -7637,9 +8355,15 @@ function renderCargo(cg) {
       const d = cargoDays(c.market_ts);
       h += `<div class="hint warnc cstale">${uiText("web.sell-order-counts-read-days-days-ago-open", "Sell-order counts read {days} days ago: open your carrier's commodity market while docked there to refresh them.", {days: String(d)})}</div>`;
     }
-    h += c.lines.length ? `<table class="cargoTable"><tbody>` + c.lines.map(x => {
+    // sorted by a heading like the other tables: the stock (most first), the name, or the category (as the game's own list)
+    const k = sortKey("cargo"), byName = (a, b) => a.name.localeCompare(b.name), cur = String(sortKeys.cargo || SORT_DEFAULT.cargo);
+    const lines = [...c.lines].sort(sortWith("cargo", k === "name" ? byName
+      : k === "category" ? (a, b) => (!a.category - !b.category) || (a.category || "").localeCompare(b.category || "") || byName(a, b)
+      : (a, b) => b.count - a.count || byName(a, b)));
+    const th = (s, label, cls = "") => `<th data-sort="${s}" tabindex="0" class="${cls}${k === s ? " on" : ""}${cur === "-" + s ? " rev" : ""}" title="${uiText("update.detail.sort", "sort by it; again to reverse")}">${label}</th>`;
+    h += c.lines.length ? `<table class="cargoTable" id="carrierCargo"><thead><tr>${th("name", uiText("update.cargo.name", "Commodity"))}${th("category", uiText("update.cargo.category", "Category"))}${th("stock", uiText("update.cargo.stock", "Stock"), "num")}<th></th></tr></thead><tbody>` + lines.map(x => {
       const mark = CARGO_MARK[x.state] || CARGO_MARK.seen;
-      return `<tr data-cid="${esc(x.id)}" data-from="carrier"><td><span class="st ${mark[1]}" title="${esc(cargoLineTitle(x))}">${mark[0]}</span>${cargoAgeHtml(x)} ${esc(commodityLabel(x.name, x.id))}</td>` +
+      return `<tr data-cid="${esc(x.id)}" data-from="carrier"><td><span class="st ${mark[1]}" title="${esc(cargoLineTitle(x))}">${mark[0]}</span>${cargoAgeHtml(x)} ${esc(commodityLabel(x.name, x.id))}</td><td class="unk">${esc(uiText("cargo.category." + x.category, x.category || ""))}</td>` +
         `<td class="num">${tons(x.count)}</td><td class="num cact">${LOOK_BTNS}</td></tr>`;
     }).join("") + `</tbody></table>` : `<div class="unk">${uiText("web.nothing-tracked-at-your-carrier-yet", "Nothing tracked at your carrier yet.")}</div>`;
   }
@@ -7741,6 +8465,8 @@ document.getElementById("recountSave").onclick = async () => {
   matKey = null;
 };
 document.getElementById("cargoList").addEventListener("click", e => {
+  const th = e.target.closest("th[data-sort]");   // the carrier's list: drawn anew each time, so no click of its own
+  if (th) { const k = th.dataset.sort; sortClick(th); document.querySelector(`#carrierCargo th[data-sort="${k}"]`).focus(); return; }
   if (e.target.closest("#recountBtn")) return openRecount();
   if (e.target.closest("#sellAllBtn")) return startLook({mode: "hold", from: "ship", label: "the hold", key: null});
   const b = e.target.closest("[data-look]");
@@ -8004,14 +8730,14 @@ function saveLog() {
 // ticked, it shows every category (some "noise" goes to EDDN), so the category boxes are dimmed
 function logUnsentShow() {
   const u = data && data.uploads;
-  const inUse = !!u && ["eddn", "edsm", "inara"].some(s => u[s] && (u[s].wanted || u[s].queued));
+  const inUse = !!u && Object.keys(UP_LABEL).some(s => u[s] && (u[s].wanted || u[s].queued));
   document.getElementById("lUnsentBox").hidden = !(inUse || lUnsent.checked);
   document.getElementById("lCats").classList.toggle("dim", lUnsent.checked);
 }
 // the Log's upload marks (S68): each service's worst state for the line, the reason in its hover
 const UP_MARK = {sent: "✓", dry: "◌", queued: "⏳", held: "⏸", dropped: "✗"};
 const UP_WORD = {sent: "sent", dry: "dry run", queued: "waiting", held: "on hold", dropped: "not taken"};
-const UP_LABEL = {eddn: "EDDN", edsm: "EDSM", inara: "Inara"};
+const UP_LABEL = {eddn: "EDDN", edsm: "EDSM", inara: "Inara", eddb2: "EDDB2"};
 function logMarksHtml(up) {
   if (!Array.isArray(up) || !up.length) return "";
   return ` <span class="upm">` + up.map(m => {
@@ -8387,7 +9113,7 @@ function renderBio() {
     (rows.length !== b.rows.length ? uiText("bio.showing", " · showing {count}", {count: rows.length}) : "");
   document.querySelectorAll("th[data-bsort]").forEach(h => h.classList.toggle("on", h.dataset.bsort === k));
   // compact2: the species goes under its genus, the variant (and the time) only in titles
-  const species = r => (r.species || "").split(" ").slice(1).join(" ") || r.species || "";
+  const species = r => shortSpecies(r.species, r.genus);
   document.getElementById("bioRows").innerHTML = rows.map(r => `<tr>
       <td>${whenCell(r.ts)}</td><td>${sysCell(r.system)}</td><td>${esc(r.body)}</td><td>${esc(r.genus || "")}${species(r) ? `<div class="sf2 sub2">${esc(species(r))}</div>` : ""}</td>
       <td class="c2hide">${esc(species(r))}</td><td class="hide-sm c2hide">${esc((r.variant || "").split(" - ").pop())}</td>
@@ -8470,8 +9196,9 @@ async function loadChecklist(force = false) {
   renderChecklist();
   // a shot saved or the pictures' settings changed: the open species' pictures too (review 2026-10-26: its panel kept
   // Canonn's while its row had the 📷)
-  const sk = `${shots.n || 0}|${shots.folder || ""}|${CL.picKey || ""}`;
-  if (CL.open && CL.shotKey !== undefined && CL.shotKey !== sk && !d.error) clLoadSpecies(CL.open);
+  // your scans too: its dots and the runs it counts (a sample, a sale, an entry logged)
+  const pics = `${shots.n || 0}|${shots.folder || ""}|${CL.picKey || ""}`, sk = `${pics}|${data && data.scan_version}`;
+  if (CL.open && CL.shotKey !== undefined && CL.shotKey !== sk && !d.error) clLoadSpecies(CL.open, true, CL.shotKey.startsWith(pics + "|"));
   CL.shotKey = sk;
 }
 // a completion figure as the page shows it: "41.20%" (the share of each possible species' colours found, averaged)
@@ -8485,8 +9212,8 @@ const clPct = v => v == null ? "" : `${v.toFixed(2)}%`;
 function clFillRegions(d) {
   const byId = Object.fromEntries((d.regions || []).map(r => [String(r.id), r]));
   const here = d.here ? byId[String(d.here)] : null;
-  const text = {here: `${uiText("codex.whereHere", "Where you are")}${here ? ` (${here.name}) — ${clPct(here.completion)}` : ""}`,
-                all: `${uiText("codex.whereAll", "All regions")} — ${clPct(d.completion_all)}`};
+  const text = {here: `${uiText("codex.whereHere", "Where you are")}${here ? ` (${here.name})${here.completion == null ? "" : ` — ${clPct(here.completion)}`}` : ""}`,
+                all: `${uiText("codex.whereAll", "All regions")}${d.completion_all == null ? "" : ` — ${clPct(d.completion_all)}`}`};
   for (const r of d.regions || []) text[String(r.id)] = `${r.name}${r.completion == null ? "" : ` — ${clPct(r.completion)}`}`;
   if (!clRegionEl.options.length) {
     const regions = [...(d.regions || [])].sort((a, b) => a.name.localeCompare(b.name));
@@ -8519,15 +9246,15 @@ function renderChecklist() {
   // said apart: it read "3 of 2 entries" with an entry nobody had reported here (the Fable review of 2026-10-10, #3)
   const rowsAll = d.genera.flatMap(g => g.species);
   const inM = rowsAll.filter(r => r.state && r.possible).length, extra = rowsAll.filter(r => r.state && !r.possible).length;
+  const pct = s.completion == null ? "" : ` · <b>${clPct(s.completion)}</b> ${uiText("update.complete", "complete")}`;   // none: nothing is reported here
   if (geo) {
     const scope = d.region == null ? uiText("codex.scopeAll", "anywhere") : uiText("codex.scopeHere", "here");
-    st.innerHTML = `${esc(where)}: ` + uiText("codex.geoProgress", "{found} of {total} entries reported {place} logged · ", {found: `<b>${inM}</b>`, total: s.possible, place: scope}) +
-      uiText("codex.geoComplete", "{pct} complete", {pct: `<b>${clPct(s.completion)}</b>`}) + (extra ? uiText("web.count-logged-that-nobody-has-reported-region", " · {count} logged that nobody has reported {region}", {count: String(extra), region: String(d.region == null ? "yet" : "here yet")}) : "") +
+    st.innerHTML = `${esc(where)}: ` + uiText("codex.geoProgress", "{found} of {total} entries reported {place} logged", {found: `<b>${inM}</b>`, total: s.possible, place: scope}) + pct + (extra ? uiText("web.count-logged-that-nobody-has-reported-region", " · {count} logged that nobody has reported {region}", {count: String(extra), region: String(d.region == null ? "yet" : "here yet")}) : "") +
       (s.elsewhere ? ` · <span class="clelse">${uiText("web.count-more-logged-in-other-regions", "{count} more logged in other regions", {count: String(s.elsewhere)})}</span>` : "") +
       ` · <span class="unk">${uiText("web.reported-sites-canonn", "reported sites: Canonn")}</span>`;
   }
-  const pctWhat = d.region == null ? "for every species" : "for the species in this region";
-  if (!geo) st.innerHTML = `${esc(where)}: <b>${inM}</b> ${uiText("web.of-total-possible-species-found", "of {total} possible species found ·", {total: String(s.possible)})} <b>${clPct(s.completion)}</b> ${uiText("web.complete-percent", "complete {percent}", {percent: String(pctWhat)})}` +
+  const pctWhat = d.region == null ? uiText("update.label.allSpecies", "for every species") : uiText("update.label.regionSpecies", "for the species in this region");
+  if (!geo) st.innerHTML = `${esc(where)}: <b>${inM}</b>${uiText("update.possible", " of {count} possible species found", {count: s.possible})}${pct ? `${pct} ${pctWhat}` : ""}` +
     (extra ? uiText("web.count-found-where-the-rules-say-region-grow", " · {count} found where the rules say {region} grow", {count: String(extra), region: String(extra === 1 ? "it cannot" : "they cannot")}) : "") +
     ` · <span class="cl-sold">${uiText("web.count-sold", "{count} sold", {count: String(s.sold)})}</span>` +
     ` · <span class="cl-aboard" title="${uiText("web.species-you-carry-unsold-samples-of-a", "species you carry unsold samples of (a colour of one may be sold already)")}">${uiText("web.count-aboard", "{count} aboard", {count: String(s.aboard)})}</span>` + (s.lost ? ` · <span class="cl-lost">${uiText("web.count-lost", "{count} lost", {count: String(s.lost)})}</span>` : "") +
@@ -8614,13 +9341,18 @@ document.getElementById("clGrid").addEventListener("click", e => {
   renderChecklist();
   clLoadSpecies(CL.open);
 });
-async function clLoadSpecies(id) {
-  CL.species = null; CL.map = null;
-  clDrawSide();
+// again: the species already open, asked again: what it shows stays until the answer is in (and when none comes);
+// samePics: no picture has come or gone: yours shown stay (the server picks one at random per answer)
+async function clLoadSpecies(id, again = false, samePics = false) {
+  again = again && !!CL.species && CL.species.id === id && !CL.species.error;
+  if (!again) { CL.species = null; CL.map = null; clDrawSide(); }
   let d;
   try { d = await apiJson(`api/checklist?kind=${clKind()}&species=${encodeURIComponent(id)}`); } catch (err) { d = {error: err.message}; }
-  if (CL.open !== id) return;   // another species clicked meanwhile
-  CL.species = d;
+  if (CL.open !== id || (again && d.error)) return;   // another species clicked meanwhile
+  const was = again && CL.species.images;
+  if (was && samePics) for (const [k, x] of Object.entries(d.images || {})) if (x && x.own && was[k] && was[k].own) d.images[k] = was[k];
+  if (again) Object.assign(CL.species, d); else CL.species = d;   // the same object: a colour's pick under way finds it
+  CL.map = null;
   renderChecklist();   // the dropped-down colours learn which have a picture
 }
 // ---- S29: "🔍 nearby" on a species (or a colour of one) you have not found: the nearest bodies where commanders'
@@ -8975,8 +9707,33 @@ mEl("mLabels").checked = mSettings.labels; mEl("mStalks").checked = mSettings.st
 for (const [id, key, prop] of [["mRadius", "radius", "value"], ["mPath", "path", "value"], ["mColor", "color", "value"],
                                ["mLabels", "labels", "checked"], ["mStalks", "stalks", "checked"], ["mBoost", "boost", "checked"]])
   mEl(id).onchange = () => { mSettings[key] = mEl(id)[prop]; store.set("map", mSettings); loadMap(); drawMap(); };
-mEl("mTop").onclick = () => { M.yaw = 0; M.pitch = Math.PI / 2; M.panX = M.panY = 0; drawMap(); };
-mEl("mReset").onclick = () => { M.yaw = -0.5; M.pitch = 0.45; M.zoom = 1; M.panX = M.panY = 0; drawMap(); };
+// issue #30: Nearby (the systems round you) or Galaxy (your whole path over the regions), per device; Galaxy's own
+// settings and camera (its code follows the star map's controls below)
+let mapMode = store.get("mapMode", "nearby") === "galaxy" ? "galaxy" : "nearby";
+const gSettings = Object.assign({path: "all", color: "age", regions: true, names: true, stalks: true, show: "both", squadron: true}, (v => isObj(v) ? v : {})(store.get("mapGalaxy", {})));
+const GX = {rows: null, carrier: null, markPts: {}, key: null, loading: false, failedAt: 0, error: null, proj: [], hover: null, legend: null, base: null, K: null,
+            t: [0, 0, 25000], yaw: -0.35, pitch: 0.62, zoom: 1, panX: 0, panY: 0, drag: null, minZoom: 0.4, maxZoom: 3000};
+mEl("gPath").value = gSettings.path; mEl("gColor").value = gSettings.color;
+mEl("gRegions").checked = gSettings.regions; mEl("gNames").checked = gSettings.names; mEl("gStalks").checked = gSettings.stalks;
+if (!["both", "you", "carrier"].includes(gSettings.show)) gSettings.show = "both";
+mEl("gShow").value = gSettings.show; mEl("gSquadron").checked = gSettings.squadron !== false;
+for (const [id, key, prop] of [["gPath", "path", "value"], ["gColor", "color", "value"], ["gRegions", "regions", "checked"],
+                               ["gNames", "names", "checked"], ["gStalks", "stalks", "checked"], ["gShow", "show", "value"], ["gSquadron", "squadron", "checked"]])
+  mEl(id).onchange = () => {
+    gSettings[key] = mEl(id)[prop]; gxSettingsSave(); gxShowSync();
+    if (key === "path" || key === "show") { gxUnhover(); mEl("mStatus").innerHTML = gxStatusHtml(); }
+    drawMap();
+  };
+for (const b of document.querySelectorAll("#mMode [data-mmode]")) b.onclick = () => setMapMode(b.dataset.mmode);
+mEl("gYou").onclick = () => gxYou();
+mEl("mTop").onclick = () => {
+  if (galaxyOn()) { gxUnhover(); gxFold(); GX.yaw = 0; GX.pitch = Math.PI / 2; return drawMap(); }
+  M.yaw = 0; M.pitch = Math.PI / 2; M.panX = M.panY = 0; drawMap();
+};
+mEl("mReset").onclick = () => {
+  if (galaxyOn()) { gxUnhover(); gxHome(); return drawMap(); }
+  M.yaw = -0.5; M.pitch = 0.45; M.zoom = 1; M.panX = M.panY = 0; drawMap();
+};
 
 // S50: what the map's route depends on: a new plot (the game's, the Highway's, a survey route's), the next stop, or the
 // header's next stop asks again (where you are is in the key already)
@@ -8990,35 +9747,39 @@ function mapNoteUi(note) {
   return limit ? uiText("map.spanshLimit", note, {count: limit[1], distance: limit[2]}) : note;
 }
 async function loadMap() {
+  if (galaxyOn()) return loadGalaxy();
   const p = data && data.position; if (!p) return;
   // the exact id, not a rounded number
   const key = `${posId()}|${mSettings.radius}|${mSettings.path}|${mSettings.boost ? 1 : 0}|${mapRouteKey()}`;
   if (key === M.key) return;
   M.key = key; M.loading = true;
+  clearTimeout(M.retry);   // one retry waiting at most, whatever was reopened or ticked meanwhile
   // a request of its own: the map reopened while one was on its way asks again with the same key, and the older one's
   // failure must not speak for the newer (the Fable review of 2026-10-10, #7)
   const g = newRequest("map");
-  mEl("mStatus").textContent = uiText("web.loading", "loading…");
+    mapStatus(uiText("web.loading", "loading…"));
   try {
     const d = await apiJson(`api/map?radius=${mSettings.radius}&path=${mSettings.path}&boost=${mSettings.boost ? 1 : 0}`);
     if (M.key !== key || !isNewest("map", g)) return;  // settings changed, or a newer request went out, while we waited
     if (d.error) throw new Error(d.error);
     M.data = d;
     // a failed Spansh lookup (sphere or boost stars) is not cached by the server: ask again in a while
-    if (d.partial) setTimeout(() => { if (M.key === key) { M.key = null; if (view === "map") { loadMap(); drawMap(); } } }, 30000);
+    if (d.partial) M.retry = setTimeout(() => { if (M.key === key) { M.key = null; if (view === "map") { loadMap(); drawMap(); } } }, 30000);
     const nearestN = d.boost && d.boost.points.find(b => b.boost === "N");
-    mEl("mStatus").innerHTML = d.error ? esc(d.error) :
+    mapStatus(d.error ? esc(d.error) :
       uiText("web.count-systems-within-radius-ly", "{count} systems within {radius} ly", {count: String(d.points.length.toLocaleString()), radius: String(d.radius)}) + (d.note ? ` · ${esc(mapNoteUi(d.note))}` : "") +
       (d.boost && d.boost.error ? ` · <span class="err">${esc(d.boost.error)}</span>` : "") +
       (d.boost && !d.boost.error ? ` · <span class="boost">${uiText("web.count-boost-star-plural", "{count} boost star{plural}", {count: String(d.boost.points.length), plural: String(d.boost.points.length === 1 ? "" : "s")})}` +
-        (nearestN ? `, nearest neutron <span class="copy" data-name="${esc(nearestN.name)}" title="${uiText("web.click-to-copy", "click to copy")}">${esc(nearestN.name)}</span> ${nearestN.distance} ly` : "") + `</span>` : "");
+        (nearestN ? `, nearest neutron <span class="copy" data-name="${esc(nearestN.name)}" title="${uiText("web.click-to-copy", "click to copy")}">${esc(nearestN.name)}</span> ${nearestN.distance} ly` : "") + `</span>` : ""));
   } catch (err) {
     if (M.key !== key || !isNewest("map", g)) return;   // an older request's failure: the newer one's state stays (Codex F6)
-    mEl("mStatus").textContent = uiText("web.map-failed", "map failed: ") + err.message; M.key = null;
+    mapStatus(esc(uiText("web.map-failed", "map failed: ") + err.message)); M.key = null;
   }
   M.loading = false; drawMap();
 }
 
+// Nearby's status line, kept while Galaxy shows its own (switching back puts it back)
+function mapStatus(html) { M.statusHtml = html; if (!galaxyOn()) mEl("mStatus").innerHTML = html; }
 function starGroup(sc) {
   if (!sc) return null;
   if (/^(H|BH|SMBH|Supermassive)/.test(sc)) return "BH";
@@ -9052,8 +9813,51 @@ function mapRouteMarks(d) {
   const next = r.next ? {pt: r.next, what: r.next.via === "next_stop" ? "your next stop" : `next stop of your ${kind}`} : null;
   return {legs, points, next, kind, rows: rows.length, nav: nav.length};
 }
+// the Map's canvas sized to fill the window down to the legend and hint (both modes): {g, w, h, dpr}, null without a
+// canvas (the smoke test's jsdom). Written after the legend: its height is part of the sizing.
+// the Map's canvas and legend emptied (drawMap with no Nearby data)
+function mapBlank() {
+  if (M.legend !== "") { M.legend = ""; mEl("mLegend").innerHTML = ""; }
+  M.proj = [];
+  const g = mapCanvas.getContext && mapCanvas.getContext("2d");
+  if (g) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, mapCanvas.width, mapCanvas.height); }
+}
+function mapFit() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = mEl("mapWrap").clientWidth;
+  if (appOn()) {
+    // app mode: the box between the bar and the legend is the view's height left (CSS); the canvas fills it
+    const h = Math.max(120, mEl("mapWrap").clientHeight);
+    if (M.sizeKey !== `app|${h}|${w}`) { M.sizeKey = `app|${h}|${w}`; M.h = h; mapCanvas.style.height = ""; }
+  }
+  // fill the window down to the legend and hint beneath it (measured, since the legend's length varies)
+  const top = mapCanvas.getBoundingClientRect().top + scrollY;
+  const below = [mEl("mLegend"), mapCanvas.closest("section").querySelector(".hint:not([hidden])")]
+    .reduce((n, el) => n + (el ? el.offsetHeight + (parseFloat(getComputedStyle(el).marginTop) || 0) : 0), 0);
+  const sizeKey = `${innerHeight}|${Math.round(top)}|${below}|${w}`;
+  if (!appOn() && M.sizeKey !== sizeKey) {   // only when the window or what is around the map changed (not on every drag frame)
+    M.sizeKey = sizeKey;
+    M.h = Math.max(360, Math.floor(innerHeight - top - below - 4));
+    mapCanvas.style.height = M.h + "px";
+    // whatever padding sits below the map (the page's own) still makes it scroll: take exactly that off
+    const over = document.documentElement.scrollHeight - innerHeight;
+    if (over > 0) { M.h = Math.max(360, M.h - over); mapCanvas.style.height = M.h + "px"; }
+  }
+  const h = M.h;
+  if (mapCanvas.width !== Math.round(w * dpr) || mapCanvas.height !== Math.round(h * dpr)) {
+    mapCanvas.width = Math.round(w * dpr); mapCanvas.height = Math.round(h * dpr);
+  }
+  const g = mapCanvas.getContext("2d");
+  if (!g) return null;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return {g, w, h, dpr};
+}
 function drawMap() {
-  if (view !== "map" || !M.data || M.data.error) return;
+  if (view === "map" && galaxyOn()) return drawGalaxy();
+  if (view !== "map") return;
+  // nothing of Nearby's yet (its answer pending, no position, a failed lookup): nothing drawn, not Galaxy's picture and
+  // legend left up from before a switch (review round 13 K)
+  if (!M.data || M.data.error) { mapBlank(); return; }
   const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
   const C = {line: col("--line"), muted: col("--muted"), text: col("--text"), accent: col("--accent"),
              info: col("--info"), good: col("--good"), bg: col("--bg"), gold: "#f2c94c"};
@@ -9071,7 +9875,7 @@ function drawMap() {
     ? [...new Set(M.data.points.map(pt => starGroup(pt.star)).concat((M.data.path || []).map(j => starGroup(j.star_class))))]
         .filter(Boolean).sort().map(k => dot(STAR_COLOURS[k] || C.muted, STAR_NAMES[k] || k)).join("") +
       dot(C.muted, "class unknown", true)
-    : [dot(C.accent, "you are here"), dot(C.gold, "you discovered it"), dot(C.info, "visited"),
+    : [dot(C.accent, "you are here"), dot(C.gold, uiText("update.label.discovered", "you discovered it")), dot(C.info, "visited"),
        dot(C.muted, "known, has bodies"), dot(C.muted, "no scan data", true),
        dot(C.text, "your route plots only", true), `<span style="color:${C.accent}">${uiText("map.legend.\u2014 your path", "— your path")}</span>`,
        `<span style="color:${C.accent}">${uiText("map.legend.\u25cc previous / target", "◌ previous / target")}</span>`, `<span style="color:${C.gold}">${uiText("map.legend.\u2605 bookmark", "★ bookmark")}</span>`]
@@ -9080,33 +9884,9 @@ function drawMap() {
   const routeLegend = !rm ? "" : (rm.nav ? `<span style="color:${C.accent}">${uiText("map.legend.\u2504 route plotted in game", "┄ route plotted in game")}</span>` : "") +
     (rm.rows ? `<span style="color:${C.good}">┄ ${esc(rm.kind)}</span>` : "") + (rm.next ? `<span style="color:${C.good}">${uiText("map.legend.\u25ce next stop", "◎ next stop")}</span>` : "");
   if (M.legend !== legend + routeLegend) { M.legend = legend + routeLegend; mEl("mLegend").innerHTML = M.legend; }   // not on every drag frame
-  const dpr = window.devicePixelRatio || 1;
-  const w = mEl("mapWrap").clientWidth;
-  if (appOn()) {
-    // app mode: the box between the bar and the legend is the view's height left (CSS); the canvas fills it
-    const h = Math.max(120, mEl("mapWrap").clientHeight);
-    if (M.sizeKey !== `app|${h}|${w}`) { M.sizeKey = `app|${h}|${w}`; M.h = h; mapCanvas.style.height = ""; }
-  }
-  // fill the window down to the legend and hint beneath it (measured, since the legend's length varies)
-  const top = mapCanvas.getBoundingClientRect().top + scrollY;
-  const below = [mEl("mLegend"), mapCanvas.closest("section").querySelector(".hint")]
-    .reduce((n, el) => n + (el ? el.offsetHeight + (parseFloat(getComputedStyle(el).marginTop) || 0) : 0), 0);
-  const sizeKey = `${innerHeight}|${Math.round(top)}|${below}|${w}`;
-  if (!appOn() && M.sizeKey !== sizeKey) {   // only when the window or what is around the map changed (not on every drag frame)
-    M.sizeKey = sizeKey;
-    M.h = Math.max(360, Math.floor(innerHeight - top - below - 4));
-    mapCanvas.style.height = M.h + "px";
-    // whatever padding sits below the map (the page's own) still makes it scroll: take exactly that off
-    const over = document.documentElement.scrollHeight - innerHeight;
-    if (over > 0) { M.h = Math.max(360, M.h - over); mapCanvas.style.height = M.h + "px"; }
-  }
-  const h = M.h;
-  if (mapCanvas.width !== Math.round(w * dpr) || mapCanvas.height !== Math.round(h * dpr)) {
-    mapCanvas.width = Math.round(w * dpr); mapCanvas.height = Math.round(h * dpr);
-  }
-  const g = mapCanvas.getContext("2d");
-  if (!g) return;   // no canvas (the smoke test's jsdom): the legend only, as drawHwyMap does
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const fit = mapFit();
+  if (!fit) return;   // no canvas (the smoke test's jsdom): the legend only, as drawHwyMap does
+  const {g, w, h} = fit;
 
   const d = M.data, c = d.center, R = d.radius;
   const scale = Math.min(w, h) / 2 / (R * 1.1) * M.zoom, D = R * 4;
@@ -9193,11 +9973,12 @@ function drawMap() {
       g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     const inView = new Set(d.points.map(pt => pt.id));
+    const nx = rm.next && rm.next.pt, isNext = pt => !!nx && (pt.id && nx.id ? pt.id === nx.id : pt.name === nx.name);   // its card is below
     for (const {pt, what} of rm.points) {
       if (pt.id) routeOf[pt.id] = routeOf[pt.id] || what;
       const q = proj(...rel(pt)); if (!q.ok || (pt.id && inView.has(pt.id))) continue;
       g.fillStyle = C.good; g.beginPath(); g.arc(q.sx, q.sy, 2, 0, 2 * Math.PI); g.fill();
-      M.proj.push({sx: q.sx, sy: q.sy, pt: {name: pt.name, id: pt.id, x: pt.x, y: pt.y, z: pt.z, onroute: what}});
+      if (!isNext(pt)) M.proj.push({sx: q.sx, sy: q.sy, pt: {name: pt.name, id: pt.id, x: pt.x, y: pt.y, z: pt.z, onroute: what}});
     }
     if (rm.next) {
       const n = rm.next.pt, q = proj(...rel(n));
@@ -9271,40 +10052,51 @@ function drawMap() {
       labels.push([q, pt.name + (id === prevId ? " (previous)" : id === targetId ? " (target)" : "")]);
   }
   if (M.hover) labels.push([M.hover, M.hover.pt.name]);
-  g.font = `${tpx(12)}px system-ui, sans-serif`;
+  const L = mapLabelBox();
+  g.font = `${L.fs}px system-ui, sans-serif`;
   const placed = [];
   for (const [q, text] of labels) {
     const tw = g.measureText(text).width + 6;
-    let x = q.sx + 8, y = q.sy - 16;
-    for (const dy of [0, 16, -16, 32, -32, 48]) {  // nudge until it doesn't sit on another label
-      const yy = q.sy - 16 + dy;
-      if (!placed.some(b => x < b.x + b.w && b.x < x + tw && yy < b.y + 15 && b.y < yy + 15)) { y = yy; break; }
+    let x = q.sx + 8, y = q.sy - L.step;
+    for (const n of [0, 1, -1, 2, -2, 3]) {  // nudge until it doesn't sit on another label
+      const yy = q.sy - L.step + n * L.step;
+      if (!placed.some(b => x < b.x + b.w && b.x < x + tw && yy < b.y + L.ph && b.y < yy + L.ph)) { y = yy; break; }
     }
     placed.push({x, y, w: tw});
-    if (y !== q.sy - 16) { g.strokeStyle = C.muted; g.beginPath(); g.moveTo(q.sx, q.sy); g.lineTo(x, y + 8); g.stroke(); }
-    g.fillStyle = C.bg; g.globalAlpha = .75; g.fillRect(x, y, tw, 15); g.globalAlpha = 1;
-    g.fillStyle = C.text; g.fillText(text, x + 3, y + 11);
+    if (y !== q.sy - L.step) { g.strokeStyle = C.muted; g.beginPath(); g.moveTo(q.sx, q.sy); g.lineTo(x, y + L.mid); g.stroke(); }
+    g.fillStyle = C.bg; g.globalAlpha = .75; g.fillRect(x, y, tw, L.ph); g.globalAlpha = 1;
+    g.fillStyle = C.text; g.fillText(text, x + 3, y + L.base);
   }
+}
+// the Local Map's label geometry at this device's text size (review round 13 X: the font scaled but its plate, baseline
+// and nudge steps kept their 100 % px, so at 150 % the text stuck out of its plate and stacked labels overprinted):
+// font px, plate height, the step between stacked labels, the baseline and the leader's end below the plate's top.
+// At 100 %: 12, 15, 16, 11, 8, as before.
+function mapLabelBox() {
+  const fs = tpx(12), ph = fs + 3;
+  return {fs, ph, step: ph + 1, base: fs - 1, mid: Math.round(ph / 2)};
 }
 
 function mapHit(e) {
   const b = mapCanvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
   let best = null, bd = 100;
-  for (const q of M.proj) { const dd = (q.sx - x) ** 2 + (q.sy - y) ** 2; if (dd < bd) { bd = dd; best = q; } }
+  for (const q of galaxyOn() ? GX.proj : M.proj) { const dd = (q.sx - x) ** 2 + (q.sy - y) ** 2; if (dd < bd) { bd = dd; best = q; } }
   return best;
 }
 // S72: a click on a Map system targets it in game when auto-target can work on this PC (canAim, the rule every 🎯
 // follows), else copies its name; your own system and a point without an id64 are copied only. `touch`: the tapped
 // card's buttons (🎯 Target, Copy name)
-const mapAimable = pt => !!pt.id && /^\d+$/.test(String(pt.id)) && String(pt.id) !== String(M.data.center.id ?? M.data.center.id64);
+// your own system: the nearby map's centre, Galaxy's your live position (it may have no M.data)
+const mapAimable = pt => !!pt.id && /^\d+$/.test(String(pt.id)) &&
+  String(pt.id) !== String(galaxyOn() || !M.data ? posId() : M.data.center.id ?? M.data.center.id64);
 function mapClickWords(pt) {
-  if (!mapAimable(pt) || !canAim()) return "click to copy its name";
-  return `click to target it in game${hwyFront() ? "" : " (5 s)"}`;
+  if (!mapAimable(pt) || !canAim()) return uiText("update.clickCopy", "click to copy its name");
+  return uiText("update.clickTarget", "click to target it in game{delay}", {delay: hwyFront() ? "" : " (5 s)"});
 }
 function mapPopHtml(pt, touch = false) {
   const c = M.data.center, dd = Math.hypot(pt.x - c.x, pt.y - c.y, pt.z - c.z);
   const boost = pt.boost ? (pt.boost === "N" ? `neutron star: jet-cone boost ×${(M.data && M.data.supercharge) || 4}` : "white dwarf: jet-cone boost ×1.5") : "";
-  const what = (c.id ?? String(c.id64)) === pt.id ? "you are here" : pt.first ? "you discovered it" : pt.visited ? (pt.edsm ? "visited (your EDSM flight log)" : "visited")
+  const what = (c.id ?? String(c.id64)) === pt.id ? "you are here" : pt.first ? uiText("update.label.discovered", "you discovered it") : pt.visited ? (pt.edsm ? "visited (your EDSM flight log)" : "visited")
     : pt.kind === "route" ? "only in your route plots" : pt.scanned ? "known, has scanned bodies"
     : pt.kind === undefined ? (pt.carrier ? `your carrier ${esc(pt.carrier)} is here` : boost) : "no scan data";
   const what2 = uiText("map.detail.status." + what, what) + (pt.carrier && !what.includes("carrier") ? ` · your carrier ${esc(pt.carrier)} is here` : "") + (boost && what !== boost ? " · " + boost : "");
@@ -9370,11 +10162,15 @@ const twoOf = ptrs => [...ptrs.values()].slice(0, 2).map(p => ({x: p.x, y: p.y})
 // drag moves the picture, the wheel zooms; touch: one finger turns, two move the picture and pinch to zoom. cam: {yaw,
 // pitch, panX, panY, zoom, drag}; on: draw(), moved(real) (a drag began or went on: real once it moved more than 3 px,
 // or two fingers), hover(e) (no button down), tap(e, touch) (a press and release without a move, not the right
-// button), leave(), zoomed() (the wheel; optional).
-function camControls(canvas, cam, on, {minZoom = 0.2, maxZoom = 12} = {}) {
-  const ptrs = new Map();
+// button), leave(), zoomed() (the wheel; optional), wheel(e) (optional: true when it zoomed itself, as Galaxy mode zooms
+// towards the pointer), release() (optional: a drag or pinch ended). cam may be a function returning the camera (the
+// Map's two modes keep one each); a camera's own minZoom / maxZoom win over the options'.
+function camControls(canvas, camArg, on, {minZoom = 0.2, maxZoom = 12} = {}) {
+  const ptrs = new Map(), camOf = () => typeof camArg === "function" ? camArg() : camArg;
+  const clampZoom = (cam, z) => Math.max(cam.minZoom ?? minZoom, Math.min(cam.maxZoom ?? maxZoom, z));
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   canvas.addEventListener("pointerdown", e => {
+    const cam = camOf();
     ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
     canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragging");
     if (ptrs.size === 2) { cam.drag = {two: twoOf(ptrs), panX: cam.panX, panY: cam.panY, zoom: cam.zoom, moved: true}; return; }
@@ -9384,12 +10180,13 @@ function camControls(canvas, cam, on, {minZoom = 0.2, maxZoom = 12} = {}) {
     if (cam.drag.pan) e.preventDefault();
   });
   canvas.addEventListener("pointermove", e => {
+    const cam = camOf();
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (cam.drag && cam.drag.two) {
       if (ptrs.size < 2) return;
       const g = pinchStep(cam.drag.two, twoOf(ptrs));
       cam.panX = cam.drag.panX + g.dx; cam.panY = cam.drag.panY + g.dy;
-      cam.zoom = Math.max(minZoom, Math.min(maxZoom, cam.drag.zoom * g.scale));
+      cam.zoom = clampZoom(cam, cam.drag.zoom * g.scale);
       on.moved(true); on.draw(); return;
     }
     if (cam.drag) {
@@ -9405,21 +10202,28 @@ function camControls(canvas, cam, on, {minZoom = 0.2, maxZoom = 12} = {}) {
     on.hover(e);
   });
   const end = e => {
+    const cam = camOf();
     ptrs.delete(e.pointerId);
     if (cam.drag && cam.drag.two) {   // one finger of two lifted: the other turns on from here (never a tap)
+      if (on.release) on.release();
       const rest = [...ptrs.values()][0];
       cam.drag = rest ? {x: rest.x, y: rest.y, yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX, panY: cam.panY, pan: false, moved: true} : null;
       if (!cam.drag) canvas.classList.remove("dragging");
       return;
     }
-    const tap = e.type === "pointerup" && cam.drag && !cam.drag.moved && !cam.drag.pan; cam.drag = null; canvas.classList.remove("dragging");
+    const tap = e.type === "pointerup" && cam.drag && !cam.drag.moved && !cam.drag.pan;
+    const was = !!cam.drag; cam.drag = null; canvas.classList.remove("dragging");
+    if (was && on.release) on.release();
     if (tap) on.tap(e, e.pointerType === "touch");
   };
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
-  canvas.addEventListener("pointerleave", () => { if (!cam.drag) on.leave(); });
+  canvas.addEventListener("pointerleave", () => { if (!camOf().drag) on.leave(); });
   canvas.addEventListener("wheel", e => {
-    e.preventDefault(); cam.zoom = Math.max(minZoom, Math.min(maxZoom, cam.zoom * Math.exp(-e.deltaY * 0.0015)));
+    e.preventDefault();
+    if (on.wheel && on.wheel(e)) { on.draw(); return; }
+    const cam = camOf();
+    cam.zoom = clampZoom(cam, cam.zoom * Math.exp(-e.deltaY * 0.0015));
     if (on.zoomed) on.zoomed();
     on.draw();
   }, {passive: false});
@@ -9427,24 +10231,636 @@ function camControls(canvas, cam, on, {minZoom = 0.2, maxZoom = 12} = {}) {
 // the star map: a tap shows the system's card (a click copies its name). A tapped card (.taps) stays: a touch pointer
 // leaves the canvas right after the tap that opened it (complete review 2026-10-30: the card closed as it opened); a tap
 // elsewhere closes it
-camControls(mapCanvas, M, {
+camControls(mapCanvas, () => galaxyOn() ? GX : M, {
   draw: drawMap,
-  moved: () => { hidePop(); M.hover = null; },
+  moved: () => { hidePop(); M.hover = GX.hover = null; },
   hover: e => {
-    const q = mapHit(e);
-    if ((q && q.pt) !== (M.hover && M.hover.pt)) { M.hover = q; drawMap(); }
-    if (q) { popId = "map"; pop.innerHTML = mapPopHtml(q.pt); pop.style.display = "block"; pop.classList.remove("taps"); placePop(e.clientX, e.clientY); }
+    const S = galaxyOn() ? GX : M, q = mapHit(e);
+    if ((q && q.pt) !== (S.hover && S.hover.pt)) { S.hover = q; drawMap(); }
+    if (q) { popId = "map"; pop.innerHTML = galaxyOn() ? gxPopHtml(q.pt) : mapPopHtml(q.pt); pop.style.display = "block"; pop.classList.remove("taps"); placePop(e.clientX, e.clientY); }
     else if (popId === "map") hidePop();
   },
   tap: (e, touch) => {
     const q = mapHit(e); if (!q) return;
     if (touch) {   // the card, with its buttons (it takes taps: .taps)
-      popId = "map"; pop.innerHTML = mapPopHtml(q.pt, true); pop.style.display = "block"; pop.classList.add("taps"); placePop(e.clientX, e.clientY);
+      popId = "map"; pop.innerHTML = galaxyOn() ? gxPopHtml(q.pt, true) : mapPopHtml(q.pt, true); pop.style.display = "block"; pop.classList.add("taps"); placePop(e.clientX, e.clientY);
     } else mapClick(q.pt);
   },
-  leave: () => { M.hover = null; if (popId === "map" && !pop.classList.contains("taps")) hidePop(); drawMap(); },
+  leave: () => { M.hover = GX.hover = null; if (popId === "map" && !pop.classList.contains("taps")) hidePop(); drawMap(); },
+  wheel: gxWheel,
+  release: () => { if (galaxyOn()) gxFold(); },
 });
 addEventListener("resize", () => drawMap());
+
+// ---- the Map's Galaxy mode (issue #30, project/PLAN-galaxy-map-2026-12-11.md) ----
+// Your whole path (GET api/map/galaxy: every arrival with x, y, z, oldest first; then only the new rows) in 3D over the
+// galaxy's regions (api/regions, the grid Plot Route's map draws: RG) lying flat on the galactic plane, from the whole
+// galaxy down to single jumps. The same projection as Nearby's drawMap, with its own camera (GX): a target point the
+// view turns round (`t`), the wheel zooming towards the pointer (gxWheel), a move folded into the target when the drag
+// ends (gxFold), and a perspective that keeps its look at every zoom (D = 4 × the view's half-width). Zoomed in under
+// GX_NEAR the plane is a disc round the view (no horizon, no huge tiles at the camera) and the stalks show. The trail
+// is quiet on purpose (the author: "dimmer and less eye drawing"): thin, mostly transparent, softer than the accent;
+// only "you" keeps the accent.
+const GX_HALF = 46000, GX_NEAR = 5000, GX_DISC = 2.2, GX_HOME = {t: [0, 0, 25000], yaw: -0.35, pitch: 0.62, zoom: 1};
+// [name, x, y, z]: EDSM's locked coordinates, with their heights (Plot Route's HWY_LANDMARKS are top down)
+const GX_LANDMARKS = [["Sol", 0, 0, 0], ["Sagittarius A*", 25.21875, -20.90625, 25899.96875],
+                      ["Colonia", -9530.5, -910.28125, 19808.125], ["Beagle Point", -1111.5625, -134.21875, 65269.75]];
+// the path's colours [r, g, b]: by age from the oldest to the newest, by discovery per verdict (State.note_verdict:
+// new = you discovered it, known = someone had, visited = you had been there before); dark and light themes
+// carrier: your fleet carrier's own path, a colour neither palette uses
+const GX_COLS = {dark: {old: [120, 160, 220], fresh: [225, 155, 85], line: [150, 160, 175], carrier: [200, 125, 235], squadron: [80, 205, 180],
+                        new: [235, 195, 85], known: [120, 160, 220], visited: [160, 165, 175], none: [125, 135, 148]},
+                 light: {old: [80, 110, 170], fresh: [185, 100, 25], line: [110, 118, 130], carrier: [140, 55, 175], squadron: [15, 130, 110],
+                         new: [170, 125, 0], known: [60, 100, 175], visited: [110, 115, 125], none: [140, 146, 156]}};
+const GX_BUCKETS = 16;   // the age colours, in steps: one stroke a step, not one a leg
+function gxSettingsSave() { store.set("mapGalaxy", gSettings); }
+const galaxyOn = () => mapMode === "galaxy";
+function setMapMode(mode, save = true) {
+  mapMode = mode === "galaxy" ? "galaxy" : "nearby";
+  if (save) store.set("mapMode", mapMode);
+  const gal = galaxyOn();
+  mEl("mNear").hidden = gal; mEl("mGal").hidden = !gal; mEl("mHintNear").hidden = gal; mEl("mHintGal").hidden = !gal;
+  for (const b of document.querySelectorAll("#mMode [data-mmode]")) {
+    const on = b.dataset.mmode === mapMode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+  }
+  if (save) hidePop();   // a click on the switch (at load the card does not exist yet)
+  M.hover = GX.hover = null; M.legend = GX.legend = null; M.sizeKey = null;
+  mEl("mStatus").innerHTML = gal ? gxStatusHtml() : M.statusHtml || "";
+  // a click draws at once; the load-time call (save false) only sets the bar: the first render draws the map. Drawing
+  // here at load reached drawGalaxy before `const RG` (and the carrier markers' consts) were declared, a
+  // ReferenceError that stopped the rest of page.js: a reload on Map > Galaxy left the page dead (review round 13 A)
+  if (save && view === "map") { loadMap(); drawMap(); }
+}
+// the rows as the page keeps them: objects with the time in ms (the age colour) and their index
+function gxRow(a, i) {
+  return {ts: a[0], ms: Date.parse(a[0]) || 0, id: a[1], name: a[2], x: a[3], y: a[4], z: a[5], kind: a[6], verdict: a[7], ride: !!a[8], i};
+}
+// your carrier's stops (State.galaxy_carrier's rows): n is its jump's number (the "jump" stops counted), i its index
+function gxCarrierRows(rows) {
+  let n = 0;
+  return rows.map((a, i) => ({ts: a[0], ms: Date.parse(a[0]) || 0, id: a[1], name: a[2], x: a[3], y: a[4], z: a[5], kind: a[6],
+                              ly: a[7], burned: a[8], carrier: true, n: a[6] === "jump" ? ++n : 0, i}));
+}
+// asked when the Map shows Galaxy and you moved since, or your carrier did (render calls loadMap on every payload:
+// cheap when nothing moved); the carrier's path comes along only when it changed (ckey). Also asked when the newest
+// arrival's verdict comes (the streak's: the jump's row is sent before its star's scan sets it, review round 13 H)
+// and when the carrier's booked jump is confirmed (`assumed` clears, moved_ts unchanged: round 13 P)
+function gxKey() {
+  const c = data && data.carrier, a = data && data.streak && data.streak.arrivals, v = a && a.length ? a[a.length - 1].verdict : "";
+  return `${posId() || "-"}|${(c && c.moved_ts) || ""}|${c && c.assumed ? 1 : 0}|${v || ""}`;
+}
+// the rows to ask for again: the last few without a verdict yet (GX_RECHECK), as their verdict is written after the
+// row (Journals.note_verdict); the server sends everything from `have` on
+const GX_RECHECK = 5;
+function gxHave(rows) {
+  let have = rows ? rows.length : 0;
+  while (have > 0 && rows.length - have < GX_RECHECK && rows[have - 1].verdict == null) have--;
+  return have;
+}
+async function loadGalaxy() {
+  const key = gxKey();
+  if (GX.loading || (GX.key === key && GX.rows && !GX.failedAt) || (GX.failedAt && Date.now() - GX.failedAt < 30000 && GX.key === key)) return;
+  GX.loading = true;
+  const have = gxHave(GX.rows), last = have ? GX.rows[have - 1].ts : "";
+  let d;
+  const ckey = GX.carrier ? GX.carrier.key : "";
+  try { d = await apiJson(`api/map/galaxy?have=${have}&last=${encodeURIComponent(last)}&ckey=${encodeURIComponent(ckey)}`); }
+  catch (err) { d = {error: err.message}; }
+  GX.loading = false;
+  if (d.error || !Array.isArray(d.rows)) { GX.failedAt = Date.now(); GX.key = key; GX.error = d.error || "no answer"; }
+  else {
+    const base = d.reset || !GX.rows ? [] : GX.rows.slice(0, d.from);
+    GX.rows = base.concat(d.rows.map((a, k) => gxRow(a, base.length + k)));
+    if (d.carrier && Array.isArray(d.carrier.rows)) GX.carrier = {key: d.carrier.key, rows: gxCarrierRows(d.carrier.rows), missing: d.carrier.missing || 0};
+    gxShowSync();
+    GX.key = key; GX.failedAt = 0; GX.error = null;
+  }
+  if (galaxyOn()) mEl("mStatus").innerHTML = gxStatusHtml();
+  if (view === "map" && galaxyOn()) drawMap();
+}
+// the rows the Path setting keeps: everything, since your last sale (the payload's since_sale), or the last 500
+function gxShown() {
+  const rows = GX.rows || [];
+  if (gSettings.path === "500") return rows.slice(-500);
+  const since = gSettings.path === "sale" && data && data.since_sale && data.since_sale.ts;
+  return since ? rows.filter(r => r.ts > since) : rows;
+}
+// what Galaxy draws (the Show setting): "both", "you" (your path only) or "carrier" (your carrier's only, the "you"
+// marker kept); with no carrier path, your path, and the setting hidden
+const gxHasCarrier = () => !!(GX.carrier && GX.carrier.rows.length);
+const gxShowMode = () => gxHasCarrier() ? gSettings.show : "you";
+// the bar as the setting stands: Show only with a carrier path; Colour (your path's) greyed while only the carrier shows
+function gxShowSync() {
+  mEl("gShowL").hidden = !gxHasCarrier();
+  mEl("gSquadronL").hidden = !gxMarkable(data && data.squadron_carrier);   // only with a squadron carrier to mark
+  mEl("gColor").disabled = gxShowMode() === "carrier";
+}
+// the carrier's stops the Path setting keeps: everything, or from the first of your jumps shown, with the stop it was
+// at then (the line starts where it was); none with the carrier switched off
+function gxCarrierShown(shown = gxShown()) {
+  const rows = gxShowMode() !== "you" ? GX.carrier.rows : [];
+  if (gSettings.path === "all" || !rows.length) return rows;
+  if (!shown.length) return [];
+  const from = shown[0].ts, k = rows.findIndex(r => r.ts >= from);
+  return k < 0 ? rows.slice(-1) : rows.slice(Math.max(0, k - 1));
+}
+function gxStatusHtml() {
+  if (GX.error && !GX.rows) return `<span class="err">${uiText("update.detail.pathError", "your path did not load: ")}${esc(GX.error)}</span>`;
+  if (!GX.rows) return uiText("update.label.loadingPath", "loading your path…");
+  const all = GX.rows, shown = gxShown();
+  if (!all.length) return uiText("update.label.emptyPath", "no jumps with a position yet");
+  const when = new Date(all[0].ms).toLocaleDateString(UI_LANGUAGE === "zh-CN" ? "zh-CN" : "en-GB", {month: "short", year: "numeric", timeZone: "UTC"});
+  const car = gxShowMode() !== "you" ? GX.carrier : null, cj = car ? car.rows.filter(r => r.kind === "jump").length : 0;
+  if (gxShowMode() === "carrier") {   // only the carrier drawn: the status is its
+    const first = car.rows.find(r => r.kind === "jump") || car.rows[0], cs = gxCarrierShown().filter(r => r.kind === "jump").length;
+    if (UI_LANGUAGE === "zh-CN") return uiText("update.fcJumps", "", {date: new Date(first.ms).toLocaleDateString("zh-CN", {month: "short", year: "numeric", timeZone: "UTC"}), count: cj}) +
+      (cs !== cj ? uiText("update.shown", "", {count: cs}) : "") + (car.missing ? uiText("update.missing", "", {count: car.missing}) : "");
+    return `your carrier: ${cj.toLocaleString("en-US")} jump${cj === 1 ? "" : "s"} since ` +
+      esc(new Date(first.ms).toLocaleDateString(UI_LANGUAGE === "zh-CN" ? "zh-CN" : "en-GB", {month: "short", year: "numeric", timeZone: "UTC"})) +
+      (cs !== cj ? ` · ${cs.toLocaleString("en-US")} shown` : "") + (car.missing ? ` · <span title="systems it went to with no position here">${car.missing} not placed</span>` : "");
+  }
+  if (UI_LANGUAGE === "zh-CN") return uiText("update.jumps", "", {date: when, count: all.length}) +
+    (shown.length !== all.length ? uiText("update.shown", "", {count: shown.length}) : "") +
+    (cj ? uiText("update.carCount", "", {count: cj}) + (car.missing ? uiText("update.missing", "", {count: car.missing}) : "") : "");
+  return `${all.length.toLocaleString("en-US")} jump${all.length === 1 ? "" : "s"} since ${esc(when)}` +
+    (shown.length !== all.length ? ` · ${shown.length.toLocaleString("en-US")} shown` : "") +
+    (cj ? ` · <span title="your fleet carrier's jumps made, from your journals${car.missing ? `; ${car.missing} system${car.missing === 1 ? "" : "s"} it went to with no position here left out` : ""}">carrier ${cj.toLocaleString("en-US")}</span>` : "");
+}
+// the camera at canvas size w × h (pure): the scale at zoom 1 fits the tilted galaxy, S the scale now (px per ly), the
+// view's half-width in ly, the perspective depth D
+function gxCamera(cam, w, h) {
+  const s0 = Math.min(w / 2, h / 2 / Math.sin(GX_HOME.pitch)) / (GX_HALF * 1.02), S = s0 * cam.zoom;
+  const half = Math.min(w, h) / 2 / S;
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  return {s0, S, half, D: 4 * half, cy, sy, cp, sp, w, h,
+          right: [cy, 0, -sy], up: [sy * sp, cp, cy * sp]};   // the screen's right and up as galaxy directions
+}
+// a point of the galaxy on the screen (pure): {sx, sy, k, depth, ok}, as drawMap's proj
+function gxProj(cam, K, x, y, z) {
+  const rx = x - cam.t[0], ry = y - cam.t[1], rz = z - cam.t[2];
+  const x1 = rx * K.cy - rz * K.sy, z1 = rx * K.sy + rz * K.cy;
+  const y2 = ry * K.cp + z1 * K.sp, depth = z1 * K.cp - ry * K.sp, k = K.D / (K.D + depth);
+  return {sx: K.w / 2 + cam.panX + x1 * K.S * k, sy: K.h / 2 + cam.panY - y2 * K.S * k, k, depth, ok: K.D + depth > K.D * 0.05};
+}
+// a line between two galaxy points on the screen (pure): both ends' gxProj when both are in front of the eye, else the
+// one in front and the point where the line crosses just inside the near limit (review round 13 L: zoomed in, a leg
+// whose other end lay towards the camera vanished, so the dot looked like the path's end); null with both behind
+function gxSeg(cam, K, a, b, qa = gxProj(cam, K, a.x, a.y, a.z), qb = gxProj(cam, K, b.x, b.y, b.z)) {
+  if (qa.ok && qb.ok) return [qa, qb];
+  if (!qa.ok && !qb.ok) return null;
+  const lim = -0.9 * K.D, t = (lim - qa.depth) / (qb.depth - qa.depth);
+  const c = gxProj(cam, K, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+  return qa.ok ? [qa, c] : [c, qb];
+}
+// the galaxy point under a pixel (dx, dy from the canvas middle, pure): where the eye's ray through it meets the
+// level plane through the target, so zooming and moving keep the view's centre at its height (on the galactic plane,
+// unless "you" put it at yours) and the camera never wanders off below the galaxy. Edge on (the ray near level) or
+// behind the eye: the point on the screen's own plane through the target instead.
+function gxAnchor(cam, K, dx, dy) {
+  const F = [K.sy * K.cp, -K.sp, K.cy * K.cp];   // into the screen
+  const W = cam.t.map((v, i) => v + (K.right[i] * dx - K.up[i] * dy) / K.S);   // on the screen plane (k = 1 there)
+  const E = cam.t.map((v, i) => v - F[i] * K.D), dir = W.map((v, i) => v - E[i]);
+  if (Math.abs(K.sp) < 0.15 || Math.abs(dir[1]) < 1e-9) return W;
+  const lam = (cam.t[1] - E[1]) / dir[1];
+  if (!(lam > 0) || lam > 50) return W;
+  return E.map((v, i) => v + dir[i] * lam);
+}
+// a move of the picture (panX/Y, pixels) becomes a move of the target: what is in the middle now is what it turns round
+function gxFold(cam = GX, K = GX.K) {
+  if (!K || (!cam.panX && !cam.panY)) return;
+  cam.t = gxClampT(gxAnchor(cam, K, -cam.panX, -cam.panY));
+  cam.panX = cam.panY = 0;
+}
+const gxClampT = t => [Math.max(-90000, Math.min(90000, t[0])), Math.max(-20000, Math.min(20000, t[1])), Math.max(-70000, Math.min(110000, t[2]))];
+// the wheel: zoom towards the point under the pointer (pure on cam; dx/dy the pointer from the canvas middle). The
+// target moves towards that point by 1 - 1/f and the depth D shrinks with the zoom, so the point stays exactly where it is
+function gxZoomAt(cam, K, dx, dy, factor) {
+  gxFold(cam, K);
+  const z = Math.max(cam.minZoom, Math.min(cam.maxZoom, cam.zoom * factor)), f = z / cam.zoom;
+  if (f === 1) return;
+  const A = gxAnchor(cam, K, dx, dy);
+  cam.t = gxClampT(cam.t.map((v, i) => v + (A[i] - v) * (1 - 1 / f)));
+  cam.zoom = z;
+}
+// the view moved without the pointer (the wheel, a button): the hover ring and card belong to where things were
+function gxUnhover() { GX.hover = null; if (popId === "map" && !pop.classList.contains("taps")) hidePop(); }
+function gxWheel(e) {
+  if (!galaxyOn()) return false;
+  gxUnhover();
+  if (!GX.K) return true;
+  const b = mapCanvas.getBoundingClientRect();
+  gxZoomAt(GX, GX.K, e.clientX - b.left - GX.K.w / 2, e.clientY - b.top - GX.K.h / 2, Math.exp(-e.deltaY * 0.0015));
+  return true;
+}
+function gxHome() { Object.assign(GX, {t: GX_HOME.t.slice(), yaw: GX_HOME.yaw, pitch: GX_HOME.pitch, zoom: GX_HOME.zoom, panX: 0, panY: 0}); }
+// "you": where you are, about 1,000 ly across each way
+function gxYou() {
+  const p = data && data.position;
+  if (!p || p.x == null) return toast(uiText("update.label.noPosition", "no position yet"));
+  gxUnhover(); gxFold();
+  const K = GX.K || gxCamera(GX, mapCanvas.clientWidth || 800, M.h || 500);
+  Object.assign(GX, {t: [p.x, p.y, p.z], zoom: Math.max(GX.minZoom, Math.min(GX.maxZoom, Math.min(K.w, K.h) / 2 / (1000 * K.s0)))});
+  drawMap();
+}
+// the region grid as a texture, one pixel per cell, opaque (the layer is blended once, so tiles may overlap without
+// seams), north (bigger Z) at the bottom row: per theme
+function gxRegionBase(light) {
+  if (GX.base && GX.base.light === light && GX.base.cells === RG.cells) return GX.base.canvas;
+  const n = RG.data.size, cv = document.createElement("canvas");
+  cv.width = cv.height = n;
+  const g = cv.getContext && cv.getContext("2d");
+  if (!g) return null;
+  const img = g.createImageData(n, n), px = img.data, cols = [];
+  for (let i = 1; i < 256; i++) cols[i] = hwyTint(i, light);
+  for (let i = 0; i < n * n; i++) {
+    const v = RG.cells[i]; if (!v) continue;
+    const o = i * 4, k = cols[v]; px[o] = k[0]; px[o + 1] = k[1]; px[o + 2] = k[2]; px[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  GX.base = {light, cells: RG.cells, canvas: cv};
+  return cv;
+}
+// a circle of radius r round the target on the plane, as a closed path
+function gxDiscPath(g, cam, K, r) {
+  g.beginPath();
+  for (let i = 0; i <= 96; i++) {
+    const a = i / 96 * 2 * Math.PI, q = gxProj(cam, K, cam.t[0] + r * Math.cos(a), 0, cam.t[2] + r * Math.sin(a));
+    if (i) g.lineTo(q.sx, q.sy); else g.moveTo(q.sx, q.sy);
+  }
+}
+// the plane: the tints (when on: tiles of the grid texture placed by an affine fit of their corners into one layer,
+// near enough under the light perspective), the borders, inside the disc when zoomed in
+function gxDrawRegions(g, K, C, near) {
+  const d = RG.data, n = d.size, cell = d.cell, ox = d.origin[0], oz = d.origin[1], cam = GX;
+  const reach = near ? K.half * GX_DISC : Infinity;
+  const cl = Math.max(0, Math.floor((cam.t[0] - reach - ox) / cell) || 0), ch = Math.min(n, Math.ceil((cam.t[0] + reach - ox) / cell) || n);
+  const rl = Math.max(0, Math.floor((cam.t[2] - reach - oz) / cell) || 0), rh = Math.min(n, Math.ceil((cam.t[2] + reach - oz) / cell) || n);
+  if (ch <= cl || rh <= rl) return;
+  g.save();
+  if (near) { gxDiscPath(g, cam, K, reach); g.clip(); }
+  const P = (c, r) => gxProj(cam, K, ox + c * cell, 0, oz + r * cell);
+  if (gSettings.regions) {
+    const base = gxRegionBase(C.light), dpr = window.devicePixelRatio || 1;
+    const lay = base && (GX.layer || (GX.layer = document.createElement("canvas")));   // one layer, reused frame to frame
+    if (lay && (lay.width !== Math.round(K.w * dpr) || lay.height !== Math.round(K.h * dpr))) { lay.width = Math.round(K.w * dpr); lay.height = Math.round(K.h * dpr); }
+    const lg = lay && lay.getContext && lay.getContext("2d");
+    // the same view as the layer was painted for (a hover redraws without moving): painted again only when it moved
+    const key = [cam.t.join(), cam.yaw, cam.pitch, cam.zoom, cam.panX, cam.panY, K.w, K.h, dpr, C.light, near].join("|");
+    if (lg && GX.layerKey !== key) {
+      GX.layerKey = key;
+      lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, lay.width, lay.height);
+      lg.imageSmoothingEnabled = !near;   // zoomed in the cells stay crisp
+      const step = Math.max(1, Math.ceil(Math.max(ch - cl, rh - rl) / 48));
+      for (let r0 = rl; r0 < rh; r0 += step) for (let c0 = cl; c0 < ch; c0 += step) {
+        const a = P(c0, r0), b = P(c0 + step, r0), e = P(c0, r0 + step);
+        if (!a.ok || !b.ok || !e.ok) continue;
+        lg.setTransform(dpr * (b.sx - a.sx) / step, dpr * (b.sy - a.sy) / step, dpr * (e.sx - a.sx) / step, dpr * (e.sy - a.sy) / step, dpr * a.sx, dpr * a.sy);
+        const sw = Math.min(step + 0.6, n - c0), sh = Math.min(step + 0.6, n - r0);
+        lg.drawImage(base, c0, r0, sw, sh, 0, 0, sw, sh);
+      }
+    }
+    if (lg) {
+      g.globalAlpha = C.light ? 0.1 : 0.17; g.drawImage(lay, 0, 0, K.w, K.h); g.globalAlpha = 1;   // pale on a light page
+    }
+  }
+  const S = RG.segs;
+  g.strokeStyle = C.text; g.globalAlpha = gSettings.regions ? (near ? 0.3 : 0.2) : (near ? 0.4 : 0.3); g.lineWidth = 0.8; g.beginPath();
+  for (let i = 0; i < S.length; i += 4) {
+    if (Math.max(S[i], S[i + 2]) < cl || Math.min(S[i], S[i + 2]) > ch || Math.max(S[i + 1], S[i + 3]) < rl || Math.min(S[i + 1], S[i + 3]) > rh) continue;
+    const a = P(S[i], S[i + 1]), b = P(S[i + 2], S[i + 3]);
+    if (a.ok && b.ok) { g.moveTo(a.sx, a.sy); g.lineTo(b.sx, b.sy); }
+  }
+  g.stroke(); g.globalAlpha = 1;
+  g.restore();
+  if (near) { g.strokeStyle = C.line; g.lineWidth = 1; gxDiscPath(g, cam, K, reach); g.stroke(); }
+}
+// where a region's name goes (pure): its label point, or zoomed in with that point off the disc, the nearest spot of
+// the region the disc shows (rings at 15, 45 and 75 % of its radius); null when the disc shows none of it
+function gxLabelAt(L, t, reach, at) {
+  if (!Number.isFinite(reach) || Math.hypot(L.x - t[0], L.z - t[2]) <= reach) return [L.x, L.z];
+  for (const f of [0.15, 0.45, 0.75])
+    for (let i = 0; i < 48; i++) {
+      const a = i / 48 * 2 * Math.PI, x = t[0] + reach * f * Math.cos(a), z = t[2] + reach * f * Math.sin(a);
+      if (at(x, z) === L.n) return [x, z];
+    }
+  return null;
+}
+// the names: landmarks first, then the regions biggest first, each left out where it would overlap one already placed
+function gxDrawNames(g, K, C, near, reserved = []) {
+  const placed = reserved.slice(), cam = GX, hit = b => placed.some(p => !(b[2] < p[0] || b[0] > p[2] || b[3] < p[1] || b[1] > p[3]));
+  g.font = `${tpx(12)}px system-ui, sans-serif`;
+  for (const [name, x, y, z] of GX_LANDMARKS) {
+    const q = gxProj(cam, K, x, y, z); if (!q.ok || q.sx < 0 || q.sx > K.w || q.sy < 0 || q.sy > K.h) continue;
+    g.strokeStyle = C.text; g.globalAlpha = .8; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(q.sx - 5, q.sy); g.lineTo(q.sx + 5, q.sy); g.moveTo(q.sx, q.sy - 5); g.lineTo(q.sx, q.sy + 5); g.stroke();
+    g.globalAlpha = 1; g.fillStyle = C.text; g.fillText(name, q.sx + 7, q.sy - 5);
+    placed.push([q.sx - 6, q.sy - 6 - tpx(12), q.sx + 9 + g.measureText(name).width, q.sy + 6]);
+  }
+  if (!gSettings.names || !RG.labels) return placed;
+  const reach = near ? K.half * GX_DISC : Infinity;
+  for (const L of RG.labels) {
+    const at = gxLabelAt(L, cam.t, reach, hwyRegionAt); if (!at) continue;
+    const q = gxProj(cam, K, at[0], 0, at[1]); if (!q.ok) continue;
+    const size = tpx(Math.max(10, Math.min(near ? 22 : 15, 11 * q.k * (near ? 1.6 : 1) + Math.sqrt(L.cells) / 60)));
+    g.font = `${size}px system-ui, sans-serif`;
+    const tw = g.measureText(L.name).width, box = [q.sx - tw / 2 - 4, q.sy - size, q.sx + tw / 2 + 4, q.sy + 4];
+    if (box[2] < 0 || box[0] > K.w || box[3] < 0 || box[1] > K.h || hit(box)) continue;
+    placed.push(box);
+    g.fillStyle = C.text; g.globalAlpha = .55; g.fillText(L.name, q.sx - tw / 2, q.sy); g.globalAlpha = 1;
+  }
+  return placed;
+}
+// a row's colour and strength (pure): by age, f from 0 (the oldest shown) to 1 (the newest); by discovery its verdict
+function gxColour(r, f, byFound, P) {
+  if (byFound) {
+    const c = P[r.verdict] || P.none;
+    return {rgb: c, a: r.verdict === "new" ? 0.6 : r.verdict ? 0.42 : 0.3};
+  }
+  const e = Math.pow(f, 1.4);
+  return {rgb: P.old.map((x, i) => Math.round(x + (P.fresh[i] - x) * e)), a: 0.22 + 0.33 * e};
+}
+const gxRgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+// the dots to draw (pure): zoomed out one per screen pixel, the newest winning, oldest first so the newest lies on top;
+// zoomed in every one on screen
+function gxThin(points, thin, w, h) {
+  const out = [], seen = new Set();
+  for (let i = points.length - 1; i >= 0; i--) {
+    const p = points[i];
+    if (!p.q.ok || p.q.sx < -10 || p.q.sx > w + 10 || p.q.sy < -10 || p.q.sy > h + 10) continue;
+    if (thin) { const key = Math.round(p.q.sx) * 65536 + Math.round(p.q.sy); if (seen.has(key)) continue; seen.add(key); }
+    out.push(p);
+  }
+  return out.reverse();
+}
+function drawGalaxy() {
+  const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
+  const C = {line: col("--line"), muted: col("--muted"), text: col("--text"), accent: col("--accent"), bg: col("--bg")};
+  C.light = /^#[0-9a-f]{6}$/i.test(C.bg) && parseInt(C.bg.slice(1, 3), 16) > 128;
+  const P = GX_COLS[C.light ? "light" : "dark"], byFound = gSettings.color === "found";
+  if (!RG.data) loadRegions();
+  // rows: your jumps the Path setting keeps (the carrier's window too); mine: your path drawn (Show is not carrier only)
+  const rows = gxShown(), show = gxShowMode(), mine = show !== "carrier";
+  gxShowSync();   // a squadron carrier can come or go with any payload
+  // the legend first: its height is part of the sizing
+  const dot = (rgb, text) => `<span><i style="background:${gxRgba(rgb, 0.9)}"></i>${text}</span>`;
+  const near0 = gxCamera(GX, mapCanvas.clientWidth || 800, M.h || 500).half < GX_NEAR;   // before the sizing (the legend is part of it)
+  const legend = (!mine ? "" : (byFound ? dot(P.new, uiText("update.label.discovered", "you discovered it")) + dot(P.known, uiText("update.label.known", "discovered before you")) + dot(P.visited, uiText("update.label.visited", "you had been there before"))
+                  : `<span>${uiText("update.map.path", "your path, ")}<span class="grad" style="background:linear-gradient(90deg, ${gxRgba(P.old, 0.4)}, ${gxRgba(P.fresh, 0.85)})"></span> ${uiText("update.map.age", "oldest → newest")}</span>`) +
+    `<span>${uiText("update.map.ride", "┄ carrier jumps you rode")}</span>`) +
+    (show !== "you" ? `<span style="color:${gxRgba(P.carrier, 1)}">${uiText("update.map.carrierJumps", "◆ your carrier's own jumps")}</span>` + (mine ? "" : `<span>${uiText("update.map.noBooking", "┈ a move with no booking in your journals")}</span>`) : "") +
+    (gxMarkerCarriers(P).some(m => m.kind === "sc") ? `<span style="color:${gxRgba(P.squadron, 1)}">${uiText("update.map.squadron", "◆ your squadron's carrier")}</span>` : "") +
+    (mine ? `<span>${uiText("update.map.gap", "a gap: a login or respawn elsewhere")}</span>` : "") + `<span style="color:${C.accent}">${uiText("update.map.you", "◯ you")}</span><span>${uiText("update.map.landmarks", "+ landmarks")}</span>` +
+    (near0 && gSettings.stalks ? `<span>${uiText("update.map.stalks", "│ stalks to the plane")}</span>` : "");
+  if (GX.legend !== legend) { GX.legend = legend; mEl("mLegend").innerHTML = legend; }
+  const fit = mapFit();
+  if (!fit) return;
+  const {g, w, h} = fit, cam = GX, K = gxCamera(cam, w, h), near = K.half < GX_NEAR;
+  GX.K = K;
+  if (RG.data && RG.cells) gxDrawRegions(g, K, C, near);
+  // where you are, first: the names keep clear of its label
+  const here = data && data.position, you = here && here.x != null ? gxProj(cam, K, here.x, here.y, here.z) : null;
+  const youOn = you && you.ok && you.sx >= 0 && you.sx <= w && you.sy >= 0 && you.sy <= h;
+  g.font = `bold ${tpx(12)}px system-ui, sans-serif`;
+  const youText = here && here.name ? uiText("update.stage.markerYou", "you · {name}", {name: here.name}) : uiText("update.you", "you"), youW = g.measureText(youText).width + 10;
+  const youLeft = youOn && you.sx + 14 + youW > w;   // the label goes left of the marker near the right edge
+  const youBox = youOn ? [youLeft ? you.sx - 14 - youW : you.sx - 14, you.sy - 14, youLeft ? you.sx + 14 : you.sx + 14 + youW, you.sy + 14] : null;
+  // the carriers where they are now (gxMarkerCarriers): each a marker like yours, its name and system on a plate set
+  // clear of yours and of each other (gxPlateAt); the region names keep clear of them all
+  const ph = tpx(12) + 6, taken = youBox ? [youBox] : [];
+  const marks = gxMarkerCarriers(P).map(m => {
+    const q = gxProj(cam, K, m.c.x, m.c.y, m.c.z), on = q.ok && q.sx >= 0 && q.sx <= w && q.sy >= 0 && q.sy <= h;
+    const text = `${m.c.name || m.c.callsign || (m.kind === "sc" ? uiText("update.sq", "squadron carrier") : uiText("update.fc", "carrier"))}${m.c.system ? ` · ${m.c.system}` : ""}`;
+    const plate = on ? gxPlateAt(q.sx, q.sy, g.measureText(text).width + 10, ph, w, h, taken) : null;
+    if (plate) taken.push(plate, [q.sx - 11, q.sy - 11, q.sx + 11, q.sy + 11]);
+    return {...m, q, on, text, plate};
+  });
+  gxDrawNames(g, K, C, near, taken);
+  const t0 = rows.length ? rows[0].ms : 0, span = rows.length > 1 ? rows[rows.length - 1].ms - t0 || 1 : 1;
+  const pts = !mine ? [] : rows.map(r => ({r, q: gxProj(cam, K, r.x, r.y, r.z), c: gxColour(r, rows.length > 1 ? (r.ms - t0) / span : 1, byFound, P)}));
+  // stalks, under the path: zoomed in only (out there they make a picket fence), never from straight above
+  if (near && gSettings.stalks && Math.abs(cam.pitch) < 1.35) {
+    g.lineWidth = 1;
+    for (const p of pts) {
+      if (!p.q.ok || p.q.sx < -20 || p.q.sx > w + 20 || p.q.sy < -20 || p.q.sy > h + 20) continue;
+      const f = gxProj(cam, K, p.r.x, 0, p.r.z); if (!f.ok) continue;
+      g.strokeStyle = gxRgba(p.c.rgb, p.c.a * 0.4); g.beginPath(); g.moveTo(p.q.sx, p.q.sy); g.lineTo(f.sx, f.sy); g.stroke();
+      g.fillStyle = gxRgba(p.c.rgb, p.c.a * 0.5); g.fillRect(f.sx - 1, f.sy - 1, 2, 2);
+    }
+  }
+  // the legs, grouped by colour step and style (one stroke each): a Location starts afresh, a carrier jump is dashed, a
+  // ride (Apex, multicrew) fainter
+  const groups = new Map();
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const seg = b.r.kind === "Location" ? null : gxSeg(cam, K, a.r, b.r, a.q, b.q);
+    if (!seg) continue;
+    const style = b.r.kind === "CarrierJump" ? "c" : b.r.ride ? "r" : "s";
+    const step = byFound ? 0 : Math.round((rows.length > 1 ? (b.r.ms - t0) / span : 1) * (GX_BUCKETS - 1));
+    const key = `${step}|${style}`;
+    if (!groups.has(key)) groups.set(key, {step, style, legs: []});
+    groups.get(key).legs.push(seg[0], seg[1]);
+  }
+  g.lineWidth = near ? 1.2 : 0.9;
+  for (const {step, style, legs} of groups.values()) {
+    const c = byFound ? {rgb: P.line, a: 0.25} : gxColour({}, step / (GX_BUCKETS - 1), false, P);
+    g.strokeStyle = gxRgba(c.rgb, c.a * (style === "r" ? 0.5 : 1)); g.setLineDash(style === "c" ? [4, 4] : []);
+    g.beginPath();
+    for (let i = 0; i < legs.length; i += 2) { g.moveTo(legs[i].sx, legs[i].sy); g.lineTo(legs[i + 1].sx, legs[i + 1].sy); }
+    g.stroke();
+  }
+  g.setLineDash([]);
+  // the dots, a touch stronger than the lines; what is drawn is what a hover finds
+  GX.proj = [];
+  for (const p of gxThin(pts, !near, w, h)) {
+    g.fillStyle = gxRgba(p.c.rgb, Math.min(1, p.c.a * 1.4));
+    g.beginPath(); g.arc(p.q.sx, p.q.sy, near ? 2 : 1.1, 0, 2 * Math.PI); g.fill();
+    GX.proj.push({sx: p.q.sx, sy: p.q.sy, pt: p.r});
+  }
+  // your carrier's own path (the author, 2026-12-12): its colour over yours, solid (a move with no booking in your
+  // journals dotted: the way between is unknown), every stop a dot (a few hundred at most: never thinned), stalks
+  // zoomed in; from its last stop to where it is now dashed when they differ (a booked jump the journal has not
+  // confirmed); its marker, a diamond. Its stops come first in what a hover finds: where you rode it, its card
+  const cpts = gxCarrierShown(rows).map(r => ({r, q: gxProj(cam, K, r.x, r.y, r.z)})), cc = P.carrier, cproj = [];
+  const onCanvas = q => q.ok && q.sx >= -20 && q.sx <= w + 20 && q.sy >= -20 && q.sy <= h + 20;
+  if (cpts.length) {
+    if (near && gSettings.stalks && Math.abs(cam.pitch) < 1.35) {
+      g.lineWidth = 1; g.strokeStyle = gxRgba(cc, 0.3);
+      g.beginPath();
+      for (const p of cpts) {
+        if (!onCanvas(p.q)) continue;
+        const f = gxProj(cam, K, p.r.x, 0, p.r.z); if (f.ok) { g.moveTo(p.q.sx, p.q.sy); g.lineTo(f.sx, f.sy); }
+      }
+      g.stroke();
+    }
+    g.lineWidth = near ? 1.3 : 1;
+    for (const dotted of [false, true]) {
+      g.strokeStyle = gxRgba(cc, dotted ? 0.3 : 0.4); g.setLineDash(dotted ? [2, 4] : []);
+      g.beginPath();
+      for (let i = 1; i < cpts.length; i++) {
+        const seg = (cpts[i].r.kind === "seen") === dotted && gxSeg(cam, K, cpts[i - 1].r, cpts[i].r, cpts[i - 1].q, cpts[i].q);
+        if (seg) { g.moveTo(seg[0].sx, seg[0].sy); g.lineTo(seg[1].sx, seg[1].sy); }
+      }
+      g.stroke();
+    }
+    g.setLineDash([]);
+    g.fillStyle = gxRgba(cc, 0.7);
+    for (const p of cpts) {
+      if (!onCanvas(p.q)) continue;
+      g.beginPath(); g.arc(p.q.sx, p.q.sy, near ? 2.2 : 1.5, 0, 2 * Math.PI); g.fill();
+      cproj.push({sx: p.q.sx, sy: p.q.sy, pt: p.r});
+    }
+  }
+  // the carriers' markers, over the paths: a halo, a diamond, a dashed line to the plane, the plate; off screen an arrow
+  // at the edge with its name; your carrier's last stop dashed to it when they differ (a booking not yet confirmed).
+  // A hover on one finds it first (its card: gxMarkerPopHtml)
+  const mproj = [];
+  for (const m of marks) {
+    const {q, rgb} = m;
+    const lastStop = m.kind === "fc" && cpts.length ? cpts[cpts.length - 1] : null;
+    const toIt = lastStop && String(lastStop.r.id) !== String(m.c.id64) && gxSeg(cam, K, lastStop.r, m.c, lastStop.q, q);
+    if (toIt) {
+      g.strokeStyle = gxRgba(rgb, 0.45); g.lineWidth = 1; g.setLineDash([4, 4]);
+      g.beginPath(); g.moveTo(toIt[0].sx, toIt[0].sy); g.lineTo(toIt[1].sx, toIt[1].sy); g.stroke(); g.setLineDash([]);
+    }
+    if (m.on) {
+      const foot = gxProj(cam, K, m.c.x, 0, m.c.z);
+      if (foot.ok && Math.abs(cam.pitch) < 1.35 && Math.hypot(foot.sx - q.sx, foot.sy - q.sy) > 4) {
+        g.strokeStyle = gxRgba(rgb, 0.6); g.lineWidth = 1.2; g.setLineDash([3, 3]);
+        g.beginPath(); g.moveTo(q.sx, q.sy); g.lineTo(foot.sx, foot.sy); g.stroke(); g.setLineDash([]);
+      }
+      g.fillStyle = gxRgba(rgb, 0.2); g.beginPath(); g.arc(q.sx, q.sy, 11, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = gxRgba(rgb, 1); g.strokeStyle = C.bg; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(q.sx, q.sy - 7); g.lineTo(q.sx + 6, q.sy); g.lineTo(q.sx, q.sy + 7); g.lineTo(q.sx - 6, q.sy); g.closePath();
+      g.fill(); g.stroke();
+      const [px, py, px1] = m.plate;
+      g.fillStyle = C.bg; g.globalAlpha = 0.8; g.fillRect(px, py, px1 - px, ph); g.globalAlpha = 1;
+      g.fillStyle = gxRgba(rgb, 1); g.font = `bold ${tpx(12)}px system-ui, sans-serif`; g.fillText(m.text, px + 5, py + tpx(12) + 1);
+      // the same point object while the payload's carrier stays (a hover compares them: a new one each draw redrew on
+      // every mouse move); its name and id are the system's, for a click (target or copy)
+      const was = GX.markPts[m.kind];
+      const pt = was && was.c === m.c ? was : (GX.markPts[m.kind] = {marker: m.kind, c: m.c, name: m.c.system, id: m.c.id64 != null ? String(m.c.id64) : null});
+      mproj.push({sx: q.sx, sy: q.sy, pt});
+    } else {
+      const e = gxEdge(q.ok ? q : null, m.c, cam, K, w, h);
+      if (e) {
+        g.save(); g.translate(e.x, e.y); g.rotate(e.angle);
+        g.fillStyle = gxRgba(rgb, 1); g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -7); g.lineTo(-6, 7); g.closePath(); g.fill();
+        g.restore();
+        const short = m.c.name || m.c.callsign || "carrier";
+        g.font = `bold ${tpx(11)}px system-ui, sans-serif`;
+        const tw = g.measureText(short).width, tx = Math.max(4, Math.min(w - tw - 4, e.x - Math.cos(e.angle) * 22 - tw / 2));
+        g.fillStyle = gxRgba(rgb, 1); g.fillText(short, tx, Math.max(tpx(11) + 2, Math.min(h - 4, e.y - Math.sin(e.angle) * 22 + 4)));
+      }
+    }
+  }
+  GX.proj = mproj.concat(cproj, GX.proj);
+  // you: the live position, in the accent
+  // you: the live position, a marker in the accent over everything (the trail is quiet, this is not): a halo, a ring,
+  // a dot, a dashed line to the plane (never from straight above), your system's name on a plate; off screen, an arrow
+  // at the edge pointing your way
+  if (youOn) {
+    const q = you, foot = gxProj(cam, K, here.x, 0, here.z);
+    if (foot.ok && Math.abs(cam.pitch) < 1.35 && Math.hypot(foot.sx - q.sx, foot.sy - q.sy) > 4) {
+      g.strokeStyle = C.accent; g.globalAlpha = 0.7; g.lineWidth = 1.2; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(q.sx, q.sy); g.lineTo(foot.sx, foot.sy); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.ellipse(foot.sx, foot.sy, 4, 4 * Math.max(0.25, Math.abs(Math.sin(cam.pitch))), 0, 0, 2 * Math.PI); g.stroke();
+      g.globalAlpha = 1;
+    }
+    g.fillStyle = C.accent; g.globalAlpha = 0.22; g.beginPath(); g.arc(q.sx, q.sy, 14, 0, 2 * Math.PI); g.fill();
+    g.globalAlpha = 1; g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath(); g.arc(q.sx, q.sy, 8, 0, 2 * Math.PI); g.stroke();
+    g.beginPath(); g.arc(q.sx, q.sy, 3, 0, 2 * Math.PI); g.fill();
+    const lx = youLeft ? q.sx - 14 - youW : q.sx + 14, ly = q.sy - 9;
+    g.fillStyle = C.bg; g.globalAlpha = 0.8; g.fillRect(lx, ly, youW, tpx(12) + 6); g.globalAlpha = 1;
+    g.fillStyle = C.accent; g.font = `bold ${tpx(12)}px system-ui, sans-serif`; g.fillText(youText, lx + 5, ly + tpx(12) + 1);
+  } else if (you) {
+    const e = gxEdge(you.ok ? you : null, here, cam, K, w, h);
+    if (e) {
+      g.save(); g.translate(e.x, e.y); g.rotate(e.angle);
+      g.fillStyle = C.accent; g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -7); g.lineTo(-6, 7); g.closePath(); g.fill();
+      g.restore();
+      g.font = `bold ${tpx(12)}px system-ui, sans-serif`;
+      const tw = g.measureText("you").width, tx = Math.max(4, Math.min(w - tw - 4, e.x - Math.cos(e.angle) * 22 - tw / 2));
+      g.fillStyle = C.accent; g.fillText("you", tx, Math.max(tpx(12) + 2, Math.min(h - 4, e.y - Math.sin(e.angle) * 22 + 4)));
+    }
+  }
+  if (GX.hover) { g.strokeStyle = C.text; g.lineWidth = 1.5; g.beginPath(); g.arc(GX.hover.sx, GX.hover.sy, 6, 0, 2 * Math.PI); g.stroke(); }
+  // the scale bar
+  const ly = hwyNiceLy(K.S, 110);
+  g.strokeStyle = C.muted; g.lineWidth = 1; g.beginPath(); g.moveTo(16, h - 18); g.lineTo(16 + ly * K.S, h - 18); g.stroke();
+  g.fillStyle = C.muted; g.font = `${tpx(11)}px system-ui, sans-serif`; g.fillText(`${ly.toLocaleString("en-US")} ly`, 16, h - 24);
+}
+setMapMode(mapMode, false);
+// where the arrow to you sits when you are off screen (pure): on the canvas edge (a margin in) along the line from the
+// middle towards your projection; behind the eye, towards where you are in the plane's directions. {x, y, angle}
+function gxEdge(q, here, cam, K, w, h, m = 18) {
+  let dx, dy;
+  if (q) { dx = q.sx - w / 2; dy = q.sy - h / 2; }
+  else {   // behind the eye: the screen's right and up from the target towards you
+    const v = [here.x - cam.t[0], here.y - cam.t[1], here.z - cam.t[2]];
+    dx = v[0] * K.right[0] + v[2] * K.right[2]; dy = -(v[0] * K.up[0] + v[1] * K.up[1] + v[2] * K.up[2]);
+  }
+  if (!dx && !dy) return null;
+  const f = Math.min((w / 2 - m) / Math.abs(dx || 1e-9), (h / 2 - m) / Math.abs(dy || 1e-9));
+  return {x: w / 2 + dx * f, y: h / 2 + dy * f, angle: Math.atan2(dy, dx)};
+}
+// a carrier with a place to mark: a position, not decommissioned
+const gxMarkable = c => !!c && c.x != null && !(c.decommission && c.decommission.done);
+// the carriers drawn as markers: [{c, kind ("fc" your fleet carrier, "sc" your squadron's), rgb}]; yours not while Show
+// is "your path" (picked: with a carrier path to pick from), your squadron's while "squadron carrier" is ticked
+function gxMarkerCarriers(P) {
+  return [[data && data.carrier, "fc", P.carrier, !(gxHasCarrier() && gSettings.show === "you")],
+          [data && data.squadron_carrier, "sc", P.squadron, gSettings.squadron !== false]]
+    .filter(([c, , , on]) => on && gxMarkable(c)).map(([c, kind, rgb]) => ({c, kind, rgb}));
+}
+// where a marker's plate goes (pure): right of the marker at (x, y), else left, below, above: the first inside the
+// canvas and clear of the `taken` boxes, else the first inside, else right. [x0, y0, x1, y1]
+function gxPlateAt(x, y, pw, ph, w, h, taken, gap = 14) {
+  const boxes = [[x + gap, y - ph / 2], [x - gap - pw, y - ph / 2], [x - pw / 2, y + gap], [x - pw / 2, y - gap - ph]]
+    .map(([a, b]) => [a, b, a + pw, b + ph]);
+  const hit = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
+  const inside = p => p[0] >= 0 && p[2] <= w && p[1] >= 0 && p[3] <= h;
+  return boxes.find(b => inside(b) && !taken.some(t => hit(b, t))) || boxes.find(inside) || boxes[0];
+}
+// a carrier marker's card: its name, whose, where it is and how far from you, its booked jump's stage
+function gxMarkerPopHtml(m, touch = false) {
+  const c = m.c, ht = Math.round(Math.abs(c.y)), region = hwyRegionName(c.x, c.z);
+  const whose = m.marker === "sc" ? uiText("update.galaxy.squadron", "your squadron's carrier") : uiText("update.galaxy.carrier", "your fleet carrier");
+  const stage = carrierStageBit(carrierStage(c), c.aboard).text.replace(/<[^>]+>/g, "").replace(/^ · /, "");
+  const where = [c.aboard ? uiText("update.galaxy.aboard", "you are aboard") : c.here ? uiText("update.galaxy.here", "in your system") : c.distance != null ? uiText("update.distance", "{distance} ly from you", {distance: c.distance.toLocaleString("en-US", {maximumFractionDigits: 1})}) : "",
+                 ht < 1 ? uiText("update.galaxy.plane", "on the plane") : (c.y > 0 ? uiText("update.above", "{height} ly above the plane", {height: ht.toLocaleString("en-US")}) : uiText("update.belowPlane", "{height} ly below the plane", {height: ht.toLocaleString("en-US")})), region].filter(Boolean).join(" · ");
+  return `<h3>${esc(c.name || c.callsign || whose)}</h3><div>${esc([c.callsign, whose].filter(Boolean).join(" · "))}</div>` +
+    `<div>${esc(c.system || "")}</div><div class="unk">${esc(where)}</div>` + (stage ? `<div>${esc(stage)}</div>` : "") +
+    gxActsHtml({name: c.system, id: c.id64}, touch);
+}
+// a card's foot: the click words, or the touch buttons (Target, Copy name, plot)
+function gxActsHtml(pt, touch) {
+  return !touch ? `<div class="sec unk">${mapClickWords(pt)}</div>` : `<div class="sec mapacts">` +
+    (mapAimable(pt) && canAim() ? `<button type="button" class="mini" data-aim="next" data-route="system" data-aimid="${esc(String(pt.id))}">${mk("destination")}${uiText("update.target", "Target")}</button> ` : "") +
+    `<button type="button" class="mini" data-mapcopy="${esc(pt.name)}">${uiText("body.copy", "Copy name")}</button>${plotBtn(pt.name)}</div>`;
+}
+// a jump's card: when, which jump, its height off the plane, its region and how far from Sol, what kind of arrival; a
+// carrier stop's: when, which of its jumps, its length and tritium
+function gxPopHtml(r, touch = false) {
+  if (r.marker) return gxMarkerPopHtml(r, touch);
+  const all = GX.rows || [], ht = Math.round(Math.abs(r.y));
+  const height = ht < 1 ? uiText("update.galaxy.plane", "on the plane") : (r.y > 0 ? uiText("update.above", "{height} ly above the plane", {height: ht.toLocaleString("en-US")}) : uiText("update.belowPlane", "{height} ly below the plane", {height: ht.toLocaleString("en-US")}));
+  const region = hwyRegionName(r.x, r.z);
+  const what = [r.verdict === "new" ? uiText("update.label.discovered", "you discovered it") : r.verdict === "known" ? uiText("update.label.known", "discovered before you") : r.verdict === "visited" ? uiText("update.galaxy.visited", "you had been here before") : "",
+                r.kind === "CarrierJump" ? uiText("update.galaxy.ride", "a carrier jump") : r.kind === "Location" ? uiText("update.galaxy.login", "a login or respawn here") : "",
+                r.ride ? uiText("update.galaxy.apex", "a ride (Apex or multicrew)") : ""].filter(Boolean).join(" · ");
+  const pt = {name: r.name, id: r.id};
+  const cjumps = r.carrier && GX.carrier ? GX.carrier.rows.filter(x => x.kind === "jump").length : 0;
+  const carName = (data && data.carrier && (data.carrier.name || data.carrier.callsign)) || uiText("update.galaxy.yours", "your carrier");
+  const head = !r.carrier ? uiText("update.jumpNumber", "jump {index} of {total}", {index: (r.i + 1).toLocaleString("en-US"), total: all.length.toLocaleString("en-US")})
+    : r.kind === "jump" ? `${esc(carName)}: ${uiText("update.jumpNumber", "jump {index} of {total}", {index: r.n.toLocaleString("en-US"), total: cjumps.toLocaleString("en-US")})}`
+    : r.kind === "start" ? `${esc(carName)}: ${uiText("update.first", "first seen here in your journals")}` : `${esc(carName)}: ${uiText("update.unbooked", "found here, with no booking in your journals")}`;
+  const carWhat = r.carrier && r.kind === "jump" ? [r.ly != null ? uiText("update.jumpLength", "a {distance} ly jump", {distance: r.ly.toLocaleString("en-US", {maximumFractionDigits: 1})}) : "",
+    r.burned != null ? uiText("update.fuel", "{tons} t of tritium", {tons: r.burned.toLocaleString("en-US")}) : ""].filter(Boolean).join(" · ") : "";
+  return `<h3>${esc(r.name)}</h3><div>${esc(r.ts.slice(0, 10))} ${esc(r.ts.slice(11, 16))} UTC · ${head}</div>` +
+    `<div class="unk">${height}${region ? ` · ${esc(region)}` : ""} · ${uiText("update.sol", "{distance} ly from Sol", {distance: Math.round(Math.hypot(r.x, r.y, r.z)).toLocaleString("en-US")})}</div>` +
+    (!r.carrier && what ? `<div class="unk">${what}</div>` : "") + (carWhat ? `<div class="unk">${carWhat}</div>` : "") +
+    gxActsHtml(pt, touch);
+}
 
 // ---- the system map (2026-11-08, project/PLAN-system-map-2026-11-08.md) ----
 // The system you are in drawn in 3D with the suggested order on it: Now's 🪐 map (the desktop: a pane beside the text,
@@ -9709,7 +11125,7 @@ function sysDetailHtml(body, its, hd, m) {
       const o = (b.organics || []).find(o => o.genus === g), x = (b.bio_guess || []).find(q => q.genus === g);
       const sp = o && o.species ? o.species : x && x.best ? x.best : "";
       const state = !o ? (x && x.best ? "likely " : "") : o.lost ? `<span class="bad">${uiText("web.lost-3", "lost ✗")}</span> ` : o.done ? `<span class="ok">${uiText("web.done", "✓ done")}</span> ` : `${o.samples}/3 `;
-      out.push(`<div class="sysg"><b>${esc(g)}</b> ${state}${esc(sp.split(" ").slice(1).join(" "))}${(o && o.value) || (x && x.value) ? ` · ${v5(((o && o.value) || x.value) * f)}` : ""}</div>`);
+      out.push(`<div class="sysg"><b>${esc(g)}</b> ${state}${esc(shortSpecies(sp, g))}${(o && o.value) || (x && x.value) ? ` · ${v5(((o && o.value) || x.value) * f)}` : ""}</div>`);
     }
     const unk = bioUnknown(b);
     if (unk) { const could = [...new Set(unk.list.map(x => x.genus).filter(Boolean))];
@@ -10058,9 +11474,21 @@ function renderSysAims() {
 }
 const PLOT_WHEN_LOADED_MS = 30000;   // a plot asked for while Plot Route's data loads goes ahead only this soon after
 // whether that plot goes now (the flag cleared either way): asked lately, this tab showing, no route followed meanwhile
+// (H.plotReplace: the Nearest finder's Plot here, which replaces the one you follow)
 function plotWhenLoadedDue(now = Date.now()) {
   const at = H.plotWhenLoaded; H.plotWhenLoaded = 0;
-  return !!at && now - at < PLOT_WHEN_LOADED_MS && view === "hwy" && !routeFollowed();
+  return !!at && now - at < PLOT_WHEN_LOADED_MS && view === "hwy" && (H.plotReplace || !routeFollowed());
+}
+// whether the plot form shows the ship, cargo and range as they are now: api/highway read, and nothing moved since
+// (a survey plotter's fields too: they come with api/riches)
+const hwyFresh = () => !!H.data && !H.loading && H.key === hwyKey()
+  && (!SURVEY[hwyPlotter()] || !!R.data && !R.loading && R.key === richKey());
+// the form sent by a button elsewhere: at once when it is fresh, else once its data is (renderHwy)
+function plotWhenFresh(replace = false) {
+  if (hwyFresh()) { hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true})); return; }
+  H.plotWhenLoaded = Date.now(); H.plotReplace = replace;
+  if (!H.loading) loadHwy();
+  if (SURVEY[hwyPlotter()]) loadRich();
 }
 function plotRouteTo(name) {
   hidePop();   // a tapped card (the Map's, S5-S5) does not linger over Plot Route
@@ -10069,10 +11497,10 @@ function plotRouteTo(name) {
   H.openForm = true;   // renderHwy opens the form (it folds away while a route is followed)
   if (view !== "hwy") { const v = document.querySelector('[data-view="hwy"]'); if (v) v.click(); } else renderHwy();
   if (routeFollowed()) { toast(uiText("web.plot-route-to-system-press-plot-to-replace", "Plot Route: to {system} · press Plot to replace the route you follow", {system: String(name)})); return; }
-  // the tab's data not read yet (it was never opened): its form is not filled (Conservative unticked, no range), so
-  // the plot waits for renderHwy to fill it (complete review 2026-10-30: Conservative went as false)
-  if (!H.data) { H.plotWhenLoaded = Date.now(); return; }
-  hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+  // the tab's data not read yet (it was never opened): its form is not filled (Conservative unticked, no range), or it
+  // is filled with the ship and the cargo of the last time: the plot waits for renderHwy to fill it (complete review
+  // 2026-10-30: Conservative went as false; review 2026-12-23: another ship's plot)
+  plotWhenFresh();
 }
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-plotto]");
@@ -10459,11 +11887,11 @@ function drawHwyStatus() {
   else if (H.error) { text = `Could not load the highway: ${hwyErr(H.error)}.`; cls = "err"; }
   el.textContent = text.replace(/\.\.$/, "."); el.className = cls;
 }
-// #19: the carrier form's figures from the journal (the payload's carrier_trip.defaults), where nothing is typed
+// #19: the carrier form's figures from the journal (the payload's carrier_trip.defaults), where nothing is typed: they
+// move with the carrier (review 2026-12-23 #105: the depot stood as it was first filled, five jumps later)
 function fillFcForm() {
   const d = (data && data.carrier_trip && data.carrier_trip.defaults) || {};
-  for (const [id, v] of [["fcFuel", d.fuel], ["fcHold", d.hold], ["fcUsed", d.used]])
-    if (document.activeElement !== hEl(id) && hEl(id).value === "" && v != null) hEl(id).value = v;
+  followJournal("fcFuel", d.fuel); followJournal("fcHold", d.hold); followJournal("fcUsed", d.used);
   if (d.type && !hEl("fcType").dataset.touched) hEl("fcType").value = d.type;
   if (hwyPlotter() === "carrier") hEl("hwyFrom").placeholder = d.from ? uiText("web.the-carrier-system", "the carrier: {system}", {system: String(d.from)}) : uiText("web.the-carrier-s-system", "the carrier's system");
   // S4-S4: how old the depot reading is (it moves only when the carrier's management panel is opened)
@@ -10496,11 +11924,11 @@ async function carrierSubmit() {
 hEl("fcToMe").onclick = () => { const n = data && data.position && data.position.name; if (n) hEl("hwyTo").value = n; };
 // S9-S33: "← destination" fills To with the system targeted in the game (the galaxy map has no copy); nothing plots yet
 function drawHwyDest() {
-  const b = hEl("hwyDest"), g = H.data && H.data.game_target;
+  const b = hEl("hwyDest"), g = data && data.game_target;   // the payload's: it changes with every target, H.data does not
   b.hidden = !(g && g.name);
   if (g && g.name) b.title = uiText("web.put-the-system-targeted-in-the-game-in", "put the system targeted in the game in To: {system}", {system: String(g.name)});
 }
-hEl("hwyDest").onclick = () => { const g = H.data && H.data.game_target; if (g && g.name) hEl("hwyTo").value = g.name; };
+hEl("hwyDest").onclick = () => { const g = data && data.game_target; if (g && g.name) hEl("hwyTo").value = g.name; };
 hEl("fcViaBtn").onclick = () => { const w = hEl("fcViaWrap"); w.hidden = !w.hidden; hEl("fcViaBtn").textContent = w.hidden ? uiText("web.via", "+ via") : uiText("web.via-3", "− via"); if (!w.hidden) hEl("fcVia").focus(); };
 hEl("fcType").onchange = e => { e.target.dataset.touched = "1"; };
 // #29: the form is checked by hand (novalidate), only the fields on show: a hidden plotter's field out of its range (the
@@ -10533,24 +11961,35 @@ hForm.addEventListener("submit", async e => {
   drawHwyStatus();
   hwyPoll();
 });
-hEl("hwyClear").onclick = async () => {
-  const btn = hEl("hwyClear");
-  if (!H.clearArmed) {   // a second click within 4 s clears (a route takes a network plot to get back)
-    H.clearArmed = setTimeout(() => { H.clearArmed = null; btn.textContent = uiText("web.clear-route", "Clear route"); }, 4000);
-    btn.textContent = uiText("web.click-again-to-clear", "Click again to clear"); return;
+// Clear route in the form, and Cancel plot under the list of the route shown (the author, 2026-12-23: the form is folded
+// while a route is followed). A second click within 4 s, on the same button and route, clears: a route takes a network
+// plot to get back. `shown`: always the route on the tab, never a plot under way for the other kind
+async function clearRoute(btn, words, shown) {
+  const on = `${btn.id}|${H.routeId}`;
+  if (H.clearArmed) { clearTimeout(H.clearArmed.timer); H.clearArmed.disarm(); }
+  if (!H.clearArmed || H.clearArmed.on !== on) {
+    const disarm = () => { btn.textContent = words.name; };
+    H.clearArmed = {on, disarm, timer: setTimeout(() => { H.clearArmed = null; disarm(); }, 4000)};
+    btn.textContent = words.again; return;
   }
-  clearTimeout(H.clearArmed); H.clearArmed = null; btn.textContent = uiText("web.clear-route", "Clear route");
+  H.clearArmed = null;
   // the slot's route when it has one (and it is the one shown); with none, its plot while that is the one running
   // (routeKind() is "rich" only with a route: a trade plot into an empty slot could not be stopped, review 2026-10-11)
   const running = d => !!(d && d.plotting && d.plotting.state === "running");
-  const rich = R.data && R.data.route ? routeKind() === "rich" : running(R.data) && !running(H.data);
+  const rich = shown || R.data && R.data.route ? routeKind() === "rich" : running(R.data) && !running(H.data);
   let r;
   try { r = await apiJson(rich ? "api/riches/clear" : "api/highway/clear", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}); }
   catch (err) { r = {error: err.message}; }
-  setHwyStatus(r.error ? `Could not clear the route: ${hwyErr(r.error)}.` : "Route cleared.", r.error ? "err" : "");
+  const only = rich && !(R.data && R.data.route);   // no route yet: its plot was stopped
+  if (rich && !r.error) R.watch = false;   // stopped by you: not said as a plot that failed
+  const said = r.error ? uiText("update.clearFailed", "Could not clear the route: {error}.", {error: hwyErr(r.error)}) : only ? uiText("update.cancelled", "The plot was cancelled.") : uiText("update.cleared", "Route cleared.");
+  setHwyStatus(said, r.error ? "err" : "");
+  if (r.error && !hEl("hwyPlot").open) toast(said);   // the status line is in the folded form
   store.set("hwyShow", "");
   await (rich ? loadRich(true) : loadHwy(true));
-};
+}
+hEl("hwyClear").onclick = () => clearRoute(hEl("hwyClear"), {name: uiText("update.label.clearRoute", "Clear route"), again: uiText("update.label.clearAgain", "Click again to clear")}, false);
+hEl("hwyCancel").onclick = () => clearRoute(hEl("hwyCancel"), {name: uiText("update.label.cancelPlot", "Cancel plot"), again: uiText("update.label.cancelAgain", "Click again to cancel")}, true);
 document.addEventListener("click", e => {
   if (!e.target.closest || !e.target.closest("#hwyDoneBtn")) return;
   H.doneOpen = !H.doneOpen; store.set("hwyDoneOpen", H.doneOpen);
@@ -10563,7 +12002,7 @@ const hwyHm = ts => { const d = new Date(ts); return isNaN(d) ? "" : d.toTimeStr
 function hwyAutoLastText(l) {
   if (!l) return "";
   const at = hwyHm(l.ts), t = l.test ? "test: " : "";
-  if (l.done && l.why === "already the target") return `${t}${l.system} was already the target (${at})`;
+  if (l.done && l.why === "already the target") return uiText("update.stage.lastTarget", "{t}{system} was already the target ({at})", {t: t, system: l.system, at: at});
   if (l.done) return `${t}targeted ${l.system} at ${at}${l.dry_run ? " (dry run: nothing pressed)" : ""}`;
   return `${t}failed at step ${l.phase ?? "?"}${l.label ? ` (${l.label})` : ""}: ${l.why || "?"} · ${l.system} · ${at}`;
 }
@@ -10582,12 +12021,21 @@ function bindingHint(text) {
   const bound = /^(.*?) \((primary|secondary) binding of (.*?) in (.*)\)$/.exec(text);
   return bound ? uiText("binding." + bound[2], text, {keys: bound[1], control: control(bound[3]), preset: source(bound[4])}) : text;
 }
-function bindingEntryText(entry) {
+function bindingEntryText(entry, mode) {
   const layout = /^typing: US key positions are typed and your layout is (.+): prefer paste$/.exec(entry.typing || "");
+  const mixed = /^typing: right only while the US layout is the one in use \(yours: (.+)\): else prefer paste$/.exec(entry.typing || "");
+  const known = /^typing: (.+) layout ✓$/.exec(entry.typing || "");
+  const tool = /^paste: (.+) ✓$/.exec(entry.paste || "");
   const typing = layout ? uiText("binding.typingLayout", entry.typing, {layout: layout[1]})
-    : entry.typing === "typing: US layout ✓" ? uiText("binding.typingUs", entry.typing) : entry.typing;
-  const paste = entry.paste === "paste: Windows ✓" ? uiText("binding.pasteWindows", entry.paste) : entry.paste;
-  return `${typing} · ${paste}`;
+        : mixed ? uiText("binding.mixed", entry.typing, {layout: mixed[1]})
+    : entry.typing === "typing: US layout ✓" ? uiText("binding.typingUs", entry.typing)
+    : known ? uiText("binding.known", entry.typing, {layout: known[1]})
+    : entry.typing?.startsWith("typing: layout unknown") ? uiText("binding.unknown", entry.typing) : entry.typing;
+  const paste = entry.paste === "paste: Windows ✓" ? uiText("binding.pasteWindows", entry.paste)
+    : tool ? uiText("binding.tool", entry.paste, {tool: tool[1]})
+    : entry.paste?.startsWith("paste: no clipboard") ? uiText("binding.noClipboard", entry.paste)
+    : entry.paste?.startsWith("paste: only wl-copy") ? uiText("binding.wlCopy", entry.paste) : entry.paste;
+  return (mode ? uiText("update.entry", "Now {method} · ", {method: mode === "paste" ? uiText("update.paste", "pasted") : uiText("update.type", "typed")}) : "") + `${typing} · ${paste}`;
 }
 function drawHwyAuto() {
   const a = data && data.autotarget, on = hEl("hwyAutoOn"), dl = hEl("hwyAutoDelay");
@@ -10611,6 +12059,17 @@ function drawHwyAuto() {
   hEl("hwyAutoTestMsg").textContent = hwyRun ? hwyRun.msg : "";
   drawAtSet();   // Settings -> Auto-target's steps and its test follow the same run
 }
+// every place a 🎯 of this page's run shows its countdown: the line, the carrier's, the tiles' line, the boxel's, Plot
+// Route's list and S31's (a bookmark, the next stop, Nearby, Nearest, a find)
+function hwyRunRedraw(r) {
+  drawHwyAuto(); renderHwyLine(); renderCarrier(); renderTilesLine(); drawBoxel();
+  if (view === "hwy") renderHwy();
+  if (r && String(r.key || "").startsWith("system:")) renderSysAims();
+}
+// the run's end: those places drawn again, once this render is over (the author, 2026-12-13: the boxel's row said
+// "targeting…" after the run was done, and after a co-pilot run superseded it, as render redraws the boxel's list only
+// for a new pin or records)
+const hwyRunEnded = r => setTimeout(() => hwyRunRedraw(r), 0);
 // the outcome of this page's run comes back in the payload (every render: the line's button follows it too)
 function hwyRunTrack() {
   const r = hwyRun, t = data && data.autotarget && data.autotarget.test;
@@ -10620,7 +12079,7 @@ function hwyRunTrack() {
   // a restart (another run_id) too: its seq starts at 1 again (complete review 2026-10-30)
   if ((t && typeof r.seq === "number" && t.seq > r.seq) || (r.run && data && data.run_id && data.run_id !== r.run) ||
       (!t && r.at && Date.now() - r.at > ((r.n || 0) + 120) * 1000)) {
-    r.done = true; r.msg = `${w0}: no result (Outrider restarted, or another device started a run)`; return;
+    r.done = true; r.msg = `${w0}: no result (Outrider restarted, or another device started a run)`; hwyRunEnded(r); return;
   }
   // the game did not come to the front (S74): the server counts down after all, saying why; the page follows it
   if (t && t.seq === r.seq && t.state === "counting" && t.note && !r.note && r.tick) {
@@ -10629,14 +12088,18 @@ function hwyRunTrack() {
   if (!t || t.seq !== r.seq || !["done", "failed"].includes(t.state)) return;
   r.done = true;
   const w = r.kind === "test" ? "test" : "target next";
-  r.msg = t.state === "done" ? `${w} done: ${t.why === "already the target" ? `${t.system} was already the target` : `targeted ${t.system}`}`
+  r.msg = t.state === "done" ? `${w} done: ${t.why === "already the target" ? uiText("update.stage.wasTarget", "{system} was already the target", {system: t.system}) : `targeted ${t.system}`}`
     : `${w} failed: ${t.why || "?"}`;
+  hwyRunEnded(r);
 }
 // start a run: "test now" (kind test) or Target next / Retry (kind next), then count down to it on the page; a test
 // with `aim` (Settings -> Auto-target's typed system) runs as a 🎯 on it, reported as the test
 async function hwyAutoStart(kind, aim = null) {
   const url = kind === "test" && !aim ? "api/highway/autotarget/test" : "api/highway/target", w = kind === "test" ? "test" : "target";
-  const show = msg => { hwyRun = {seq: null, kind, done: true, msg}; drawHwyAuto(); renderHwyLine(); if (kind !== "test") toast(msg); };
+  // a refusal while a run is going (a second 🎯: "auto-target is already running") leaves that run as it is. Fable
+  // round 14: it was replaced by the refusal, so its end never redrew the 🎯 it counted down on
+  const show = msg => { if (hwyRun && !hwyRun.done) { toast(msg); return; }
+    hwyRun = {seq: null, kind, done: true, msg}; drawHwyAuto(); renderHwyLine(); if (kind !== "test") toast(msg); };
   let r, j;
   // no countdown from the tablet: the game keeps the keyboard focus (the desktop page's click took it)
   const body = Object.assign(TABLET && kind !== "test" ? {countdown: 0} : {}, aim || {});
@@ -10650,9 +12113,7 @@ async function hwyAutoStart(kind, aim = null) {
     if (mine.done || mine !== hwyRun) return;
     mine.msg = mine.n > 0 ? `${mine.note ? `${mine.note} ·` : "click into the game:"} targeting ${j.system} in ${mine.n} s${j.dry_run ? " (dry run)" : ""}`
       : mine.front && !mine.note ? `bringing the game to the front: targeting ${j.system}…` : `targeting ${j.system}…`;
-    drawHwyAuto(); renderHwyLine(); renderCarrier(); renderTilesLine(); drawBoxel();   // the carrier's and the boxel's 🎯 count down too
-    if (view === "hwy") renderHwy();   // the list's 🎯 counts down too
-    if (mine.key.startsWith("system:")) renderSysAims();   // S31's 🎯 (a bookmark, the next stop, Nearby, Nearest, a find)
+    hwyRunRedraw(mine);
     if (mine.n > 0) { mine.n--; mine.timer = setTimeout(tick, 1000); }
   };
   tick();
@@ -10674,7 +12135,8 @@ for (const [onId, delayId] of [["hwyAutoOn", "hwyAutoDelay"], ["atAutoOn", "atAu
   };
 }
 hEl("hwyAutoTest").onclick = () => hwyAutoStart("test");
-hEl("hwyAutoStepsLink").onclick = e => { e.preventDefault(); openSettingsSection("autotarget"); };
+if (TABLET) hEl("hwyAutoStepsLink").replaceWith("Settings → Auto-target on the PC");   // the tablet has no such Settings
+else hEl("hwyAutoStepsLink").onclick = e => { e.preventDefault(); openSettingsSection("autotarget"); };
 // ---- Settings -> Auto-target (discussion #12, Kurbo26): the galaxy map's steps every 🎯 presses, [highway]
 // autotarget_search / _submit / _plot and the timings, saved into the config file (POST api/config; LIVE_CONFIG: the
 // next run uses them). Filled from data.autotarget's `sequence`, ↺ default from its `defaults` (outrider.target's own);
@@ -10703,7 +12165,7 @@ function drawAtSet() {
   miss.hidden = !m.length;
   miss.textContent = m.length ? uiText("web.missing-keyboard-bindings-nothing-will-be-pressed", "Missing keyboard bindings (nothing will be pressed): ") + m.map(x => `${x.key}: ${bindingHint(x.why)}`).join("; ") : "";
   // S7-S1: whether typing (US key positions) and paste (the clipboard tool) can work on this PC, before a run finds out
-  const ec = a.entry_check, ecEl = hEl("atEntryCheck"), ecText = ec ? bindingEntryText(ec) : "";
+  const ec = a.entry_check, ecEl = hEl("atEntryCheck"), ecText = ec ? bindingEntryText(ec, a.entry_now) : "";
   ecEl.hidden = !ec;
   if (ecEl.textContent !== ecText) ecEl.textContent = ecText;
   hEl("atTest").disabled = !a.available || !!a.running || !!(a.test && ["counting", "running"].includes(a.test.state));
@@ -10786,12 +12248,14 @@ function renderHwy() {
   // no route: no empty list, the form right under the heading
   hEl("hwyPanes").classList.toggle("noroute", !r && !rr); hEl("hwyPane").hidden = !r || rich; hEl("richPane").hidden = !rich;
   hEl("hwyClear").disabled = !(rich ? rr : r) && !busy;
+  hEl("hwyCancelBar").hidden = !r && !rr;
+  hEl("hwyCancel").title = rich && (rr.options || {}).source === "eddb2" ? uiText("syncMining.forgetPlan", "forget this route here (EDDB2 keeps its flight plan, and offers it again until you stop it there)") : uiText("syncMining.forget", "forget this route");
   renderHwyList(hd);
   renderRichList(rich ? rd : null);
   fillHwyForm(hd);
   // the plot asked for before the tab's data came: only now, on this tab, with no route followed meanwhile (review round 9:
   // a flag left by a load that failed, or a tab left during it, plotted an hour later over the route you followed)
-  if (H.plotWhenLoaded && plotWhenLoadedDue()) hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+  if (H.plotWhenLoaded && hwyFresh() && plotWhenLoadedDue()) hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
   // a new route (or none): the form folds away while one is followed, and opens when there is none
   const rid = rich ? `rich|${rr.id}` : r ? r.id : null;
   if (rid !== H.routeId) {
@@ -10828,9 +12292,10 @@ async function loadRich(force = false) {
   if (R.watch && p && p.state !== "running") {   // the plot this page asked for has ended: say how
     R.watch = false;
     const rt = R.data.route;
-    setHwyStatus(p.state === "done" && rt ? (rt.kind === "trade" ? `Plotted: a trade route of ${rt.count - 1} hop${rt.count === 2 ? "" : "s"}.`
+    setHwyStatus(p.state === "done" && rt ? (rt.kind === "trade" ? `Plotted: a trade route of ${uiText("update.hops", "{count} hop{plural}", {count: rt.count - 1, plural: rt.count === 2 ? "" : "s"})}.`
       : `Plotted: ${surveyOf(rt.kind).a} of ${rt.count} systems.`) + (p.note ? " " + p.note : "")
-      : `Could not plot the route: ${p.error || "?"}.`, p.state !== "done" ? "err" : p.note ? "warnc" : "ok");
+      : p.error === "cancelled" ? "The plot was cancelled." : `Could not plot the route: ${p.error || "?"}.`,
+      p.error === "cancelled" ? "" : p.state !== "done" ? "err" : p.note ? "warnc" : "ok");
   }
   renderHwy();
 }
@@ -10919,21 +12384,23 @@ const bodyShort = (name, system) => name && system && name.toLowerCase().startsW
 const RICH_HEAD = hEl("richTable").tHead.innerHTML;
 const TRADE_HEAD = `<tr><th class="num" title="${uiText("web.the-stop-s-number-0-where-you", "the stop's number (0: where you start)")}">#</th><th>${uiText("web.station", "Station")}</th>` +
   `<th class="num" title="${uiText("web.light-years-from-the-stop-before", "light years from the stop before")}">ly</th><th class="num" title="${uiText("web.trades-still-to-make-there-your-journal", "trades still to make there (your journal)")}">${uiText("web.left", "Left")}</th>` +
-  `<th class="num" title="${uiText("web.the-profit-of-the-hop-that-ends", "the profit of the hop that ends here (Spansh's prices)")}">${uiText("web.hop-profit", "Hop profit")}</th><th class="num" title="${uiText("web.the-profit-so-far-at-this-stop", "the profit so far, at this stop")}">Total</th></tr>`;
+  `<th class="num" title="${uiText("web.the-profit-of-the-hop-that-ends", "the profit of the hop that ends here (the planner's prices)")}">${uiText("web.hop-profit", "Hop profit")}</th><th class="num" title="${uiText("web.the-profit-so-far-at-this-stop", "the profit so far, at this stop")}">Total</th></tr>`;
 function tradeHeadHtml(d) {
   const rt = d.route, sy = rt.systems, o = rt.options || {}, last = sy[sy.length - 1];
   const where = rt.at != null ? `you are at stop ${rt.at} of ${rt.count - 1}` : rt.off_route ? "off the route" : `not on the route yet`;
   const nx = rt.next != null ? sy.find(s => s.i === rt.next) : null;
   const live = data && data.survey && data.survey.id === rt.id ? data.survey : null;   // S11: the live line's check
-  return `<div class="hwyttl">${uiText("web.trade-route-from-system", "Trade route from {system}", {system: String(esc((sy[0] && sy[0].i === 0 ? sy[0].station : o.station) || rt.from))})} <span class="unk">${esc(rt.from)}</span></div>` +
-    `<div class="hwystats">${uiText("web.system-count-hop-plural", "{system} · {count} hop{plural} ·", {system: String(where), count: String(rt.count - 1), plural: String(rt.count === 2 ? "" : "s")})} <b>≈${credits((last && last.cumulative) || 0)} cr</b> ${uiText("web.profit-in-all-spansh-s-prices", "profit in all (Spansh's prices)")}</div>` +
-    (rt.done_ts ? `<div class="hwystate hwydone">${uiText("web.trade-route-complete", "Trade route complete.")}</div>`
-      : nx ? `<div class="hwystate">${uiText("web.next", "Next:")} <b>${esc(nx.station || "")}</b>, <b class="copy" data-name="${esc(nx.system)}" title="${uiText("web.click-to-copy", "click to copy")}">${esc(nx.system)}</b>` +
+  const eddb2 = o.source === "eddb2";   // a flight plan made on EDDB2 (Settings → Uploads), followed here
+  return `<div class="hwyttl">${eddb2 ? uiText("update.plan", "EDDB2 flight plan from ") : uiText("update.trade", "Trade route from ")}${esc((sy[0] && sy[0].i === 0 ? sy[0].station : o.station) || rt.from)} <span class="unk">${esc(rt.from)}</span></div>` +
+    `<div class="hwystats">${where} · ${uiText("update.hops", "{count} hop{plural}", {count: rt.count - 1, plural: rt.count === 2 ? "" : "s"})} · <b>≈${credits((last && last.cumulative) || 0)} cr</b> ${uiText("update.profit", "profit in all ({source}'s prices)", {source: eddb2 ? "EDDB2" : "Spansh"})}</div>` +
+    (rt.done_ts ? `<div class="hwystate hwydone">${uiText("update.bio.complete", "Trade route complete.")}</div>`
+      : nx ? `<div class="hwystate">${uiText("web.next", "Next:")} ${nx.station ? `<b>${esc(nx.station)}</b>, ` : ""}<b class="copy" data-name="${esc(nx.system)}" title="click to copy">${esc(nx.system)}</b>` +
              `${live && live.target_check ? ` · ${targetCheckHtml(live.target_check)}` : ""}` +
              `${nx.sell.length ? ` · sell ${esc(nx.sell.map(c => c.name).join(", "))}` : ""}</div>` : "") +
-    `<div class="unk hwyhow">${o.max_cargo != null ? `${o.max_cargo} t hold · ` : ""}${o.capital != null ? `${credits(o.capital)} cr capital · ` : ""}` +
+    (eddb2 ? `<div class="unk hwyhow">${uiText("syncMining.plan", "planned on EDDB2{loaded}: a new plan there replaces it, stopping it there clears it", {loaded: rt.created_ts ? uiText("syncMining.loaded", " · loaded {date}", {date: esc(when(rt.created_ts))}) : ""})}</div>`
+      : `<div class="unk hwyhow">${o.max_cargo != null ? `${o.max_cargo} t hold · ` : ""}${o.capital != null ? `${credits(o.capital)} cr capital · ` : ""}` +
     `hops up to ${o.max_hop_distance ?? "?"} ly · stations within ${(o.max_system_distance ?? 0).toLocaleString()} ls · data under ${o.max_price_age_days ?? "?"} d` +
-    `${rt.created_ts ? ` · plotted ${esc(when(rt.created_ts))}` : ""}</div>`;
+    `${rt.created_ts ? ` · plotted ${esc(when(rt.created_ts))}` : ""}</div>`);
 }
 // part traded so far shows "60 of 100 t" (a commodity is ticked once its planned tonnes are traded)
 function tradeGoods(c, verb) {
@@ -10978,9 +12445,33 @@ function renderRichList(d) {
   const nk = rt ? `${rt.id}|${rt.at}|${rt.next}` : null;
   if (rt && R.nextShown !== nk) { R.nextShown = nk; const row = el.querySelector("tr.at, tr.next"); if (row && paneOf(row)) revealIn(row); }
 }
+// a form's figure from the journal: it follows the journal until you type your own (emptied, it follows again). At once
+// for the fields that have one: the trade form's Station, Capital and Hold, the carrier form's depot, hold and cargo in use
+const formTyped = id => !!hEl(id).dataset.typed;
+for (const id of ["tradeStation", "tradeCapital", "tradeCargo", "fcFuel", "fcHold", "fcUsed"])
+  hEl(id).addEventListener("input", e => { e.target.dataset.typed = e.target.value.trim() ? "1" : ""; });
+function followJournal(id, v) {
+  const el = hEl(id), s = String(v ?? "");
+  if (!formTyped(id) && document.activeElement !== el && el.value !== s) el.value = s;
+}
+// the trade form's figures as they are now (review 2026-12-23 #104: filled once per page load, they were hours old). The
+// station stays after you undock while you are still in its system
+function fillTradeNow(d) {
+  const t = d.trade || {}, rt = d.route && d.route.kind === "trade" ? d.route : null, to = (rt && rt.options) || {};
+  const here = d.position && d.position.name;
+  if (t.station) R.station = {name: t.station, system: here};
+  else if (!R.station && to.station) R.station = {name: to.station, system: rt.from};
+  followJournal("tradeStation", R.station && R.station.system === here ? R.station.name : "");
+  followJournal("tradeCapital", t.capital); followJournal("tradeCargo", t.max_cargo);
+  // your ship's pad: the box is yours, so only a swap to a ship of another size moves it
+  if (R.pad !== undefined && !!t.requires_large_pad !== R.pad) hEl("tradeLarge").checked = !!t.requires_large_pad;
+  R.pad = !!t.requires_large_pad;
+}
 // the form's Road to Riches options: the route's own, else the server's defaults (once, then they are yours)
 function fillRichForm(d) {
-  if (!d || R.filled) return;
+  if (!d) return;
+  fillTradeNow(d);
+  if (R.filled) return;
   const f = d.defaults || {}, o = (d.route && d.route.options) || {}, set = (id, v) => { hEl(id).value = v ?? ""; };
   set("richRadius", o.radius ?? f.radius); set("richMax", o.max_results ?? f.max_results);
   set("richDist", o.max_distance ?? f.max_distance); set("richMin", o.min_value ?? f.min_value);
@@ -10988,7 +12479,6 @@ function fillRichForm(d) {
   hEl("richThargoid").checked = !!(o.avoid_thargoids ?? f.avoid_thargoids);
   hEl("richLoop").checked = !!(o.loop ?? f.loop);
   const t = d.trade || {}, to = (d.route && d.route.kind === "trade" && d.route.options) || {};
-  set("tradeStation", t.station ?? to.station); set("tradeCapital", t.capital); set("tradeCargo", t.max_cargo ?? to.max_cargo);
   set("tradeHops", to.max_hops ?? t.max_hops); set("tradeHopLy", to.max_hop_distance ?? t.max_hop_distance);
   set("tradeLs", to.max_system_distance ?? t.max_system_distance); set("tradeAge", to.max_price_age_days ?? t.max_price_age_days);
   const flags = {tradeLarge: "requires_large_pad", tradePlanetary: "allow_planetary", tradePlayer: "allow_player_owned",
@@ -11093,6 +12583,7 @@ async function loadRegions() {
   hwyRegionsSet(d);
   drawHwyMap();
   clDrawMap();   // the checklist's map, if a species is open
+  if (view === "map" && galaxyOn()) drawMap();   // Galaxy's plane (review round 13 J: drawn without it till something redrew)
 }
 // the runs as one byte per cell (row r is the r-th band of Z from the origin, column c the c-th of X), the borders as
 // segments in cell units [c0, r0, c1, r1] (vertical ones merged down the rows, horizontal ones along them), and the labels
@@ -11622,8 +13113,26 @@ function closeSearchBody() {
   document.getElementById("sBodyPanel").hidden = true; document.getElementById("sMain").classList.remove("detail");
   renderSearch();
 }
-const hitHtml = (h, sys) => typeof h === "string" ? sfText("text", h)
-  : `<span class="shit${sBody.sys === sys && sBody.name === h.body ? " sel" : ""}" data-sbodypop="${esc(h.body)}" data-sys="${esc(sys)}"${h.here ? ` data-here="1" title="open the system in Here"` : ""}>${sfText("text", h.t, h.here ? {title: `${h.t} · open the system in Here`} : {})}</span>`;
+// a hotspot hit you have mined: "yours, Platinum: 16 % per rock" beside it while its line has room (fitHotRecs), all of it in the hover
+function hitRecord(h, sys) {
+  const gs = h.minerals ? ringGroups(sys, h.ring, h.minerals) : [];
+  if (!gs.length) return null;
+  const figs = g => { const r = rockStats(groupRocks(g)), c = coreStats(g.trips, g.hotspot);
+    return [r.rocks && uiText("syncMining.per", "{per} per rock", {per: pc0(r.per)}), c && c.perH != null && uiText("syncMining.perHour", "{n} cores/h", {n: c.perH.toFixed(1)})].filter(Boolean).join(", "); };
+  const short = gs.map(g => [g, figs(g)]).filter(([, f]) => f).map(([g, f]) => `${mineralWord(g.hotspot)}${g.spot ? ` ${g.spot}` : ""}: ${f}`);
+  return {title: gs.map(g => uiText("syncMining.you", "you, {summary}", {summary: hotspotLine(g)})).join("\n"), short: short.length ? uiText("syncMining.yourShort", "yours, {summary}", {summary: short.join(", ")}) : ""};
+}
+// each record beside a search hit is shown only where it does not make its line wrap
+function fitHotRecs() {
+  const all = [...document.querySelectorAll("#sRows .hotrec")];
+  if (!all.length) return;
+  all.forEach(x => { x.hidden = true; });
+  for (const x of all) { const box = x.closest("div"), h = box.offsetHeight; x.hidden = false; if (box.offsetHeight > h || box.scrollWidth > box.clientWidth) x.hidden = true; }
+}
+const hitHtml = (h, sys) => { const rec = typeof h === "string" ? null : hitRecord(h, sys);
+  return hitSpan(h, sys, rec) + (rec && rec.short ? ` <span class="hotrec" title="${esc(rec.title)}">${esc(rec.short)}</span>` : ""); };
+const hitSpan = (h, sys, rec) => typeof h === "string" ? sfText("text", h)
+  : `<span class="shit${sBody.sys === sys && sBody.name === h.body ? " sel" : ""}" data-sbodypop="${esc(h.body)}" data-sys="${esc(sys)}"${h.here ? ` data-here="1" title="open the system in Here"` : ""}>${sfText("text", h.t, h.here ? {title: `${h.t} · open the system in Here`} : rec ? {title: `${h.t}\n${rec.title}`} : {})}</span>`;
 document.getElementById("sRows").addEventListener("click", e => {
   const h = e.target.closest("[data-sbodypop]"); if (!h) return;
   if (h.dataset.here) showInHere(h.dataset.sys);   // a mining hit: Here, with the ⛏ column and its survey odds
@@ -11708,7 +13217,8 @@ sForm.addEventListener("submit", async e => {
 });
 pollSearch();  // show the last search's results after a reload
 
-document.querySelectorAll("th[data-sort]").forEach(b => b.onclick = () => {
+document.querySelectorAll("th[data-sort]").forEach(b => b.onclick = () => sortClick(b));
+function sortClick(b) {
   const t = SORT_TABLES[b.closest("table").id]; if (!t) return;
   if (t === "here" && hereMode().top === "text") return;   // the tree keeps the orbits' order
   // a second click on the same heading reverses it, a third goes back to the table's default
@@ -11718,16 +13228,20 @@ document.querySelectorAll("th[data-sort]").forEach(b => b.onclick = () => {
   if (t === "firsts") renderFirsts();
   if (t === "left") renderLeft();
   if (t === "here" && hereData) renderHere();
+  if (t === "cargo") renderCargo(cargoData);
   render();
-});
+}
 const oneJump = document.getElementById("oneJump");
 oneJump.checked = store.get("oneJump", false);
 [showVisited, showExplored, oneJump].forEach(c => c.onchange = () => { store.set(c.id, c.checked); render(); });
 // Click a system name (list rows or the current system in the header) to copy it.
-function toast(msg) {
+function toast(msg, ms = 1400) {
   const t = document.getElementById("toast"); t.textContent = msg;
-  t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1400);
+  t.classList.add("show");
+  clearTimeout(toastTimer);   // the last toast's would hide this one early
+  toastTimer = setTimeout(() => t.classList.remove("show"), ms);
 }
+let toastTimer = 0;
 // whether a drag has just selected text inside el (its click then opens nothing)
 function selectingIn(el) {
   const sel = window.getSelection && window.getSelection();
@@ -11992,10 +13506,11 @@ function play(name) {
 }
 function drawSoundBtn() {
   const blocked = soundOn && !serverPlay() && actx && actx.state !== "running";   // the PC needs no click
-  soundBtn.textContent = soundOn ? "🔊" : "🔇";
+  soundBtn.textContent = soundOn ? "🔔" : "🔕";   // never 🔇: that is all audio held back, and this leaves the voice on
   soundBtn.title = !soundOn ? uiText("web.sounds-off-click-to-turn-on", "sounds off — click to turn on") : blocked ? uiText("web.sounds-on-but-the-browser-needs-one-click", "sounds on, but the browser needs one click on the page to allow audio") : uiText("web.sounds-on-click-to-turn-off", "sounds on — click to turn off");
   // a silent second window should not look broken
-  if (!speakerHere()) soundBtn.title += speakMode() === "never" ? " (this browser never plays alert sounds: see Settings)" : " (another window is speaking)";
+  soundBtn.title += uiText("update.sound", " (the sounds only: the voice is 🗣)");
+  if (!speakerHere()) soundBtn.title += speakMode() === "never" ? uiText("update.label.silent", " (this browser never plays alert sounds: see Settings)") : uiText("update.label.otherWindow", " (another window is speaking)");
   soundBtn.style.opacity = speakerHere() ? "" : .45;
   soundBtn.classList.toggle("on", !!soundOn);
   soundBtn.classList.toggle("blocked", !!blocked);
@@ -12271,16 +13786,18 @@ function onData() {
   { const cn = bioColoursNote(); if (cn !== bioColoursDrawn) { bioColoursDrawn = cn; drawHereLegend(); } }   // S7's note in Here's legend
   // first payload, the server was restarted, or this window slept (see poll): no sounds for old state
   const firstNews = data.run_id !== runId || woke;
-  onHush(firstNews); takeCopilot(data.copilot, firstNews); takeChatter(data.chatter); takeChat(firstNews); nowStakesTick();
+  onHush(firstNews); takeCopilot(data.copilot, firstNews); takeChatter(data.chatter); takeAge(data.arrival); takeAge(data.docking); takeChat(firstNews); nowStakesTick();
   pinsTick();   // #16
   if (data.ask_seq !== AL.seq) loadAskLog();   // S35: a new question while Questions asked is open
   const cpl = document.getElementById("copilotLine"), btn = data.copilot && data.copilot.button;
   cpl.hidden = !btn; cpl.textContent = btn ? uiText("web.co-pilot-button-detail", "Co-pilot button: {detail}", {detail: String(btn)}) : "";
   if (firstNews) {
+    // Outrider restarted: Server settings left open read the config again (the commander chooser or your editor wrote it)
+    if (runId !== null && data.run_id !== runId && alertDialog.open && document.getElementById("serverSettings").open) loadServerSettings();
     woke = false;
     runId = data.run_id; lastSeq = data.target ? data.target.seq : 0;
     const df = data.defaults || {};
-    showBioMin();
+    showBioMin(); showBioSpeciesMin();
     showHl(); showMaxBonus(); fillThresholds(); showHighG(); showModWarn(); showFuelJumps();
     if (store.get("sound", null) === null && df.sounds != null) { soundOn = !!df.sounds; drawSoundBtn(); }
     lastArrival = data.arrival ? data.arrival.seq : 0;
@@ -12324,11 +13841,13 @@ function onData() {
   }
   // arrival: low fuel at a star you cannot scoop (the target-time warning only covers plotted jumps)
   const pos = data.position, f0 = data.fuel;
+  let fuelSaid = false;   // said for this arrival: "fuel low" and "under N jumps" would say it again in the same breath
   if (pos && sysId(pos) !== lastPosId) {
     const hs = data.here_star;
     if (lastPosId !== undefined && f0 && f0.live && f0.pct != null && (f0.pct < 30 || fuelUnderJumps(f0)) && hs && !/^[OBAFGKM](_|$)/.test(hs)) {
       // another star here that scoops, when one is known already (Spansh, the honk): shown, and said; its absence
       // is shown on the tile but never said (most of the time it only means nothing is scanned yet)
+      fuelSaid = true;
       const jn = f0.pct >= 30 ? ` (${fuelJumps(f0)} ${jumpsWord(fuelJumps(f0))})` : "", other = hereScoopText(f0, true);
       alertOut("fuel", `Fuel ${f0.pct}%${jn} at a ${hs} star you cannot scoop`, other || scoopHint(),
                {tag: "fuel_star", say: () => line("fuel_star", {pct: f0.pct, star: spokenStar(hs)}, `Fuel ${f0.pct} percent, and this star cannot be scooped.`) + (other ? " " + other : "")});
@@ -12342,10 +13861,10 @@ function onData() {
   // boarding again would re-announce it, so those payloads keep the last reading
   if (!(f0 && f0.live && f0.in_ship === false)) {
     const low = !!(f0 && f0.low_flag);
-    if (low && !lastLowFlag) alertOut("fuel", "Fuel low", scoopHint(), {tag: "fuel_low", say: () => line("fuel_low", {pct: f0 && f0.pct}, "Fuel low.")});
+    if (low && !lastLowFlag && !fuelSaid) alertOut("fuel", "Fuel low", scoopHint(), {tag: "fuel_low", say: () => line("fuel_low", {pct: f0 && f0.pct}, "Fuel low.")});
     // "under N jumps" (off unless set in Settings): once on crossing it, like the game's own warning
     const under = !!(f0 && f0.live && fuelUnderJumps(f0));
-    if (under && !lastUnderJumps && !(low && !lastLowFlag)) {
+    if (under && !lastUnderJumps && !fuelSaid && !(low && !lastLowFlag)) {
       const jn = fuelJumps(f0);
       alertOut("fuel", `Fuel: ${jn} jump${jn === 1 ? "" : "s"} left`, scoopHint(), {tag: "fuel_low", say: () => line("fuel_low", {pct: f0.pct}, `Fuel low: ${jn} ${jumpsWord(jn)} left.`)});
     }
@@ -12369,13 +13888,20 @@ function onData() {
           }
         } else if (special || (m.base_value != null && m.base_value >= hlLevel("body"))) {
           const what = [m.subtype, m.terraformable && "terraformable", m.first_discovered && "undiscovered"].filter(Boolean).join(", ");
-          alertOut("find", `${m.body}: ${what}`, m.base_value ? `${credits(m.base_value)} cr scanned and mapped` : "", {say: () => line("find_body", {what, body: m.body, value: m.base_value ? credits(m.base_value) : ""}, `${what}, ${m.body}.`)});
-          toast(`✦ ${m.body}: ${what}`);
+          // the value said is what it pays you, bonuses in, as Here's Max (one number: the lines say "worth {value} credits")
+          const plain = m.base_value ? credits(m.base_value) : "", value = m.bonus_value ? credits(m.bonus_value) : plain;
+          const shown = [m.subtype && uiText("game.class." + m.subtype, m.subtype), m.terraformable && uiText("update.terraformable", "terraformable"),
+            m.first_discovered && uiText("update.undiscovered", "undiscovered")].filter(Boolean).join(", ");
+          alertOut("find", `${m.body}: ${shown}`, value ? uiText("update.mappedValue", "{value} cr scanned and mapped{bonus}", {value, bonus: plain && plain !== value ? uiText("update.base", " ({plain} without your bonuses)", {plain}) : ""}) : "", {say: () => line("find_body", {what, body: m.body, value}, `${what}, ${m.body}.`)});
+          toast(`✦ ${m.body}: ${shown}`);
         }
-      } else if (m.kind === "bio" && m.bio_value != null && m.bio_value >= hlLevel("bio")) {
-        alertOut("find", `Bio on ${m.body}: up to ${credits(m.bio_value)} cr`, `${m.signals} signal${m.signals === 1 ? "" : "s"}`,
-                 {say: () => line("find_bio", {body: m.body, value: credits(m.bio_value)}, `Biology on ${m.body}, worth up to ${credits(m.bio_value)} credits.`)});
-        toast(uiText("web.body-up-to-value-cr", "🧬 {body}: up to {value} cr", {body: String(m.body), value: String(credits(m.bio_value))}));
+      } else if (m.kind === "bio" && m.bio_value != null && m.bio_value * ffFactor(m.factor) >= hlLevel("bio")) {
+        // said with the first-footfall ×5 where the body pays it, as every bio figure on the page; the level
+        // judges with it only when first footfall counts (ffFactor)
+        const ff = m.factor > 1, value = credits(m.bio_value * (m.factor || 1));
+        alertOut("find", uiText("update.find", "Bio on {body}: up to {value} cr", {body: m.body, value}), uiText("update.signals", "{count} signal{plural}", {count: m.signals, plural: m.signals === 1 ? "" : "s"}) + (ff ? uiText("update.without", " · 👣×{factor} ({value} without)", {factor: m.factor, value: credits(m.bio_value)}) : ""),
+                 {say: () => line("find_bio", {body: m.body, value}, `Biology on ${m.body}, worth up to ${value} credits.`)});
+        toast(uiText("update.toast", "🧬 {body}: up to {value} cr", {body: m.body, value: value}));
       } else if (m.kind === "heat") alertOut("hull", m.warning ? "Overheating" : "Heat damage", "", {tag: "heat", say: () => line("heat", {}, m.warning ? "Overheating." : "Heat damage.")});
       else if (m.kind === "life_support") alertOut("modules", "Life support is off", "Switch it back on", {tag: "life_support_off", say: () => line("life_support_off", {}, "Life support is off. Switch it back on.")});
       else if (m.kind === "modules_off" && (m.modules || []).length) {
@@ -12420,10 +13946,7 @@ function onData() {
         const n = m.bodies, count = m.all_found ? "all bodies found" : n != null ? `${n} bod${n === 1 ? "y" : "ies"}` : "";
         // a honk that worked also gave the arrival briefing, which says the body count: one summary, not two
         alertOut("honk", m.ok ? `Honked ${m.system}${count ? " · " + count : ""}` : `Auto honk failed in ${m.system}`, m.why || "",
-                 {quiet: !!(m.ok && m.brief && alertSpeak.brief), say: !m.ok ? (/gave up/.test(m.why || "") ? (/still in the jump/.test(m.why) ? "Honk skipped."   // never pressed: "gave up waiting: the galaxy map is open"
-                                  : /combat mode/.test(m.why) ? "Honk skipped. The HUD stayed in combat mode."
-                                  : honkGroup(m.why) ? `Honk skipped. Fire group ${honkGroup(m.why)} stayed selected.`
-                                  : "Honk skipped. The map stayed open.")
+                 {quiet: !!(m.ok && m.brief && alertSpeak.brief), say: !m.ok ? (/gave up/.test(m.why || "") ? honkSkipped(m.why)
                                 : /map|FSS|panel|orrery|codex|scanner is open|services/.test(m.why || "") ? "Honk failed. A map or panel was open."
                                 : /combat mode/.test(m.why || "") ? "Honk failed. The HUD went into combat mode."
                                 : honkGroup(m.why) ? `Honk failed. Is the discovery scanner on primary fire in fire group ${honkGroup(m.why)}?`
@@ -12541,8 +14064,14 @@ function onData() {
       else if (m.kind === "bio_done" && m.species) {   // the third sample: what it paid and what is left here
         const left = bioLeftText(m), value = m.value ? credits(m.value) : "";
         alertOut("sampling", `${m.species} complete${value ? ` · ${value} cr` : ""}`, left ? `left on ${m.body}: ${left}` : `the last one on ${m.body}`,
-                 {sound: "upbeat", say: () => left ? line("bio_done_more", {species: m.species, value, left}, `${m.species} complete. Left here: ${left}.`)
-                                                   : line("bio_done_last", {species: m.species, value}, `${m.species} complete. That was the last one here.`)});
+                 {sound: "upbeat", say: () => {
+                   const {small} = bioLeftParts(m), key = bioDoneKey(m);
+                   // issue #31: only species under your minimum are left, so say there is nothing worth staying for
+                   if (key === "bio_done_enough") return line("bio_done_enough", {species: m.species, value, left: small},
+                                                           `${m.species} complete. Only ${small} left here, nothing worth staying for.`);
+                   return left ? line("bio_done_more", {species: m.species, value, left}, `${m.species} complete. Left here: ${left}.`)
+                               : line("bio_done_last", {species: m.species, value}, `${m.species} complete. That was the last one here.`);
+                 }});
       }
       else if (m.kind === "bio_dropped") {   // a new species' Log discarded a run at 2 of 3 elsewhere: a card, never spoken
         alertOut("sampling", `${m.species || m.genus || "A run"} 2/3 discarded`, `the run on ${m.body || "another body"}${m.elsewhere ? " (another system)" : ""} was dropped by the new species`,
@@ -12579,7 +14108,7 @@ function onData() {
         const u = data.unsold, sold = data.last_sale && m.dock_ts && data.last_sale.ts >= m.dock_ts;
         // "nothing was sold" only where you could have: a carrier or settlement without UC or Vista (a fuel
         // stop) says nothing, and one with only one of them counts only what it buys
-        const could = sellableHere({has_uc: m.has_uc, has_vista: m.has_vista}, u);
+        const could = sellableHere({has_uc: m.has_uc, has_vista: m.has_vista, type: m.type}, u);
         if (!sold) { if (could && could.level === "urgent") alertOut("sell", `Undocked with ${credits(u.total)} cr still aboard`, "Nothing was sold.",
                                                                   {sound: "alert", say: () => line("undocked_unsold", {value: credits(u.total)})}); }
         else alertOut("sell", `Undocked with ${credits(u.total)} cr still aboard`, `Still to sell: ${leftToSell(u)}.`,   // part of it was sold here
@@ -12605,6 +14134,7 @@ function onData() {
       }
       else if (m.kind === "wrong_target" && m.system && m.next)   // S11: the game targets another system than the next stop
         alertOut("wrongtarget", `Targeted ${m.system}, not the next stop`, `the next stop is ${m.next}`, {tag: "wrong_target",
+                 quiet: m.after_run && alertSpeak.autotarget ? "auto-target has just said it" : false,
                  say: () => line("wrong_target", {system: m.system, next: m.next}, `You've targeted ${m.system}. The next stop is ${m.next}.`)});
       else if (m.kind === "docking" && m.what === "granted" && m.pad != null)   // #3: the pad, said every time (the author);
         // #12: then where it is, a plain sentence after the personality's line (the green lights now and then: the server's)
@@ -12626,7 +14156,10 @@ function onData() {
         alertOut("highway", m.text.replace(/\.$/, ""), "", {tag: "highway", say: m.text});
       else if (m.kind === "autotarget" && m.what === "nothing")   // the co-pilot button's press with no route system to target
         alertOut("autotarget", "Nothing to target", m.why || "", {tag: "failed", say: () => line("autotarget_nothing", {why: m.why || ""}, m.text)});
-      else if (m.kind === "autotarget" && m.what === "waiting")   // Target next waiting out the game's in-danger flag (a jump, supercruise)
+      else if (m.kind === "autotarget" && m.what === "already") {   // asked for, and the game's target already: no key pressed
+        if (!TABLET) toast(uiText("update.stage.targetAlready", "{system} is already the target", {system: m.system}), 4000);   // seen with this row's notifications off too (the default)
+        alertOut("autotarget", uiText("update.stage.targetAlready", "{system} is already the target", {system: m.system}), uiText("update.label.noPress", "nothing to press"), {tag: "ok", say: () => line("autotarget_already", {system: m.system}, m.text)});
+      } else if (m.kind === "autotarget" && m.what === "waiting")   // Target next waiting out the game's in-danger flag (a jump, supercruise)
         alertOut("autotarget", "Not targeting due to danger", `trying again when it clears, for up to ${m.secs ?? "?"} s`, {say: m.text});
       else if (m.kind === "autotarget" && m.what === "refused")   // the button's press, a run that could not start
         alertOut("autotarget", m.text.replace(/\.$/, ""), "", {tag: "failed", say: m.text});
@@ -12644,7 +14177,7 @@ function onData() {
       else if ((m.kind === "upload_down" || m.kind === "upload_back") && m.text)   // S3: the banner has the card; this notifies
         alertOut("uploads", m.text, m.kind === "upload_down" ? "Settings → Uploads has the detail" : "", {tag: m.kind});
       else if (m.kind === "upload_held" && m.text)   // S9-S20: stopped until you act (the banner has the card)
-        alertOut("uploadheld", m.text, "Settings → Uploads: Try again once it is fixed", {tag: "upload_held",
+        alertOut("uploadheld", m.text, "Settings → Uploads has the reason", {tag: "upload_held",
                  say: () => line("upload_held", {service: m.name || "an upload"}, `${m.name || "An upload"} is on hold. Settings, Uploads has the reason.`)});
       else if (m.kind === "ring" && m.body) ringHits.push(m);
       else if (m.kind === "prospect") prospectOut(m);
@@ -12802,9 +14335,19 @@ function onData() {
   }
   const k = (data.codex_recent || [])[0];
   if (k && k.ts !== lastCodexTs) {
-    if (lastCodexTs) { const what = k.voucher ? `codex voucher · ${k.voucher.toLocaleString()} cr` : "new to your codex for this region"; alertOut("codex", `📖 ${k.name}`, what, {say: () => line("codex", {entry: k.name, what}, `Codex: ${k.name}, ${what}.`)}); toast(`📖 ${k.name} — ${what}`); }
+    if (lastCodexTs || Date.now() - Date.parse(k.ts) < 3600e3) {   // a commander's first entry of all too (not another commander's old one)
+      const what = codexWhat(k.voucher, false), said = codexWhat(k.voucher, true);
+      alertOut("codex", `📖 ${k.name}`, what, {say: () => line("codex", {entry: k.name, what: said}, `Codex: ${k.name}, ${said}.`)});
+      toast(`📖 ${k.name} — ${what}`);
+    }
     lastCodexTs = k.ts;
   }
+}
+// a new codex entry's words: spoken, the voucher grouped as en-US, since spokenText reads another locale's "50.000" as
+// the decimal 50 (Fable round 14: the voucher was said a thousand times too small in a German browser)
+function codexWhat(voucher, spoken) {
+  return voucher ? `codex voucher · ${spoken ? voucher.toLocaleString("en-US") : voucher.toLocaleString()} cr`
+    : "new to your codex for this region";
 }
 // ---- the spoken-line transcript, drawn only while its section of Settings is open ----
 function fateGroup(f) {   // hoisted: setFate counts by it
@@ -13110,6 +14653,7 @@ function drawSpeechStyles() {
   document.getElementById("sayHazard").checked = sayHazard();
   document.getElementById("sayMapped").checked = sayMapped();
   document.getElementById("codexNewCounts").checked = codexNewCounts();   // the config's default once the payload says it
+  document.getElementById("bioFootfallCounts").checked = bioFootfallCounts();
   document.getElementById("routineQuiet").checked = routineQuiet();
   speedBox.value = speechSpeed(); speedOut.textContent = speechSpeed().toFixed(2) + "×";
   const pr = document.getElementById("speechProfanity");
@@ -13142,7 +14686,7 @@ function drawSpeechStyles() {
     (err ? `<span class="noscoop">${esc(err)}</span><br>` : "") +
     (!styles.length ? uiText("web.no-lines-file-so-alerts-use-plain-wording", "No lines file, so alerts use plain wording.") :
      !on.some(k => speechLib.styles[k]) ? uiText("web.no-personality-ticked-so-alerts-use-plain-wording", "No personality ticked, so alerts use plain wording. ") : "") +
-    (styles.length ? uiText("web.a-line-is-picked-at-random-from-styles", "A line is picked at random from {styles}. The lines live in {file} next to the script: edit it to change or add lines (or whole personalities) and the page picks the changes up on its own. Notifications keep the plain wording.", {styles: String(speechShift() ? "the personality on shift (drawn from those ticked at each arrival)" : "every personality ticked"), file: String(esc((data && data.speech && data.speech.file) || "speech.json"))}) : "");
+    (styles.length ? uiText("update.styles", "A line is picked at random from {styles}. The lines live in {file}: edit it to change or add lines and the page picks the changes up on its own; a personality of your own goes in {folder}/, which an update never touches. Notifications keep the plain wording.", {styles: speechShift() ? uiText("update.shift", "the personality on shift (drawn from those ticked at each arrival)") : uiText("update.allStyles", "every personality ticked"), file: esc(data?.speech?.path || "resources/speech.json"), folder: esc(data?.speech?.folder || "data/personalities")}) : "");
 }
 document.getElementById("speechProfanity").onchange = e => { store.set("speechProfanity", e.target.checked); drawSpeechStyles(); };
 document.getElementById("speechProfanityPct").onchange = e => {
@@ -13269,7 +14813,7 @@ window.addEventListener("storage", e => {
     for (const k of Object.keys(a[0])) delete a[0][k];
     Object.assign(a[0], a[2](), store.get(e.key, {}));
     alertDialog.querySelectorAll(`[data-${a[1]}]`).forEach(cb => { cb.checked = !!a[0][cb.dataset[a[1]]]; });
-    if (e.key === "alerts") drawAlertsBtn();   // F2-4: the 🔔 button follows the notification switch too
+    if (e.key === "alerts") drawAlertsBtn();   // F2-4: the settings button (⚙) follows the notification switch too
   }
 });
 window.addEventListener("storage", e => { if (e.key === "speakMode") drawSpeaker();
@@ -13408,7 +14952,8 @@ async function fillSpeakers(sel, voice, current) {
     // 2026-10-30: the select stayed empty until the voice changed)
     if (list.length) sel.dataset.voice = voice; else delete sel.dataset.voice;
   }
-  if (document.activeElement !== sel) sel.value = String(current ?? 0);
+  // a function: worked out once the list is here, which also brings the voice's kept speaker (speakerPicked)
+  if (document.activeElement !== sel) sel.value = String((typeof current === "function" ? current() : current) ?? 0);
   return list;
 }
 document.getElementById("ttsSpk").onchange = e => {
@@ -13424,7 +14969,7 @@ function drawStyleVoices(force = false) {
   const t = data && data.tts, styles = Object.entries(speechLib.styles || {}), picks = (data && data.style_picks) || {};
   row.hidden = !(t && t.available) || !styles.length;
   if (row.hidden) return;
-  const key = JSON.stringify([styles, picks, t.voices, t.voice]);
+  const key = JSON.stringify([styles, picks, t.voices, t.voice, t.speaker]);
   if (!force && (key === styleVoicesDrawn || (tb.contains(document.activeElement) && document.activeElement.tagName === "SELECT"))) return;
   styleVoicesDrawn = key;
   const voices = t.voices || [];
@@ -13442,7 +14987,7 @@ function drawStyleVoices(force = false) {
   for (const tr of tb.querySelectorAll("tr[data-svstyle]")) {   // a several-person voice picked: which of its people
     const p = picks[tr.dataset.svstyle], sel = tr.querySelector("[data-svspk]");
     if (!p) continue;
-    const cur = p.speaker ?? (p.voice === t.voice ? t.speaker : speakerPicked[p.voice]) ?? 0;
+    const cur = () => p.speaker ?? (p.voice === t.voice ? t.speaker : speakerPicked[p.voice]) ?? 0;
     fillSpeakers(sel, p.voice, cur).then(list => { sel.hidden = list.length < 2; });
   }
 }
@@ -13650,10 +15195,13 @@ function chatPick(key, m, vars) {
   return words ? {key, words, style: lineStyle, template: lineTemplate, m} : null;
 }
 // `kind` "manual" for ▶ Try chatter: heard in any window and through a hush, as the other ▶ buttons
-function chatSpeak(p, still, kind = "chatter") {
+// `later`: a dialogue's answer or reaction, queued behind the line before it: its wait is that line's length, so the 20 s
+// limit does not count for it (an alert since still drops it)
+const CHAT_LATER_AGE = 90000;
+function chatSpeak(p, still, kind = "chatter", later = false) {
   const entry = logSpeech({kind, tag: p.key, words: p.words});
   entry.style = p.style; entry.key = p.key; entry.template = p.template;
-  speak(p.words, {kind, tag: p.key, still, log: entry, ...crewVoice(p.m, p.style)});
+  speak(p.words, {kind, tag: p.key, still, log: entry, maxAge: later ? CHAT_LATER_AGE : null, ...crewVoice(p.m, p.style)});
   addCaption(p.words, p.m ? chatWho(p.m) : null);
 }
 // say something now: a dialogue (with two stations that may talk, info.dialogue of the time; `force`: half) or a
@@ -13673,9 +15221,9 @@ function chatterNow({force = false} = {}) {
       const ask = chatPick(`chat_${topic}_ask`, a, chatVars(c, {to: chatTo(b)}));
       const answer = ask && chatPick(`chat_${topic}_answer`, b, chatVars(c, {to: chatTo(a)}));
       if (ask && answer) {
-        chatSpeak(ask, alive, kind); chatSpeak(answer, alive, kind);
+        chatSpeak(ask, alive, kind); chatSpeak(answer, alive, kind, true);
         const react = Math.random() < info.third && chatPick("chatter_react", a, chatVars(c, {to: chatTo(b)}));
-        if (react) chatSpeak(react, alive, kind);
+        if (react) chatSpeak(react, alive, kind, true);
         return true;
       }
     }
@@ -13844,7 +15392,7 @@ const ROW_WORDS = {pins: "surface pins", carriertrip: "carrier trips", chat: "ot
   trade: "trade routes", highway: "the Highway", refuelshort: "fuel short of a refuel", lastscoop: "last scoop", autotarget: "auto-target",
   wrongtarget: "wrong target", find: "valuable bodies", jumponium: "jumponium", sampling: "sampling", approach: "high-g approaches",
   bodybrief: "bio bodies ahead", docking: "docking pads", sell: "sales", saleleft: "data left after a sale", unsold: "unsold data", firstsseen: "someone scanning your firsts",
-  hull: "hull, heat, interdiction", modules: "modules left off", suit: "the suit running low", carrier: "your carrier", upkeep: "carrier upkeep", wanted: "a bounty on you", codex: "codex", phenomena: "phenomena", ggg: "green gas giants",
+  hull: "hull, heat, interdiction", modules: "modules left off", suit: "the suit running low", carrier: "your carrier", carrierjump: "carrier jump stages", upkeep: "carrier upkeep", wanted: "a bounty on you", codex: "codex", phenomena: "phenomena", ggg: "green gas giants",
   rare_star: "rare stars", surface_site: "surface sites", signal_poi: "signals", curious: "curiosities", loss: "losses",
   rigs: "rigs", rigleash: "the rig leash", rigsout: "rigs out", ring: "rings to mine", limpets: "limpets and the hold", prospect: "the prospector", prospectbest: "the stint's best rock", uploads: "uploads", uploadheld: "uploads on hold",
   biopic: "plant codex pictures", geopic: "geology codex pictures"};
@@ -13853,10 +15401,10 @@ const ROW_KEYS = {arrival: ["arrival_undiscovered", "arrival_discovered", "regio
   game: ["game_start", "welcome_back", "game_exit", "session_recap"], jump: ["fsd_charge"], brief: ["arrival_brief", "old_data"],
   fss: ["fss_done", "fss_nothing", "fss_unfinished"], leaving: ["leaving"], fuel: ["fuel_low", "fuel_star", "fuel_target", "fuel_topup"],
   scoop: ["tank_full"], scoopstop: ["scoop_stopped"], supercharge: ["supercharged"], refuelshort: ["fuel_short"], lastscoop: ["fuel_last_scoop"],
-  autotarget: ["autotarget_nothing"], wrongtarget: ["wrong_target"], find: ["find_body", "find_bio", "mapped_before", "sample_clear"],
-  jumponium: ["jumponium"], sampling: ["bio_done_last", "bio_done_more", "bio_tag_near", "left_body"], approach: ["high_g"],
+  autotarget: ["autotarget_nothing", "autotarget_already"], wrongtarget: ["wrong_target"], find: ["find_body", "find_bio", "mapped_before", "sample_clear"],
+  jumponium: ["jumponium"], sampling: ["bio_done_last", "bio_done_enough", "bio_done_more", "bio_tag_near", "left_body"], approach: ["high_g"],
   bodybrief: ["body_brief"], docking: ["docking_granted", "docking_denied"], sell: ["docked_sell", "sold", "undocked_unsold", "unsold_urgent"], saleleft: ["sale_left"], unsold: ["unsold_warn", "unsold_urgent"],
-  firstsseen: ["firsts_seen"], hull: ["hull", "heat", "interdicted"], modules: ["life_support_off", "modules_off"], suit: ["suit_low"], carrier: ["carrier_arrived", "carrier_departs"], upkeep: ["upkeep_low"], codex: ["codex"],
+  firstsseen: ["firsts_seen"], hull: ["hull", "heat", "interdicted"], modules: ["life_support_off", "modules_off"], suit: ["suit_low"], carrier: ["carrier_arrived", "carrier_departs"], carrierjump: ["carrier_locked", "carrier_lockdown", "carrier_ready"], upkeep: ["upkeep_low"], codex: ["codex"],
   phenomena: ["phenomena", "phenomena_reported"], ggg: ["ggg"], rare_star: ["rare_star"], surface_site: ["surface_site"], signal_poi: ["signal_poi"],
   curious: ["curious"], loss: ["ship_lost"], rigleash: ["rig_leash"], ring: ["ring_found", "ring_found_many"], limpets: ["limpets_none", "limpets_low", "hold_nearly_full", "hold_full"], prospect: ["prospect_hit", "motherlode"],
   prospectbest: ["prospect_best"], uploadheld: ["upload_held"], wanted: ["wanted"],
@@ -13937,7 +15485,7 @@ function drawCrew(force = false) {
     const xo = tr.dataset.crole === "xo", m = (c.members && c.members[tr.dataset.crole]) || {};
     const v = xo ? t.voice : m.voice, sel = tr.querySelector("[data-cspk]"), dash = tr.querySelector("[data-cnospk]");
     if (!v || (xo && !(t.speakers > 1))) continue;
-    fillSpeakers(sel, v, xo ? t.speaker : m.speaker ?? speakerPicked[v] ?? 0).then(list => { sel.hidden = list.length < 2; dash.hidden = !sel.hidden; });
+    fillSpeakers(sel, v, () => xo ? t.speaker : m.speaker ?? (v === t.voice ? t.speaker : speakerPicked[v]) ?? 0).then(list => { sel.hidden = list.length < 2; dash.hidden = !sel.hidden; });
   }
 }
 // Settings > Alerts' Crew column: who says each row (a select), and a danger row's "spoken by Tactical" while that
@@ -13985,12 +15533,15 @@ async function crewPost(body) {
 // the personality's as heard), the XO standing in for one who cannot speak. {ln, voice, fill}, or null with no line.
 function crewSample(role) {
   const c = data && data.crew, m = (c && c.members && c.members[role]) || {}, lib = speechLib.styles || {};
-  const keys = [...(role === "tactical" && crewDangerOn() ? [...DANGER] : []), ...crewRowsOf(role).flatMap(r => ROW_KEYS[r] || []),
+  const danger = crewDangerOn();   // then Tactical says every danger line, and no other member any
+  const keys = [...(role === "tactical" && danger ? [...DANGER] : []), ...crewRowsOf(role).flatMap(r => ROW_KEYS[r] || []).filter(k => !danger || !DANGER.has(k)),
     ...(role === "xo" ? ["speech_on"] : [])];
   const fill = crewFill(m) || (m.personality && !(m.personality in lib) ? `personality ${m.personality} is not in the lines file` : null);
   const ticked = speechStyles().filter(st => st in lib);
   const styles = !fill && m.personality ? [m.personality] : ticked.length ? ticked : Object.keys(lib);
-  const lns = keys.flatMap(k => styles.map(st => labLine(k, st))).filter(Boolean);
+  // a danger line down to business where the alerts say it so (line())
+  const plain = k => DANGER.has(k) && speechDangerBusiness() ? labLine(k, "business") : null;
+  const lns = keys.flatMap(k => { const b = plain(k); return b ? [b] : styles.map(st => labLine(k, st)); }).filter(Boolean);
   if (!lns.length) return null;
   const ln = lns[Math.floor(Math.random() * lns.length)], sv = styleVoice(ln.style);
   const voice = !fill && role !== "xo" && m.voice ? {voice: m.voice, speaker: spkNum(m.speaker), pace: sv.pace} : heardVoice(ln.style);
@@ -14025,7 +15576,8 @@ async function crewAudition(out) {
 // Audition: crew lines (crew batch 3): one line naming another crew member for each alert that has them, in each
 // personality (or the one picked in the lab), with the names Settings gives and made-up ones (crew_roles' sample) for
 // a member without, so the author hears how they sound; through the voice lab's player, as Audition does
-async function crewLinesAudition(out, chosen = null) {
+// `pick` {voice, speaker, speed}: what a personality with no voice of its own is heard in (null: the lab's controls)
+async function crewLinesAudition(out, chosen = null, pick = null) {
   if (!Object.keys(speechLib.lines || {}).length) await loadSpeechLib();
   labStop();
   const names = Object.fromEntries(crewRoles().map(r => [r.id, crewName(r.id) || r.sample]));
@@ -14038,7 +15590,7 @@ async function crewLinesAudition(out, chosen = null) {
     out(`${k} · ${labStyleName(st)}: “${spokenText(ln.text)}”`, false);
     // the browser's voice at the personality's pace too, as its alerts (review round 9)
     const pace = speechEngine() === "browser" ? (styleVoice(ln.style.replace(/_profane$/, "")).pace || 1) : 1;
-    if (!(await (speechEngine() === "browser" ? browserSay(ln.text, speechSpeed() * pace) : labPlayLine(ln)))) return;   // stopped (or failed): the audition ends
+    if (!(await (speechEngine() === "browser" ? browserSay(ln.text, speechSpeed() * pace) : labPlayLine(ln, pick || undefined)))) return;   // stopped (or failed): the audition ends
     const token = labToken;
     await new Promise(res => setTimeout(res, 1500));
     if (token !== labToken) return;
@@ -14049,7 +15601,8 @@ const crewOut = (t, bad) => { const m = document.getElementById("crewMsg"); m.te
 document.getElementById("crewOn").onchange = e => crewPost({on: e.target.checked});
 document.getElementById("crewDanger").onchange = e => crewPost({danger: e.target.checked});
 document.getElementById("crewAudition").onclick = () => crewAudition(crewOut);
-document.getElementById("crewLinesAudition").onclick = () => crewLinesAudition(crewOut);
+document.getElementById("crewLinesAudition").onclick = () =>
+  crewLinesAudition(crewOut, null, {voice: null, speaker: null, speed: speechSpeed()});   // the main voice, at your Speed
 crewUi = true;
 {
   const tb = document.querySelector("#crewTable tbody");
@@ -14062,7 +15615,6 @@ crewUi = true;
     else if (e.target.matches("[data-cchat]")) chatPost({role, takes_part: e.target.checked});
     else if (e.target.matches("[data-cspk]")) {
       const spk = Number(e.target.value);
-      if (!xo) speakerPicked[m.voice] = spk;
       crewPost(xo ? {role, speaker: spk} : {role, voice: m.voice, speaker: spk});
     }
   });
@@ -14238,7 +15790,9 @@ function labLine(key, style, opts = {}) {
   const styles = style ? [style] : Object.keys(speechLib.styles || {});
   const row = Object.keys(ROW_KEYS).find(r => ROW_KEYS[r].includes(key)) ?? null, who = crewOn() ? crewMember(row, key) : null;
   const keep = x => { const n = crewNamed(x);
-    return opts.crew === "only" ? n.length > 0 && !(who && n.includes(who.role)) : crewLineOk(x, who); };
+    // "only": the crew lines alone, under the alerts' rule (Fable round 14: by role alone, so a member named as the
+    // one who says it, #25, was still heard in the audition)
+    return opts.crew === "only" ? n.length > 0 && (!who || crewLineOk(x, who)) : crewLineOk(x, who); };
   const pool = styles.flatMap(st => (Array.isArray(e[st]) ? e[st] : []).filter(x => typeof x === "string" && x.trim() && keep(x)).map(x => [st, x]));
   if (!pool.length) return null;
   const [st, template] = pool[Math.floor(Math.random() * pool.length)];
@@ -14247,8 +15801,8 @@ function labLine(key, style, opts = {}) {
 // play a line: as its personality is heard (S40) when it has a voice or speaker of its own (picked in Personality voices,
 // else speech.json's; an uninstalled voice is the main voice, as in the alerts), else in the voice part's voice and
 // speaker; its pace either way. The Audition goes through here, so each personality is heard in its own.
-async function labPlayLine(ln) {
-  const pick = labPick(), base = ln.style.replace(/_profane$/, ""), sv = styleVoice(base);
+async function labPlayLine(ln, pick = labPick()) {
+  const base = ln.style.replace(/_profane$/, ""), sv = styleVoice(base);
   const hv = sv.voice || sv.speaker != null ? heardVoice(base) : null;
   labLast = {key: ln.key, template: ln.template};
   labEl("labCut").disabled = false;
@@ -14433,7 +15987,7 @@ labEl("labSave").onclick = async () => {
 // ---- How is it said (a review suggestion the author picked, 2026-10-12): the pronunciation table, word by word ----
 // api/pronounce: the shipped words with yours on top; a respelling ("fon-TIK-yoo-loo-uh") is tried as "{...}" in a line
 const PRON_SAY = /^(?:[A-Za-z]+(?:-[A-Za-z]+)*|\[\[[^\[\]{}]+\]\])$/, PRON_WORD = /^\p{L}[\p{L}\p{N}_'’-]*$/u;
-let pronEntries = null, pronSectors = [];
+let pronEntries = null, pronSectors = [], pronError = null;
 const pronFind = w => (pronEntries || []).find(e => e.word.toLowerCase() === w.trim().toLowerCase());
 // a sector word's reading as the server gave it ("Smojooe" -> "SMOH-joo"), from the sectors you visited most
 const pronSectorSay = w => { const lw = w.trim().toLowerCase();
@@ -14442,14 +15996,14 @@ const pronSectorSay = w => { const lw = w.trim().toLowerCase();
 function pronDraw() {
   const mine = (pronEntries || []).filter(e => e.source === "yours");
   labEl("pronWords").innerHTML = (pronEntries || []).map(e => `<option value="${esc(e.word)}">`).join("");
-  labEl("pronList").innerHTML = uiText("web.count-shipped", "{count} shipped", {count: String((pronEntries || []).length - mine.length)}) + (mine.length ? uiText("web.yours-2", " · yours: ") + mine.map(e =>
+  labEl("pronList").innerHTML = (pronError ? `<span class="warnc">⚠ ${esc(pronError)}</span> · ` : "") + uiText("web.count-shipped", "{count} shipped", {count: String((pronEntries || []).length - mine.length)}) + (mine.length ? uiText("web.yours-2", " · yours: ") + mine.map(e =>
     `<a href="#" data-pron="${esc(e.word)}">${esc(e.word)}</a> <span class="unk">${esc(e.say)}</span>`).join(", ") : uiText("web.none-of-yours-yet", " · none of yours yet"));
   labEl("pronSectors").innerHTML = pronSectors.length ? pronSectors.map(s => `<span class="pronsec"><button type="button" class="mini"
     data-sector="${esc(s.name)}" title="${uiText("web.hear-it-2", "hear it")}">▶</button> ${s.name.split(" ").map(w => `<a href="#" data-secword="${esc(w)}">${esc(w)}</a>`).join(" ")}
     <span class="unk">${esc(s.say)}</span></span>`).join("") : uiText("web.no-procedural-sectors-visited-yet", "No procedural sectors visited yet.");
 }
 async function pronLoad() {
-  try { const r = await apiJson("api/pronounce"); pronEntries = r.words; pronSectors = r.sectors || []; }
+  try { const r = await apiJson("api/pronounce"); pronEntries = r.words; pronSectors = r.sectors || []; pronError = r.error || null; }
   catch { pronEntries = null; labMsg("Could not reach Outrider", true); }
   pronDraw();
 }
@@ -14601,11 +16155,16 @@ function starWords(cls, lum) {
 // (Engineering's filter), open (its modules unfolded), period (Earnings': {year, month}, "" for none), chartW (the
 // box's width at the last draw: how many of the chart's months get a label)
 const CM = {tab: "profile", data: {}, error: {}, key: {}, loading: {}, q: "", craft: false, open: {}, period: {year: "", month: ""}, chartW: 0,
-            hotSort: "tph"};   // Sessions' Hotspots: sorted by t/h, hit rate or last visit (mining B)
+            hotSort: "per",    // Sessions' Hotspots: sorted by per rock, t/h, hit rate or last visit (mining B)
+            hotOpen: null};    // ... and the one opened (hotKey)
 const CM_TABS = ["profile", "inventory", "engineering", "missions", "sessions", "earnings"];
 const CM_SOON_S = 1800;   // a mission expiring within this is marked (outrider.commander.MISSION_SOON_S)
-const cmKey = tab => `${data && data.commander_version}` + (tab === "engineering" ? `|${data && data.materials && data.materials.version}` : "") +
-  (tab === "earnings" ? `|${data && data.history_version}|${emPeriodKey(CM.period)}` : "");
+// Earnings on earnings_version instead: it moves only with the lines Earnings reads (a MarketSell, a ship), as an answer
+// is a pass over all your history (0.7 s at 40,000 jumps) and a commander line comes with every bounty and limpet; the
+// tons refined follow at the next sale or jump, or with Refresh. Profile on history_version too: a sale of data moves the
+// credits left to the next rank. run_id too: the counts start again with Outrider
+const cmKey = tab => `${data && (tab === "earnings" ? data.earnings_version : data.commander_version)}` + (tab === "profile" ? `|${data && data.history_version}` : "") + (tab === "engineering" ? `|${data && data.materials && data.materials.version}` : "") +
+  (tab === "earnings" ? `|${data && data.history_version}|${emPeriodKey(CM.period)}` : "") + `|${data && data.run_id}`;
 // Earnings' period, this device's (store cmEarnPeriod: "" all time, "2026" a year, "2026-03" a month; per device like
 // cmdrTab, in neither settings list): the stored text read back (anything else is all time), the text, the query
 const emPeriodFrom = v => { const m = /^(\d{4})(?:-(0[1-9]|1[0-2]))?$/.exec(typeof v === "string" ? v : "");
@@ -14648,7 +16207,8 @@ document.getElementById("cmEarnMonth").addEventListener("change", e => setEarnPe
 // the chart's month labels are thinned to the box's width: drawn again when it changes (nothing is written when the
 // labels stay the same)
 if (typeof ResizeObserver === "function") new ResizeObserver(() => {
-  if (view === "cmdr" && CM.tab === "earnings") (window.requestAnimationFrame || setTimeout)(() => { if (view === "cmdr" && CM.tab === "earnings") cmdrDrawBody(); });
+  const wide = () => view === "cmdr" && (CM.tab === "earnings" || (CM.tab === "sessions" && CM.hotOpen));
+  if (wide()) (window.requestAnimationFrame || setTimeout)(() => { if (wide()) cmdrDrawBody(); });
 }).observe(document.getElementById("cmdrBody"));
 document.getElementById("cmRefresh").addEventListener("click", () => loadCmdr(true));
 document.getElementById("cmFilter").addEventListener("input", e => { CM.q = e.target.value; cmdrDrawBody(); });
@@ -14664,6 +16224,8 @@ function cmdrGo(el) {
   const t = el.closest("[data-trader]"), m = el.closest("[data-cmmat]"), h = el.closest("[data-cmgo]"), e = el.closest("[data-emmonth]");
   const hs = el.closest("[data-hotsort]");
   if (hs) { CM.hotSort = hs.dataset.hotsort; cmdrDrawBody(); return true; }
+  const ho = el.closest("[data-hsopen]");
+  if (ho) { CM.hotOpen = CM.hotOpen === ho.dataset.hsopen ? null : ho.dataset.hsopen; cmdrDrawBody(); return true; }
   if (t) openNearest({need: [t.dataset.trader]});
   else if (m) {   // the grid redrawn here: a Materials tab drawn already is not fetched again on the switch
     mFilter.value = m.dataset.cmmat; mHeld.checked = false; store.set("mHeld", false);
@@ -14675,6 +16237,30 @@ function cmdrGo(el) {
   return !!(t || m || h || e);
 }
 document.getElementById("cmdrBody").addEventListener("click", e => cmdrGo(e.target));
+// a hotspot's note and a trip's hotspot (Sessions' Hotspots): saved as changed. What you are typing is never redrawn under
+// you (cmdrDrawBody waits for the field to be left)
+document.getElementById("cmdrBody").addEventListener("change", async e => {
+  const el = e.target, find = k => ((MINING.d && MINING.d.hotspots) || []).concat((CM.data.sessions && CM.data.sessions.hotspots && CM.data.sessions.hotspots.hotspots) || []).filter(g => hotKey(g) === k);
+  if (el.matches("[data-hsnote]")) {
+    const gs = find(el.dataset.hsnote), g = gs[0]; if (!g) return;
+    const note = el.value, was = g.note;
+    gs.forEach(x => { x.note = note.trim() || null; });
+    if (!await miningPost({action: "note", system: g.system, ring: g.ring_full, hotspot: g.hotspot, spot: g.spot, note})) { gs.forEach(x => { x.note = was; }); cmdrDrawBody(); }
+  } else if (el.matches("[data-hstrip]")) {
+    const [hotspot, spot] = el.value === "-" ? [null, ""] : el.value.split("|");
+    const start = el.dataset.hstrip;
+    el.blur();
+    if (await miningPost({action: "trip", system: el.dataset.sys, start, hotspot, spot: spot ? +spot : null})) {
+      // the opened hotspot may have lost its last trip: the one the trip went to is opened then
+      const gs = (MINING.d && MINING.d.hotspots) || [];
+      if (!gs.some(g => hotKey(g) === CM.hotOpen)) { const to = gs.find(g => (g.trips || []).some(t => t.start === start)); CM.hotOpen = to ? hotKey(to) : null; cmdrDrawBody(); }
+    } else { document.getElementById("cmdrBody")._drawn = null; cmdrDrawBody(); }
+  }
+});
+document.getElementById("cmdrBody").addEventListener("focusout", e => {
+  if (e.target.matches && e.target.matches("[data-hsnote], [data-hstrip]")) setTimeout(() => { if (view === "cmdr" && CM.tab === "sessions") cmdrDrawBody(); }, 0);
+});
+document.getElementById("cmdrBody").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-hsnote]")) e.target.blur(); });
 document.getElementById("cmdrBody").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.cmmat != null && cmdrGo(e.target)) e.preventDefault(); });
 // Inventory's ship pictures (2026-10-15): a mouse resting SHIP_CARD_MS on a ship's row shows its type's picture in a
 // card beside the row (#shipCard: fixed, kept inside the window, never scrolling the page), gone when the pointer leaves
@@ -14774,6 +16360,26 @@ function cmdrCarrierHtml(c) {
     `${c.fuel != null ? ` · ${cmNum(c.fuel)} t tritium` : ""} <span class="unk">${uiText("web.the-carrier-tile-s-figures", "(the Carrier tile's figures)")}</span></div>`;
 }
 
+// The hover of a rank's "in about N cr": where the figure comes from (rank_rows' basis).
+function cmRankHow(r) {
+  const how = r.basis === "measured"
+    ? uiText("syncMining.measured", "your own rate in this rank: what you sold between two of your logins, per % the game's percentage moved")
+    : r.basis === "previous" ? uiText("syncMining.previous", "your own rate in the rank before this one, until two of your logins in this rank are 5% apart")
+    : r.basis === "guess" ? uiText("syncMining.guess", "about 320M per step past Elite (the fan wiki's figures; Frontier has published none)")
+    : uiText("syncMining.table", "the rank's step by the community's post-Update-14 table (the Frontier forum, 2 Jan 2023)");
+  return uiText("syncMining.estimate", "an estimate: about this much more {what}: {how}, times the share your game says is still to go, less what you sold since you logged in{extra}", {what: r.earned_by === "exobiology data sold" ? uiText("syncMining.bio", "exobiology data sold") : r.earned_by === "exploration data sold" ? uiText("syncMining.explore", "exploration data sold") : r.earned_by || "", how, extra: r.uncertain ? uiText("syncMining.uncertain", ". This step's figure is itself an estimate") : ""});
+}
+
+// ...and what the cartographics aboard would do for Explorer: rank counts what you are paid, so a carrier's 25 % is lost
+// to it too. Nothing without a figure to go, or with nothing aboard. Pure but for the payload's unsold
+function cmRankAboard(r) {
+  const u = data && data.unsold, c = u && !u.error && u.carto, n = c ? c.estimated_payout ?? c.estimated_value : 0;
+  if (r.key !== "Explore" || r.to_next == null || !(n > 0)) return "";
+  const of = v => v >= r.to_next ? uiText("syncMining.enough", "enough for the next rank") : uiText("syncMining.remaining", "about {pct}% of what is still to go", {pct: Math.round(v / r.to_next * 100)});
+  return ` · <span title="${esc(uiText("syncMining.aboardHint", "your unsold cartographics (an estimate). Rank counts what you are paid:\nat a station {station} cr, {progress}\nat a fleet carrier, your own too, {carrier} cr (75 %), {reduced}", {station: credits(n), progress: of(n), carrier: credits(n * CARRIER_UC), reduced: of(n * CARRIER_UC)}))}">` +
+    `${uiText("syncMining.aboard", "aboard")} <b>${credits(n)}</b> <span class="unk">(${credits(n * CARRIER_UC)} 🚢)</span></span>`;
+}
+
 // CMDR: who you are in the game: ranks with the way to the next, credits and assets, the fleet, the career. Pure but
 // for the payload's commander (credits) and carrier: the tiles' own.
 function cmdrProfileHtml(d) {
@@ -14783,7 +16389,7 @@ function cmdrProfileHtml(d) {
   const rank = r => `<tr><td class="unk">${esc(r.title)}</td><td><b>${esc(rankLabel(r.key, r.name))}</b></td>` +
     `<td class="cmbarcell">${r.progress == null ? "" : `<span class="cmbar" title="${uiText("web.percent-of-the-way-to-rank", "{percent}% of the way to {rank}", {percent: String(Math.round(r.progress)), rank: esc(r.next ? rankLabel(r.key, r.next) : "")})}"><span style="width:${Math.round(r.progress)}%"></span></span> <span class="unk">${Math.round(r.progress)}%</span>`}</td>` +
     `<td>${r.next ? `<span class="unk">${uiText("web.next-2", "next:")}</span> ${esc(rankLabel(r.key, r.next))}` : `<span class="ok">${uiText("web.the-top", "the top")}</span>`}` +
-    `${r.to_next != null ? ` <span title="${uiText("web.an-estimate-about-this-much-more-amount-the", "an estimate: about this much more {amount}: the rank's step by the community's post-Update-14 table (the Frontier forum, 2 Jan 2023) times the share your game says is still to go{detail}", {amount: String(esc(r.earned_by || "")), detail: String(r.uncertain ? ". This step's figure is itself an estimate" : "")})}">${uiText("web.in-about", "in about")} <b>${esc(credits(r.to_next))} cr</b>${r.uncertain ? ` <span class="unk">${uiText("web.uncertain", "(uncertain)")}</span>` : ""}</span>` : ""}</td></tr>`;
+    `${r.to_next != null ? ` <span title="${esc(cmRankHow(r))}">${uiText("web.in-about", "in about")} <b>${esc(credits(r.to_next))} cr</b>${r.uncertain ? ` <span class="unk">${uiText("web.uncertain", "(uncertain)")}</span>` : ""}</span>` : ""}${cmRankAboard(r)}</td></tr>`;
   const rep = Object.entries(p.reputation || {}).map(([k, v]) => `${esc(uiText("cmdr.reputation." + k, k))} <b class="${v >= 35 ? "ok" : v <= -35 ? "short" : ""}">${Math.round(v)}%</b>`).join(" · ");
   const ship = x => { const label = shipLabel(x.name, x.type), type = x.type_name || shipLabel(null, x.type);
     return `<tr><td><b>${esc(label)}</b>${type !== label ? ` <span class="unk">${esc(type)}</span>` : ""}${cmHot(x)}${cmBuild(x)}</td>` +
@@ -15014,13 +16620,27 @@ function cmdrSessionsHtml(d) {
   const combat = all.filter(s => s.combat).map(s => { const c = s.combat; return `<tr><td>${cmWhenDual(s.start)}</td><td>${cmShipsHtml(c, s.ship)}</td>` +
     `<td class="num"><b>${cmNum(c.kills)}</b></td><td class="c2hide">${list(c.by_ship)}</td><td class="num">${cmCrS(c.bounties)}</td><td class="num">${cmCrS(c.bonds)}</td>` +
     `<td class="num">${cmNum(c.per_hour)}</td><td class="num">${cmSpanDual(c.seconds)}</td><td class="num">${c.deaths ? `<span class="short">${cmNum(c.deaths)}</span>` : ""}</td></tr>`; });
+  // a login's (or one of its hotspots') cores: "cores 8/71 (11 %) · avg 16 t · 5.6/h", only the count for ones left uncracked
+  // and for several hotspots together (each has its own row)
+  const cored = (hs, n = 0) => { const c = coreStats(hs, null), t = c && c.cracked ? (hs.length > 1 ? coresWord(c.found) : coresText(c)) : n || c ? coresWord(n || c.found) : "";
+    return t ? ` · <span class="${c && c.cracked ? "" : "unk c1hide"}"${c ? ` title="${esc(coresTitle({...c, few: false}, d.hotspots))}"` : ""}>${esc(t)}</span>` : ""; };
+  const rocksOf = h => { const x = cmRocks(h, d.hotspots); return x ? ` · ${x}` : ""; };
   const mining = all.filter(s => s.mining).map(s => { const m = s.mining; return `<tr><td>${cmWhenDual(s.start)}</td><td>${cmShipsHtml(m, s.ship)}</td>` +
     `<td>${cmPlacesHtml(m.places)}</td>` +
     `<td class="num">${cmRefined(m.tons, m.srv_tons)}</td><td class="c2hide">${list(m.refined)}${m.srv_tons ? `${m.tons ? " · " : ""}<span class="unk">SRV:</span> ${list(m.srv_refined)}` : ""}</td>` +
     `<td class="num">${cmNum(m.per_hour)}</td>` +
-    `<td>${cmNum(m.prospected)}${m.prospected ? ` <span class="unk c1hide">${list(m.content)}${m.motherlodes ? ` · ${cmNum(m.motherlodes)} core${m.motherlodes === 1 ? "" : "s"}` : ""}</span>` : ""}</td>` +
-    `<td class="num c2hide" title="${uiText("web.prospector-collector-limpets-launched", "prospector / collector limpets launched")}">${m.prospectors || m.collectors ? `${cmNum(m.prospectors)} / ${cmNum(m.collectors)}` : ""}</td>` +
-    `<td class="num">${cmSpanDual(m.seconds != null ? m.seconds : m.srv_seconds)}</td><td class="num">${cmCrS(m.sold)}</td></tr>`; });
+    `<td>${cmNum(m.prospected)}${cored(m.hotspots || [], m.motherlodes)}` +
+    `${(m.hotspots || []).length === 1 ? rocksOf(m.hotspots[0]) : ""}</td>` +
+    `<td class="num c2hide" title="${uiText("sync26.limpets", "prospector / collector limpets launched")}">${m.prospectors || m.collectors ? `${cmNum(m.prospectors)} / ${cmNum(m.collectors)}` : ""}</td>` +
+    `<td class="num">${cmSpanDual(m.seconds != null ? m.seconds : m.srv_seconds)}</td><td class="num">${cmCrS(m.sold)}</td></tr>` +
+    // several hotspots in one session: a row each under it
+    ((m.hotspots || []).length > 1 ? m.hotspots.map(h => `<tr class="cmsub"><td></td><td></td><td${h.note ? ` title="${esc(h.note)}"` : ""}>↳ ${esc(h.ring)} · <b>${esc(cmHotName(h, d.hotspots))}</b></td>` +
+      `<td class="num"${h.tons == null ? ` title="${uiText("sync26.relog", "mined on through a relog: its tons are in Hotspots below")}"` : ""}>${h.tons != null ? `${cmNum(h.tons)} t` : ""}</td>` +
+      `<td class="c2hide">${list(Object.fromEntries(Object.entries(h.refined || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => [mineralWord(k, d.hotspots), v])))}</td>` +
+      `<td class="num">${h.tons && h.seconds >= 60 ? cmNum(Math.round(h.tons * 36000 / h.seconds) / 10) : ""}</td>` +
+      `<td>${cmNum(h.prospected)}${cored([h])}${rocksOf(h)}</td>` +
+      `<td class="num c2hide" title="${uiText("sync26.limpets", "prospector / collector limpets launched")}">${h.prospectors || h.collectors ? `${cmNum(h.prospectors)} / ${cmNum(h.collectors)}` : ""}</td>` +
+      `<td class="num">${h.seconds ? cmSpanDual(h.seconds) : ""}</td><td></td></tr>`).join("") : ""); });
   const days = d.days || 30, c = t.combat, m = t.mining;
   const latest = `<span class="unk" title="${uiText("web.each-from-a-login-to-the-next", "each from a login to the next")}">${uiText("web.your-sessions-of-the-last-days-days-limit", "your sessions of the last {days} days, {limit} at most", {days: String(cmNum(days)), limit: String(cmNum(d.max || 40))})}</span>`;
   return `<h3 class="subhead">${uiText("web.combat-detail", "Combat {detail}", {detail: String(latest)})}</h3>` +
@@ -15033,24 +16653,116 @@ function cmdrSessionsHtml(d) {
       cmTable([["Session"], ["Ship"], ["Where"], ["Refined", 1], ["What", 0, "c2hide"], ["t/h", 1], ["Prospected"], ["Limpets", 1, "c2hide"], ["Mining", 1], ["Sold", 1]], mining, "cmMining")
       : `<div class="unk">${uiText("web.no-mining-in-the-last-days-days", "No mining in the last {days} days.", {days: String(cmNum(days))})}</div>`) + hotspotsHtml(d.hotspots || MINING.d);
 }
-// Sessions' Hotspots (mining B): every ring you mined, by hotspot (all time), best first by the chosen figure: the
-// best ship's t/h, the hit rate (the call-out's minerals), the last visit; ≈ cr/h at what your ore sold for; 🎯
+const hitsTitle = s => uiText("sync26.hitsInfo", "{hits} of {total} rock{verb} met your call-out in Settings → Mining. Rocks already mined are not counted.", {hits: s.hits, total: s.rated, verb: s.rated === 1 ? " was a hit: it" : "s were hits: they"});
+// a group's or a session's hotspot by name: a guess (the mineral refined the most) with its question mark
+const cmHotName = (g, d = MINING.d) => g.hotspot == null && g.guess ? `${mineralWord(g.guess, d)}?` : hotspotName({...g, ring_full: g.ring_full || `${g.system_name || ""} ${g.ring}`}, d);
+// "Platinum 54/101 (53 %) · avg 30 % · hits 25 %" (hits by your call-out, none with no mineral ticked): the session's rocks with the hotspot's mineral
+function cmRocks(h, d) {
+  const r = rockStats(h.rocks), s = hotspotStats(h, miningCfg(), d);
+  if (!h.mineral || !r.rocks) return "";
+  return `<span title="${esc(cmRocksTitle(h, r, d))}"><span class="c2hide">${esc(mineralWord(h.mineral, d))} </span><b>${r.found}/${r.rocks}</b> (${r.pct} %)${r.avg != null ? ` · ${uiText("sync26.avg", "avg")} <b>${pc0(r.avg)}</b>` : ""}</span>` +
+    (s.rate != null ? ` · <span title="${esc(hitsTitle(s))}">${uiText("sync26.hits", "hits")} <b>${s.rate} %</b></span>` : "");
+}
+const cmRocksTitle = (g, r, d) => uiText("sync26.foundInfo", "{found} of {total} rocks not mined before had {mineral}", {found: r.found, total: r.rocks, mineral: mineralWord(g.mineral, d)}) + (r.avg != null ? uiText("sync26.avgInfo", ", {avg} % of the rock on average; {per} % per rock over them all", {avg: r.avg.toFixed(1), per: r.per.toFixed(1)}) : "") +
+  (g.hotspot == null ? uiText("sync26.unknownSpot", "\nthe hotspot is not known: the mineral refined the most is taken for it") : g.hotspot === "" ? uiText("sync26.noSpot", "\nno hotspot: the mineral refined the most there") : "") + (r.few ? uiText("sync26.fewRocks", "\nfewer than {count} rocks: not much to go by yet", {count: ROCKS_FEW}) : "");
+// Sessions' Hotspots (mining B; the author, 2026-12-25: which one is worth going back to): every ring you mined, by hotspot
+// (all time), best first by the chosen figure: per rock (its mineral's share over every rock), the best ship's t/h, the hit
+// rate (the call-out's minerals), the last visit; ≈ cr/h at what your ore sold for; 🎯. ▸ opens one: hotspotDetailHtml
+const hotKey = g => [g.system, g.ring_full || g.ring, g.hotspot, g.spot, g.guess].map(x => x == null ? "-" : x).join("|");
 function hotspotsHtml(d) {
   const list = (d && d.hotspots) || [];
-  const head = `<h3 class="subhead">${uiText("web.hotspots", "Hotspots")} <span class="unk">${uiText("web.every-ring-you-mined-by-hotspot-hit", "· every ring you mined, by hotspot: hit rate by the call-out's minerals and thresholds (Settings → Mining)")}</span></h3>`;
-  if (!list.length) return head + `<div class="unk">${uiText("web.your-mining-in-rings-shows-here-ring", "Your mining in rings shows here, ring by ring and hotspot by hotspot.")}</div>`;
-  const rows = list.map(g => ({g, s: hotspotStats(g, miningCfg(), d)}));
-  const key = {tph: x => x.s.tph ?? -1, rate: x => x.s.rate ?? -1, last: x => x.g.last}[CM.hotSort] || (x => x.s.tph ?? -1);
+  const head = `<h3 class="subhead">${uiText("sync26.hotspots", "Hotspots")} <span class="unk">· ${uiText("sync26.hotspotsHelp", "every ring you mined, by hotspot, rated by its own mineral; hits by the call-out's minerals and thresholds (Settings → Mining)")}</span></h3>`;
+  if (!list.length) return head + `<div class="unk">${uiText("sync26.hotspotsEmpty", "Your mining in rings shows here, ring by ring and hotspot by hotspot.")}</div>`;
+  const rows = list.map(g => ({g, s: hotspotStats(g, miningCfg(), d), r: rockStats(groupRocks(g)), c: coreStats(g.trips, g.mineral, d)}));
+  const cores = rows.some(x => x.c);   // a Cores column once you have found one
+  // by per rock: the known hotspots with enough rocks first, then the few-rocks ones, then the guesses; a hotspot only
+  // cores give has tons a rock, not a share: after the first of those, by its tons (the author, 2026-12-25: they were last of all)
+  const byCores = x => x.c && x.c.cracked && coreOnly(x.g.mineral, d);
+  const perKey = x => byCores(x) ? (x.g.hotspot ? 1200 : 0) + x.c.per : x.r.per == null ? -1 : x.r.per + (x.g.hotspot ? 1000 : 0) + (x.r.few ? 0 : 500);
+  const key = {per: perKey, cores: x => !x.c || x.c.perH == null ? -1 : x.c.perH + (x.c.few ? 0 : 1000), tph: x => x.s.tph ?? -1, rate: x => x.s.rate ?? -1, last: x => x.g.last}[CM.hotSort] || perKey;
   rows.sort((a, b) => key(b) > key(a) ? 1 : key(b) < key(a) ? -1 : 0);
-  const sortBtn = (k, label) => `<button type="button" class="mini${CM.hotSort === k ? " on" : ""}" data-hotsort="${k}" title="${uiText("web.sort-by-column", "sort by {column}", {column: String(label)})}">${label}</button>`;
-  const html = rows.map(({g, s}) => `<tr><td>${esc(g.system_name || "")} <b>${esc(g.ring)}</b> · ${g.hotspot ? `<b>${esc(hotspotName(g, d))}</b>` : `<span class="unk">${esc(hotspotName(g, d))}</span>`}` +
-    `${sysAimBtn(g.system_name, g.system)}</td><td class="num">${cmNum(g.stints)}</td>` +
-    `<td class="num" title="${s.hits != null ? `${s.hits} of ${s.rated} rocks not mined before` : "tick the call-out's minerals in Settings → Mining"}">${s.rate != null ? `${s.rate} %` : ""}</td>` +
-    `<td class="num">${s.tph != null ? `<b>${Math.round(s.tph)}</b> <span class="unk c2hide">${esc(shipLabel(s.best.name, s.best.type) || "")}</span>` : ""}</td>` +
-    `<td class="num"${s.partial ? ` title="only the minerals you have sold are priced"` : ""}>${s.crh != null ? `${esc(credits(s.crh))}${s.partial ? "*" : ""}` : ""}</td>` +
-    `<td class="num">${cmNum(g.tons)} t</td><td>${cmWhenDual(g.last)}</td></tr>`);
-  return head + `<div class="hint">${uiText("web.sort-sort-options-direction-t-h-your-best", "sort: {sort} {options} {direction} · t/h: your best ship there; ≈ cr/h at what your ore sold for", {sort: String(sortBtn("tph", "t/h")), options: String(sortBtn("rate", "hit rate")), direction: String(sortBtn("last", "last visit"))})}</div>` +
-    cmTable([["Hotspot"], ["Stints", 1], ["Hits", 1], ["Best t/h", 1], ["≈ cr/h", 1], ["Refined", 1], ["Last"]], html, "cmHotspots");
+  const sortBtn = (k, label) => `<button type="button" class="mini${CM.hotSort === k ? " on" : ""}" data-hotsort="${k}" title="${uiText("sync26.sortBy", "sort by {label}", {label})}">${label}</button>`;
+  const html = rows.map(x => { const {g, s, r, c} = x, core = byCores(x), ct = core ? ` title="${esc(coresTitle(c, d))}"` : "", cd = core && (c.few || g.hotspot == null) ? " unk" : ""; const k = hotKey(g), open = CM.hotOpen === k, name = cmHotName(g, d), dim = r.few || g.hotspot == null ? " unk" : "";
+    const rt = r.rocks && g.mineral ? ` title="${esc(cmRocksTitle(g, r, d))}"` : "";
+    return `<tr><td${g.note ? ` title="${esc(g.note)}"` : ""}><button type="button" class="mini hsopen" data-hsopen="${esc(k)}" aria-expanded="${open}" title="${open ? uiText("sync26.close", "close") : uiText("sync26.details", "its trips, the graph of its rocks, your note")}">${open ? "▾" : "▸"}</button> ` +
+      `${esc(g.system_name || "")} <b>${esc(g.ring)}</b> · ${g.hotspot ? `<b>${esc(name)}</b>` : `<span class="unk"${g.guess ? ` title="${uiText("sync26.guess", "the hotspot is not known: the mineral you refined the most there. Open it to say which it was")}"` : ""}>${esc(name)}</span>`}${g.note ? ` <span class="unk">✎</span>` : ""}` +
+      `${sysAimBtn(g.system_name, g.system)}</td><td class="num c1hide">${cmNum(g.stints)}</td>` +
+      // a hotspot only cores give: the same three figures, of its cores (in tons)
+      (core ? `<td class="num${cd}"${ct}>${c.had}/${c.rocks} <span class="c1hide">· ${c.pct} %</span></td><td class="num${cd}"${ct}>${Math.round(c.each)} t</td><td class="num${cd}"${ct}><b>${c.per.toFixed(1)} t</b></td>`
+        : `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `${r.found}/${r.rocks} <span class="c1hide">· ${r.pct} %</span>` : ""}</td><td class="num${dim}"${rt}>${pc0(r.avg)}</td>` +
+        `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `<b>${r.per.toFixed(1)} %</b>` : ""}</td>`) +
+      (cores ? `<td class="num${c && c.few ? " unk" : ""}"${c ? ` title="${esc(coresTitle(c, d))}"` : ""}>${!c ? "" : c.cracked ? `${c.perH != null ? `<b>${c.perH.toFixed(1)}</b>/h <span class="c1hide">· </span>` : ""}<span class="c1hide">${c.cracked} × ${Math.round(c.each)} t</span>`
+        : `<span class="c1hide">${uiText("sync26.found", "{n} found", {n: c.found})}</span>`}</td>` : "") +
+      `<td class="num c2hide" title="${s.cored ? uiText("sync26.coreHit", "mined for its cores: the call-out's percentages say nothing of it") : s.hits != null ? esc(hitsTitle(s)) : uiText("sync26.enableHits", "tick the call-out's minerals in Settings → Mining")}">${s.rate != null ? `${s.rate} %` : ""}</td>` +
+      `<td class="num">${s.tph != null ? `<b>${Math.round(s.tph)}</b> <span class="unk c1hide">${esc(shipLabel(s.best.name, s.best.type) || "")}</span>` : ""}</td>` +
+      `<td class="num c2hide"${s.partial ? ` title="${uiText("sync26.partial", "only the minerals you have sold are priced")}"` : ""}>${s.crh != null ? `${esc(credits(s.crh))}${s.partial ? "*" : ""}` : ""}</td>` +
+      `<td class="num c2hide" title="${uiText("sync26.tons", "tons refined for each prospector limpet launched")}">${g.prospectors && g.tons ? (g.tons / g.prospectors).toFixed(1) : ""}</td>` +
+      `<td class="num c2hide">${cmNum(g.tons)} t</td><td class="c2hide">${cmWhenDual(g.last)}</td></tr>` +
+      (open ? `<tr class="hsdetail"><td colspan="${cores ? 12 : 11}"><div class="hsbox">${hotspotDetailHtml(g, d, CM.chartW)}</div></td></tr>` : ""); });
+  return head + `<div class="hint">${uiText("sync26.sort", "sort: ")}${sortBtn("per", uiText("sync26.sortperrock", "per rock"))} ${cores ? sortBtn("cores", uiText("sync26.sortcoresh", "cores/h")) + " " : ""}${sortBtn("tph", "t/h")} ${sortBtn("rate", uiText("sync26.sorthitrate", "hit rate"))} ${sortBtn("last", uiText("sync26.sortlastvisit", "last visit"))} · ` +
+      `${uiText("sync26.rockHelp", "found: rocks with the hotspot's mineral; avg: its share in those; per rock: over every rock, the figure to compare by; ")}${cores ? uiText("sync26.coreHelp", "cores: cracked an hour, how many and the tons each gave (a mineral only cores give: found, avg and per rock are of its cores, in tons); ") : ""}${uiText("sync26.tphHelp", "t/h: your best ship there; ≈ cr/h at what your ore sold for")}</div>` +
+    cmTable([[uiText("sync26.colHotspot", "Hotspot")], [uiText("sync26.colStints", "Stints"), 1, "c1hide"], [uiText("sync26.colFound", "Found"), 1], [uiText("sync26.colAvg", "Avg"), 1], [uiText("sync26.colPerrock", "Per rock"), 1], ...(cores ? [[uiText("sync26.colCores", "Cores"), 1]] : []), [uiText("sync26.colHits", "Hits"), 1, "c2hide"], [uiText("sync26.colBestth", "Best t/h"), 1], ["≈ cr/h", 1, "c2hide"], [uiText("sync26.coltlimpet", "t/limpet"), 1, "c2hide"], [uiText("sync26.colRefined", "Refined"), 1, "c2hide"], [uiText("sync26.colLast", "Last"), 0, "c2hide"]], html, "cmHotspots");
+}
+// a hotspot opened: your note, its rocks in the order prospected, and its trips, each with the hotspot it was at (yours to set)
+function hotspotDetailHtml(g, d, width) {
+  const known = g.hotspot, trips = g.trips || [], day = ts => String(ts).slice(0, 16).replace("T", " ");
+  const note = known ? `<label class="hsnote">${uiText("sync26.note", "note")} <input type="text" maxlength="200" data-hsnote="${esc(hotKey(g))}" value="${esc(g.note || "")}" placeholder="${uiText("sync26.noteHint", "closest to the planet, next to an Alexandrite one…")}" title="${uiText("sync26.noteTitle", "shown in the hover wherever this hotspot is listed")}"></label>` : "";
+  const ring = (d && d.spots && d.spots[`${g.system}|${g.ring_full}`]) || {}, spots = {...ring};
+  for (const k of [g.hotspot, g.guess]) if (k && !spots[k]) spots[k] = 1;
+  if (known && g.spot > (spots[known] || 0)) spots[known] = g.spot;
+  const opts = [["-", uiText("sync26.unknown", "not known")], ["|", uiText("sync26.none", "no hotspot")]];
+  for (const [k, n] of Object.entries(spots).sort((a, b) => mineralSource(a[0], d).localeCompare(mineralSource(b[0], d)))) {
+    if (!HOT_IDS.has(k)) continue;
+    opts.push([`${k}|`, mineralWord(k, d) + (n > 1 ? ", which one not said" : "")]);
+    if (n > 1) for (let i = 1; i <= n; i++) opts.push([`${k}|${i}`, `${mineralWord(k, d)} ${i}`]);
+  }
+  const cores = trips.some(t => (t.cores || []).length), only = coreOnly(g.mineral, d);
+  const cur = g.hotspot == null ? "-" : `${g.hotspot}|${g.spot || ""}`;
+  const rows = [...trips].reverse().map(t => { const r = rockStats(t.rocks), tph = t.seconds >= 60 && t.tons ? Math.round(t.tons * 3600 / t.seconds) : null, c = coreStats([t], g.mineral, d);
+    const core = only && c && c.cracked;
+    return `<tr><td>${esc(day(t.start))}</td><td>${esc(shipLabel(t.ship, t.type) || "")}</td><td class="num">${only && !r.rocks ? t.rated || "" : r.rocks}</td>` +
+      (core ? `<td class="num">${c.had} · ${c.pct} %</td><td class="num">${Math.round(c.each)} t</td><td class="num">${c.per.toFixed(1)} t</td>` : `<td class="num">${g.mineral && r.rocks ? `${r.found} · ${r.pct} %` : ""}</td><td class="num">${g.mineral ? pc0(r.avg) : ""}</td><td class="num">${g.mineral && r.rocks ? `${r.per.toFixed(1)} %` : ""}</td>`) +
+      (cores ? `<td class="num"${c ? ` title="${esc(coresTitle({...c, few: false}, d))}"` : ""}>${!c ? "" : c.cracked ? `${c.cracked} × ${Math.round(c.each)} t${c.perH != null ? ` · ${c.perH.toFixed(1)}/h` : ""}` : `${uiText("sync26.found", "{n} found", {n: c.found})}`}</td>` : "") +
+      `<td class="num">${cmNum(t.tons)} t</td><td class="num">${tph ?? ""}</td><td class="num">${t.prospectors && t.tons ? (t.tons / t.prospectors).toFixed(1) : ""}</td>` +
+      `<td><select data-hstrip="${esc(t.start)}" data-sys="${esc(g.system)}" title="${uiText("sync26.tripSpot", "the hotspot this trip was at")}">${opts.map(([v, w]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(w)}</option>`).join("")}</select></td></tr>`; });
+  return note + rocksChartHtml(g, d, width) + `<table class="hstrips"><thead><tr><th>${uiText("sync26.colTripUTC", "Trip (UTC)")}</th><th>${uiText("sync26.colShip", "Ship")}</th><th class="num">${uiText("sync26.colRocks", "Rocks")}</th><th class="num">${uiText("sync26.colFound", "Found")}</th><th class="num">${uiText("sync26.colAvg", "Avg")}</th><th class="num">${uiText("sync26.colPerrock", "Per rock")}</th>${cores ? `<th class="num">${uiText("sync26.colCores", "Cores")}</th>` : ""}` +
+    `<th class="num">${uiText("sync26.colRefined", "Refined")}</th><th class="num">t/h</th><th class="num">${uiText("sync26.coltlimpet", "t/limpet")}</th><th>${uiText("sync26.colHotspot", "Hotspot")}</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+}
+const HOT_IDS = new Set(["alexandrite", "benitoite", "bromellite", "grandidierite", "lowtemperaturediamond", "monazite", "musgravite", "painite", "platinum",
+                         "rhodplumsite", "serendibite", "tritium", "opal"]);   // the server's HOTSPOT_CIDS (test_pages keeps them in step)
+// The rocks of a hotspot in the order prospected, trip after trip (never by the clock: hours or months lie between trips):
+// a dot per rock at its share of the mineral, one hue in three strengths (its height says it too), the average of the last
+// ROCKS_RUN rocks as a line that starts again with each trip, a rule and the trip's own average between trips. The table
+// under it has the figures
+const ROCKS_RUN = 10, ROCKS_MAX = 400, RC_H = 150, RC_TOP = 22;
+function rocksChartHtml(g, d, width) {
+  let trips = (g.trips || []).filter(t => (t.rocks || []).length);
+  if (!g.mineral || !trips.length) return "";
+  const all = trips.reduce((n, t) => n + t.rocks.length, 0);
+  let n = 0; trips = trips.slice().reverse().filter(t => { const keep = !n || n + t.rocks.length <= ROCKS_MAX; if (keep) n += t.rocks.length; else n = Infinity; return keep; }).reverse();
+  n = trips.reduce((k, t) => k + t.rocks.length, 0);
+  const word = mineralWord(g.mineral, d), top = Math.max(40, Math.ceil(Math.max(...trips.flatMap(t => t.rocks)) / 20) * 20);
+  const y = v => +(RC_TOP + RC_H - v / top * RC_H).toFixed(1), x = i => (i * 100 / n).toFixed(3) + "%", H = RC_TOP + RC_H + 18;
+  const ticks = []; for (let v = 0; v <= top; v += 20) ticks.push(v);
+  const px = Math.max(200, (width || 640) - 60) / n;
+  let at = 0, rules = "", dots = "", lines = "", labels = "";
+  trips.forEach((t, ti) => {
+    const r = rockStats(t.rocks), a = at, m = t.rocks.length, when = String(t.start).slice(0, 10);
+    if (ti) rules += `<line class="rcrule" x1="${x(a)}" x2="${x(a)}" y1="0" y2="${RC_TOP + RC_H}"/>`;
+    const room = m * px, text = room > 150 ? `${when} · ${uiText("sync26.graphPer", "{n} % per rock", {n: r.per.toFixed(0)})}` : room > 74 ? when : room > 36 ? when.slice(5) : "";
+    labels += `<text x="${x(a)}" dx="4" y="12">${esc(text)}</text>`;
+    const run = t.rocks.map((_, i) => { const w = t.rocks.slice(Math.max(0, i - ROCKS_RUN + 1), i + 1); return w.reduce((s, v) => s + v, 0) / w.length; });
+    if (m > 1) lines += `<polyline points="${run.map((v, i) => `${a + i + 0.5},${y(v)}`).join(" ")}"/>`;
+    t.rocks.forEach((v, i) => { dots += `<g class="rcrock"><title>${esc(uiText("sync26.graphTip", "{when}, rock {index} of {total}: {what}\naverage of the last {count}: {avg} %", {when, index: i + 1, total: m, what: v ? `${v.toFixed(1)} % ${word}` : uiText("sync26.noMineral", "no {word}", {word}), count: Math.min(i + 1, ROCKS_RUN), avg: run[i].toFixed(1)}))}</title>` +
+      `<rect class="rchit" x="${x(a + i)}" width="${x(1)}" y="0" height="${RC_TOP + RC_H}"/><circle class="${v >= 50 ? "b3" : v >= 30 ? "b2" : v ? "b1" : "b0"}" cx="${x(a + i + 0.5)}" cy="${y(v)}" r="${v ? 4 : 2.5}"/></g>`; });
+    at += m;
+  });
+  return `<div class="emlegend rclegend"><span><i class="rcsw b3"></i>${uiText("sync26.high", "50 % {word} and up", {word: esc(word)})}</span><span><i class="rcsw b2"></i>${uiText("sync26.mid", "30 to 50 %")}</span><span><i class="rcsw b1"></i>${uiText("sync26.low", "under 30 %")}</span><span><i class="rcsw b0"></i>${uiText("sync26.absent", "none")}</span>` +
+    `<span><i class="rcln"></i>${uiText("sync26.rolling", "average of the last {n} rocks", {n: ROCKS_RUN})}</span><span class="unk">· ${uiText("sync26.byTrip", "rock by rock, trip after trip")}${n < all ? `${uiText("sync26.latest", "; the latest {n} of {all}", {n, all})}` : ""}</span></div>` +
+    `<div class="emchart rcchart"><svg class="emyax" width="40" height="${H}" aria-hidden="true">${ticks.map(v => `<text x="34" y="${y(v) + 4}" text-anchor="end">${v} %</text>`).join("")}</svg>` +
+    `<svg class="emplot" width="100%" height="${H}" role="img" aria-label="${esc(uiText("sync26.graphAria", "{word} in each of {n} rocks, {count} trip{plural}; the table below has the figures", {word, n, count: trips.length, plural: trips.length === 1 ? "" : "s"}))}">` +
+    ticks.map(v => `<line class="${v ? "emgrid" : "embase"}" x1="0" x2="100%" y1="${y(v)}" y2="${y(v)}"/>`).join("") + rules + dots +
+    `<svg class="rcrun" x="0" y="0" width="100%" height="${H}" viewBox="0 0 ${n} ${H}" preserveAspectRatio="none">${lines}</svg>` + labels + `</svg></div>`;
 }
 
 // Earnings (NEXT-VERSION #7, GET /api/commander/earnings?year=&month=, outrider/earnings.py): what exploration,
@@ -15234,6 +16946,8 @@ const CM_HTML = {profile: cmdrProfileHtml, inventory: cmdrInventoryHtml, enginee
 function cmdrDrawBody() {
   const el = document.getElementById("cmdrBody");
   const tab = CM.tab, d = CM.data[tab];
+  const act = document.activeElement;
+  if (tab === "sessions" && act && el.contains(act) && act.matches("[data-hsnote], [data-hstrip]")) return;   // drawn once it is left
   CM.chartW = el.clientWidth;   // Earnings' chart: its month labels thinned to fit
   const h = CM.error[tab] && !d ? `<div class="short">${uiText("web.could-not-be-read-reason", "Could not be read: {reason}", {reason: String(esc(CM.error[tab]))})}</div>`
     : !d ? `<div class="unk">${CM.loading[tab] ? "Reading your journals…" : ""}</div>` : CM_HTML[tab](d);
@@ -15257,7 +16971,8 @@ function renderCmdr() {
 // ---- Settings → Uploads (EDDN, EDSM, Inara): the switches, what each has sent, why it is held, the accounts ----
 const UPLOAD_NAMES = {eddn: ["EDDN", "the data network Spansh, EDSM, Inara and others read: systems, scans, signals, markets, as they happen"],
                       edsm: ["EDSM", "your flight log and scans, to your EDSM account (in batches: each jump, docking)"],
-                      inara: ["Inara", "your commander profile: travel, ranks, credits, ships, inventory, missions (in batches: each jump, docking)"]};
+                      inara: ["Inara", "your commander profile: travel, ranks, credits, ships, inventory, missions (in batches: each jump, docking)"],
+                      eddb2: ["EDDB2", "where you are, your ship and the route you plot, to your own EDDB2 account (private to it: its trade tools and flight plans); its flight plan as your trade route"]};
 const UPLOAD_SERVICES = Object.keys(UPLOAD_NAMES);
 let uploadsDrawn = "";
 // the Uploads section's last message (a refusal, a saved key, "could not reach Outrider"): part of what is drawn, so the
@@ -15281,15 +16996,16 @@ function uploadLineHtml(u) {
   const parts = UPLOAD_SERVICES.map(s => {
     const x = u[s] || {}, [name] = UPLOAD_NAMES[s];
     if (!x.on && !x.sent_24h && !x.queued && !x.dry_24h) return "";
-    const bits = [`${(x.sent_24h || 0).toLocaleString("en-US")} sent`];
-    if (x.queued) bits.push(`${x.queued.toLocaleString("en-US")} waiting`);
+    // what waits comes and goes at every jump: it stands in for the word "sent", so the tile keeps its height
+    const n = (x.sent_24h || 0).toLocaleString("en-US"), q = x.queued && x.queued.toLocaleString("en-US");
+    const bits = [q ? `<span title="${uiText("sync26.queue", "{n} sent, {q} waiting", {n, q})}">${n} ⏳${q}</span>` : uiText("sync26.sent", "{n} sent", {n})];
     if (x.dropped_24h) bits.push(`<span class="warnc">${uiText("web.count-refused", "{count} refused", {count: String(x.dropped_24h.toLocaleString("en-US"))})}</span>`);
     if (x.dry_24h) bits.push(`${x.dry_24h.toLocaleString("en-US")} dry run`);
     const mode = s === "eddn" && x.test ? " (test)" : x.dry_run ? " (dry run)" : s === "inara" && x.dev ? " (development)" : "";
-    const state = x.held ? ` <span class="bad" title="${esc(x.held)}">held</span>` : !x.on ? ` <span class="unk">${uiText("common.off", "off")}</span>` : "";
+    const state = x.held ? ` <span class="bad" title="${esc(x.held)}">${uiText("sync26.held", "held")}</span>` : !x.on ? ` <span class="unk">${uiText("common.off", "off")}</span>` : "";
     return `<div title="${uiText("web.uploads-in-the-last-24-hours-settings", "uploads in the last 24 hours (Settings → Uploads has the detail)")}"><b>${name}</b>${mode} ${bits.join(" · ")}${state}</div>`;
   }).filter(Boolean);
-  return parts.join("");   // a line per service: the numbers can get long
+  return parts.join("");   // two side by side (#uploadLine): one too long for half the tile takes a line of its own
 }
 // Settings -> Uploads' Recent list (S16): each service's last rounds from the server (uploads.Recent; times are epoch
 // seconds, never ticking text), newest first: "12:04 sent 37 (11:58–12:04)", "11:58 ✗ unreachable: <the raw error> ·
@@ -15331,7 +17047,9 @@ function uploadCatchupLine(c, name) {
 function uploadHoldsHtml(s, x) {
   const out = [];
   // a key EDSM or Inara refused: nothing is tried until a new key or this (the recording goes on meanwhile)
-  if (x.key_held) out.push(`<div class="uprow">${uiText("web.on-hold", "On hold:")} <span class="bad">${esc(x.key_held)}</span> ` +
+  if (x.key_held && s === "eddb2" && x.supported === false)   // its version hold: no key or press lifts it
+    out.push(`<div class="uprow">${uiText("web.on-hold", "On hold:")} <span class="bad">${esc(x.key_held)}</span> ${uiText("sync26.retryHour", "(asked again once an hour)")}</div>`);
+  else if (x.key_held) out.push(`<div class="uprow">${uiText("web.on-hold", "On hold:")} <span class="bad">${esc(x.key_held)}</span> ` +
     `<button type="button" class="try" data-uretry="${s}" title="${uiText("web.send-again-now-with-the-stored-key", "send again now with the stored key (what you played meanwhile is waiting)")}">${uiText("web.try-again", "Try again")}</button></div>`);
   for (const h of (s === "eddn" && x.holds) || []) {
     const n = h.refusals > 1 ? `refused ${h.refusals} times in an hour` : "refused";
@@ -15413,8 +17131,9 @@ function importHtml(u) {
   const x = (u.edsm || {}).import;
   if (!x) return "";
   const cmdrs = ((u.edsm || {}).accounts || []).filter(a => a.set).map(a => a.commander);
-  if (!cmdrs.includes(IM.commander)) IM.commander = cmdrs[0] || "";
   const pr = x.progress, c = x.counted, running = !!(pr && pr.state === "running");
+  const left = cmdrs.filter(n => !((pr && pr.imported) || []).includes(n));   // each commander's log once
+  if (!left.includes(IM.commander)) IM.commander = left[0] || "";
   const out = [`<div class="hint">Once: your systems from before your first journal, from EDSM's flight log. They count as visited ` +
     `(Nearby, Search, the target's verdict, Find, boxels, the Map, History's sessions "from EDSM"), never as first discoveries, sales or scans. ` +
     `${uiText("web.outrider-reads-one-week-of-the-log-every", "Outrider reads one week of the log every {seconds} s, so years take a while; nothing is sent.", {seconds: String(x.gap_s || 10)})}</div>`];
@@ -15430,31 +17149,80 @@ function importHtml(u) {
   if (c && c.visits) out.push(`<div class="hint imafter">${uiText("web.count-visit-plural-from-edsm-from-to-to", "{count} visit{plural} from EDSM, {from} to {to}", {count: String(upN(c.visits)), plural: String(c.visits === 1 ? "" : "s"), from: String(esc(imDay(c.first))), to: String(esc(imDay(c.last)))})}` +
     ` <span class="unk">${uiText("web.count-system-plural", "({count} system{plural})", {count: String(upN(c.systems)), plural: String(c.systems === 1 ? "" : "s")})}</span> · <a href="#" data-imact="remove">${uiText("web.remove-them", "Remove them")}</a></div>`);
   else if (x.stored && !running) out.push(`<div class="hint imafter">${uiText("web.count-entr-plural-from-edsm-none-from-before", "{count} entr{plural} from EDSM, none from before your journals ·", {count: String(upN(x.stored)), plural: String(x.stored === 1 ? "y" : "ies")})} <a href="#" data-imact="remove">${uiText("web.remove-them", "Remove them")}</a></div>`);
-  if (!pr || (pr.state !== "done" && !running && !cmdrs.includes(pr.commander))) {
-    out.push(cmdrs.length ? `<div class="bfrow">${uiText("nav.cmdr", "CMDR")} <select data-im="commander">${cmdrs.map(n => `<option${n === IM.commander ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` +
+  else if (pr && pr.state === "done") out.push(`<div class="hint imafter">${uiText("sync26.edsmEmpty", "EDSM has nothing from before your journals")} · <a href="#" data-imact="remove">${uiText("web.remove-them", "Remove them")}</a> <span class="unk">${uiText("sync26.again", "(to import again)")}</span></div>`);
+  if (!pr || (pr.state === "done" ? left.length : !running && !cmdrs.includes(pr.commander))) {
+    out.push(left.length ? `<div class="bfrow">${uiText("nav.cmdr", "CMDR")} <select data-im="commander">${left.map(n => `<option${n === IM.commander ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` +
       ` <button type="button" class="try" data-imact="start" title="${uiText("web.read-edsm-s-flight-log-from-before", "read EDSM's flight log from before your first journal (get-logs, a week at a time): nothing is sent")}">${uiText("web.import", "Import")}</button></div>`
       : `<div class="unk">${uiText("web.save-an-edsm-key-above-first", "save an EDSM key above first")}</div>`);
   }
   if (IM.note) out.push(`<div class="hint bad">${esc(IM.note)}</div>`);
   return `<details class="bfill imlog"${IM.open ? " open" : ""}><summary>${uiText("web.import-your-edsm-flight-log-from-before", "Import your EDSM flight log from before your journals")}</summary>${out.join("")}</details>`;
 }
+// EDDB2 (eddb2.io): one API key for the account, an ID per in-game commander, what it is sent and what comes back, the
+// live link (or why Outrider stepped back) and the flight plan offered or loaded. Never the key: its ends only
+const EDDB2_OPTS = [
+  ["location", uiText("sync26.eddb2.location", "Location"), uiText("sync26.eddb2.locationHelp", "the game's whole journal line of each jump and docking, so your wanted status, fines, fuel and reputation too: for its trade tools, and flight plans moving on")],
+  ["ship", uiText("sync26.eddb2.ship", "Ship"), uiText("sync26.eddb2.shipHelp", "the game's whole Loadout line (modules, engineering, values): cargo, jump range and landing pad for its trade tools")],
+  ["route", uiText("sync26.eddb2.route", "Plotted route"), uiText("sync26.eddb2.routeHelp", "the systems of the route you plot in the galaxy map")],
+  ["name", uiText("sync26.eddb2.name", "Names"), uiText("sync26.eddb2.nameHelp", "your commander's and ships' names (otherwise EDDB2 gets only a random ID)")],
+  ["eddn", uiText("sync26.eddb2.eddn", "Find my EDDN messages"), uiText("sync26.eddb2.eddnHelp", "the event, time and place of what Outrider sends to EDDN, so EDDB2 can show you yours (jumps and dockings only with Location on)")],
+  ["copy", uiText("sync26.eddb2.copy", "Copies from EDDB2"), uiText("sync26.eddb2.copyHelp", "its copy buttons put names on this PC's clipboard (switch that on in your EDDB2 account too)")],
+  ["plans", uiText("sync26.eddb2.plans", "Flight plans"), uiText("sync26.eddb2.plansHelp", "the flight plan you make on EDDB2 becomes your trade route here")]];
+function eddb2LiveHtml(x) {
+  if (!x.wanted || !x.key_set) return "";
+  const l = x.live || {};
+  if (x.yield_to) return "";   // stepped back: the switch's line says why
+  // the player chose another program on EDDB2: Outrider goes on reporting (the choice can change), nothing of it is used
+  if (x.other) return `<div class="hint"><span class="warnc">${uiText("sync26.other", "EDDB2 uses {app}'s reports, not Outrider's", {app: esc(x.other)})}</span>${uiText("sync26.choice", ": your choice on ")}<a href="https://eddb2.io/account" target="_blank" rel="noopener">${uiText("sync26.account", "your EDDB2 account")}</a></div>`;
+  const words = l.state === "connected" ? `<span class="ok">${uiText("sync26.live", "live link open")}</span>${l.since ? `${uiText("sync26.since", " since {time}", {time: upTime(l.since)})}` : ""}${uiText("sync26.connected", ": EDDB2 shows Outrider connected")}`
+    : l.state === "connecting" ? uiText("sync26.connecting", "live link: connecting…") : l.state === "error" ? `<span class="warnc">${uiText("sync26.liveError", "live link: {reason}", {reason: esc(l.error || uiText("sync26.fail", "failed"))})}</span> ${uiText("sync26.retry", "(trying again)")}`
+    : x.supported === false ? "" : uiText("sync26.notYet", "live link: not open yet");
+  return words ? `<div class="hint">${words}</div>` : "";
+}
+function eddb2Html(u) {
+  const x = u.eddb2 || {}, o = x.options || {};
+  const off = !!u.simulate;
+  const opts = EDDB2_OPTS.map(([k, label, what]) => {
+    const why = k === "eddn" && !x.eddn_sending ? uiText("sync26.eddnOff", " (only what Outrider itself sends: EDDN is not sending from here)")
+      : k === "copy" && !x.copy_available ? uiText("sync26.clipOff", " (this Outrider has no clipboard: the game PC only)") : "";
+    return `<label class="mod eddb2opt"><input type="checkbox" data-eddb2opt="${k}"${o[k] ? " checked" : ""}${off ? " disabled" : ""}> ${label} <span class="hint">${esc(what + why)}</span></label>`;
+  }).join("");
+  const ids = (x.ids || []).map(a => `<div class="eddb2id" data-cmdr="${esc(a.commander)}"><b>${esc(a.commander)}</b> ${uiText("sync26.cmdrID", "commander ID")} ` +
+    `<input type="text" class="eddb2Id" value="${esc(a.id || "")}" placeholder="${uiText("sync26.first", "made at the first report")}" maxlength="16" size="18" spellcheck="false" autocomplete="off">` +
+    ` <button type="button" class="try eddb2IdSave">${uiText("sync26.save", "Save")}</button></div>`).join("");
+  const plan = x.offer ? `<div class="uprow">${uiText("sync26.ready", "Flight plan ready on EDDB2:")} ${esc(x.offer.words)} <button type="button" class="try" data-eddb2plan="load" title="${uiText("sync26.replace", "it replaces the route you have now")}">${uiText("sync26.trade", "Load as my trade route")}</button></div>`
+    : x.plan ? `<div class="hint">${uiText("sync26.tradeRoute", "EDDB2's flight plan is your trade route (Plot Route)")}</div>` : "";
+  const copy = x.last_copy ? `<div class="hint">${uiText("sync26.lastCopy", "Last copy from EDDB2:")} <b>${esc(x.last_copy.text)}</b> ${upTime(x.last_copy.at)}</div>` : "";
+  return `<div class="eddb2acc" data-cmdr=""><b>${uiText("sync26.edAccount", "EDDB2 account")}</b> ${uiText("sync26.apiKey", "API key")} <input type="password" class="eddb2Key" autocomplete="new-password" placeholder="${x.key_set ? uiText("sync26.set", "set (type to change)") : uiText("sync26.apiKey", "API key")}" size="22">` +
+    ` <button type="button" class="try eddb2Save">${uiText("sync26.save", "Save")}</button>` +
+    ` <button type="button" class="try" data-kcheck="eddb2" title="${uiText("sync26.checkHelp", "ask EDDB2 whether it accepts this key (the typed key, else the stored one): nothing is uploaded")}">${uiText("sync26.check", "Check")}</button>` +
+    `${x.key_set ? ` <a href="#" class="eddb2Remove">${uiText("sync26.remove", "remove")}</a>` : ""}` +
+    (x.hint ? `<div class="hint">${uiText("sync26.stored", "stored key:")} <code title="${uiText("sync26.compare", "its first and last four characters: compare them with your key on eddb2.io")}">${esc(x.hint)}</code></div>` : "") +
+    keyCheckHtml("eddb2", "") + `</div>` + eddb2LiveHtml(x) + plan + copy + `<div class="eddb2opts">${opts}</div>` +
+    (x.twin ? `<div class="hint eddb2twin"><span class="warnc">${esc(x.twin)} ${uiText("sync26.reports", "reports to this account too")}</span>${uiText("sync26.twin", ": type the commander ID it shows here (or this one there), then Save here either way, or EDDB2 lists you twice.")}</div>`
+      : `<div class="hint">${uiText("sync26.ids", "Commander IDs: EDDB2 knows your commanders by these, not by name. If you also use EDDB2's plugin in EDMC, type the ID it shows here (or this one there), so EDDB2 sees one commander.")}</div>`) +
+    (ids || `<div class="unk">${uiText("web.no-commander-seen-yet", "no commander seen yet")}</div>`);
+}
 function uploadsHtml(u) {
   if (!u) return `<div class="unk">${uiText("web.not-known-yet", "not known yet")}</div>`;
   const row = s => {
     const x = u[s] || {}, [name, what] = UPLOAD_NAMES[s];
+    // ticked by what the player switched (wanted), whatever holds or blocks it now
+    const ticked = x.wanted ?? (x.on || !!x.held);
+    // off, and EDMC or another Outrider has it: why, here, and the switch greyed out (the server would refuse it)
+    const shut = !ticked && x.start_block;
     const state = !x.available ? `<span class="unk">${uiText("web.coming-in-a-later-version", "coming in a later version")}</span>`
       : x.blocked ? `<span class="warnc">${uiText("web.unavailable-reason", "unavailable: {reason}", {reason: String(esc(x.blocked))})}</span>`
       : x.held ? `<span class="bad">${uiText("web.held-reason", "held: {reason}", {reason: String(esc(x.held))})}</span>`
-      : x.on ? `<span class="ok">on</span>` : `<span class="unk">${uiText("common.off", "off")}</span>`;
+      : shut ? `<span class="warnc">${esc(x.start_block)}</span>`
+      : x.on ? `<span class="ok">${uiText("sync26.on", "on")}</span>` : `<span class="unk">${uiText("common.off", "off")}</span>`;
     // OUTRIDER_EDDN_TEST: said whatever the state, so a developer's run is never mistaken for a live one
     const test = s === "eddn" && x.test ? ` <span class="warnc" title="${uiText("web.outrider-eddn-test-is-set-eddn-s", "OUTRIDER_EDDN_TEST is set: EDDN's test schemas only, nothing reaches the live data")}">${uiText("web.test-schemas-only", "(test schemas only)")}</span>`
       : s === "edsm" && x.dry_run ? ` <span class="warnc" title="${uiText("web.outrider-edsm-dryrun-is-set-each-request", "OUTRIDER_EDSM_DRYRUN is set: each request is built and logged (data/edsm-dryrun.jsonl), nothing is sent")}">${uiText("web.dry-run-nothing-sent", "(dry run: nothing sent)")}</span>`
       : s === "inara" && x.dry_run ? ` <span class="warnc" title="${uiText("web.outrider-inara-dryrun-is-set-each-request", "OUTRIDER_INARA_DRYRUN is set: each request is built and logged (data/inara-dryrun.jsonl), nothing is sent")}">${uiText("web.dry-run-nothing-sent", "(dry run: nothing sent)")}</span>`
       : s === "inara" && x.dev ? ` <span class="warnc" title="${uiText("web.outrider-inara-dev-is-set-requests-say", "OUTRIDER_INARA_DEV is set: requests say isBeingDeveloped (a test account's trial)")}">${uiText("web.development-mode", "(development mode)")}</span>` : "";
-    const nums = [x.queued ? `${x.queued} waiting` : "", x.sent_24h ? `${x.sent_24h} sent in 24 h` : "", x.dropped_24h ? `${x.dropped_24h} refused` : "", x.dry_24h ? `${x.dry_24h} in dry runs` : ""].filter(Boolean).join(" · ");
-    // ticked by what the player switched (wanted), whatever holds or blocks it now
-    const ticked = x.wanted ?? (x.on || !!x.held);
-    return `<label class="mod"><input type="checkbox" data-upload="${s}"${ticked ? " checked" : ""}${x.available && !u.simulate ? "" : " disabled"}> ` +
+    const nums = [x.queued ? uiText("sync26.upqueued", "{n} waiting", {n: x.queued}) : "", x.sent_24h ? uiText("sync26.upsent_24h", "{n} sent in 24 h", {n: x.sent_24h}) : "", x.dropped_24h ? uiText("sync26.updropped_24h", "{n} refused", {n: x.dropped_24h}) : "", x.dry_24h ? uiText("sync26.updry_24h", "{n} in dry runs", {n: x.dry_24h}) : ""].filter(Boolean).join(" · ");
+    return `<label class="mod"><input type="checkbox" data-upload="${s}"${ticked ? " checked" : ""}${x.available && !u.simulate && !shut ? "" : " disabled"}> ` +
       `<b>${name}</b> <span class="hint">${esc(what)}</span></label><div class="hint">${state}${test}${nums ? " · " + esc(nums) : ""}</div>` +
       uploadRecentHtml(s, x);
   };
@@ -15483,21 +17251,33 @@ function uploadsHtml(u) {
     (acc || `<div class="unk">${uiText("web.no-commander-seen-yet", "no commander seen yet")}</div>`) + backfillHtml(u) + importHtml(u)) + block("inara", row("inara") +
     `<div class="hint">${uiText("web.inara-api-keys-per-in-game-commander", "Inara API keys, per in-game commander (yours is at")} <a href="https://inara.cz/elite/cmdr-settings-api/" target="_blank" rel="noopener">${uiText("web.inara-cz-settings-api-key", "inara.cz → Settings → API key")}</a>; it stays on this Outrider). ` +
     `Switch Inara off in EDMC, EDDI or EDDiscovery first: two apps sending can get the key revoked (Outrider sees only EDMC's setting).</div>` +
-    (inacc || `<div class="unk">${uiText("web.no-commander-seen-yet", "no commander seen yet")}</div>`)) + `<div class="hint" id="uploadsMsg">${esc(uploadsNote)}</div>` +
+    (inacc || `<div class="unk">${uiText("web.no-commander-seen-yet", "no commander seen yet")}</div>`)) + block("eddb2", row("eddb2") +
+    `<div class="hint">${uiText("sync26.yourKey", "Your key is at")} <a href="https://eddb2.io/account" target="_blank" rel="noopener">${uiText("sync26.keyAt", "eddb2.io → Account → API keys")}</a>${uiText("sync26.keyHere", "; it stays on this Outrider.")} ` +
+    `${uiText("sync26.privacy", "What EDDB2 gets stays with your account: nobody else sees it. While EDDB2's own plugin for EDMC or EDDiscovery is connected, Outrider steps back, unless you chose a program on EDDB2.")}</div>` +
+    eddb2Html(u)) + `<div class="hint" id="uploadsMsg">${esc(uploadsNote)}</div>` +
     (u.simulate ? `<div class="unk">${uiText("web.simulate-nothing-is-uploaded", "--simulate: nothing is uploaded")}</div>` : "");
 }
 function renderUploads() {
   const box = document.getElementById("uploadsBox");
   if (!box || !data) return;
   // a field being typed in is not redrawn under the player's fingers
-  if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT" && document.activeElement.type !== "checkbox") return;
+  const at = document.activeElement;   // nor an open list
+  if (box.contains(at) && (at.tagName === "SELECT" || (at.tagName === "INPUT" && at.type !== "checkbox"))) return;
   const html = uploadsHtml(data.uploads);
   if (html === uploadsDrawn) return;
   // what was typed in an account row and not saved yet stays (a redraw of the counts must not wipe it)
   const typed = [...box.querySelectorAll(".edsmacc")].map(row => [row.dataset.cmdr, row.querySelector(".edsmName").value,
                                                                    row.querySelector(".edsmKey").value, row.querySelector(".edsmName").defaultValue]);
   const typedInara = [...box.querySelectorAll(".inaraacc")].map(row => [row.dataset.cmdr, row.querySelector(".inaraKey").value]);
+  const typedKey = (box.querySelector(".eddb2Key") || {}).value || "";
+  const typedIds = [...box.querySelectorAll(".eddb2id")].map(row => [row.dataset.cmdr, row.querySelector(".eddb2Id").value, row.querySelector(".eddb2Id").defaultValue]);
   box.innerHTML = html; uploadsDrawn = html;
+  if (typedKey && box.querySelector(".eddb2Key")) box.querySelector(".eddb2Key").value = typedKey;
+  for (const [cmdr, id, was] of typedIds) {
+    const row = [...box.querySelectorAll(".eddb2id")].find(r => r.dataset.cmdr === cmdr);
+    // typed in capitals and just saved: the field has it as the server keeps it
+    if (row && id !== was && id.trim().toLowerCase() !== row.querySelector(".eddb2Id").defaultValue) row.querySelector(".eddb2Id").value = id;
+  }
   for (const [cmdr, name, key, was] of typed) {
     const row = [...box.querySelectorAll(".edsmacc")].find(r => r.dataset.cmdr === cmdr);
     if (!row) continue;
@@ -15510,6 +17290,12 @@ function renderUploads() {
   }
   unsavedRedraw();
 }
+/* A button of the box pressed: the field typed in lets go of the focus (Safari leaves it there), so the answer is drawn. */
+function uploadsLetGo() {
+  const at = document.activeElement;
+  if (at && document.getElementById("uploadsBox").contains(at) && ((at.tagName === "INPUT" && at.type !== "checkbox") || at.tagName === "SELECT")) at.blur();
+}
+document.getElementById("uploadsBox").addEventListener("click", e => { if (e.target.closest("button, a, input[type=checkbox]")) uploadsLetGo(); }, true);   // before the button's own
 async function setUpload(service, on, confirmed) {
   try {
     const j = await apiJson("api/uploads", {method: "POST", headers: {"Content-Type": "application/json"},
@@ -15547,7 +17333,7 @@ document.getElementById("uploadsBox").addEventListener("click", async e => {
 document.getElementById("uploadsBox").addEventListener("click", async e => {
   const b = e.target.closest("[data-kcheck]"); if (!b) return;
   const service = b.dataset.kcheck, row = b.closest("[data-cmdr]"), cmdr = row.dataset.cmdr, k = `${service}:${cmdr}`;
-  const body = {commander: cmdr, api_key: row.querySelector(service === "edsm" ? ".edsmKey" : ".inaraKey").value};
+  const body = {commander: cmdr, api_key: row.querySelector({edsm: ".edsmKey", inara: ".inaraKey", eddb2: ".eddb2Key"}[service]).value};
   if (service === "edsm") body.name = row.querySelector(".edsmName").value;
   keyChecks[k] = {busy: true};
   uploadsDrawn = ""; renderUploads();
@@ -15567,6 +17353,7 @@ document.getElementById("uploadsBox").addEventListener("change", e => {
 // S47's block: what is typed is kept in BF (a redraw draws it back), its open state too; each button posts its action
 document.getElementById("uploadsBox").addEventListener("input", e => {
   const f = e.target.closest("[data-bf]"); if (f) BF[f.dataset.bf] = f.value;
+  const im = e.target.closest("[data-im]"); if (im) IM[im.dataset.im] = im.value;   // kept at once: a redraw drew the first commander again
 });
 document.getElementById("uploadsBox").addEventListener("toggle", e => {
   if (e.target.classList && e.target.classList.contains("bfill") && !e.target.classList.contains("imlog")) BF.open = e.target.open;   // the Import block has bfill's look, and its own state
@@ -15616,6 +17403,58 @@ document.getElementById("uploadsBox").addEventListener("click", async e => {
     uploadsDrawn = ""; renderUploads();
   }
 });
+// EDDB2: the key (Save, remove), a commander's ID, a switch, the flight plan offered; each answer redraws the block
+async function eddb2Post(body, done) {
+  try {
+    const j = await apiJson("api/uploads/eddb2", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    uploadsNote = j.error || j.note || done;
+    if (!j.error && data.uploads) { delete j.note; data.uploads.eddb2 = Object.assign({}, data.uploads.eddb2 || {}, j); }
+    return !j.error;
+  } catch (err) {
+    uploadsNote = `could not reach Outrider: ${err.message}`;
+    return false;
+  } finally {
+    uploadsDrawn = ""; renderUploads();
+  }
+}
+async function eddb2LoadPlan() {
+  try {
+    const j = await apiJson("api/uploads/eddb2/plan", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    uploadsNote = j.error || uiText("sync26.loaded", "EDDB2's flight plan is your trade route now");
+    if (j.error) toast(j.error);   // pressed on the banner's card, with Settings closed
+    if (!j.error && data.uploads) data.uploads.eddb2 = Object.assign({}, data.uploads.eddb2 || {}, j);
+  } catch (err) {
+    toast(uploadsNote = `could not reach Outrider: ${err.message}`);
+  } finally {
+    uploadsDrawn = ""; renderUploads();
+  }
+}
+document.getElementById("uploadsBox").addEventListener("click", async e => {
+  const acc = e.target.closest(".eddb2acc"), idRow = e.target.closest(".eddb2id"), plan = e.target.closest("[data-eddb2plan]");
+  if (plan) { plan.disabled = true; return eddb2LoadPlan(); }
+  if (idRow && e.target.closest(".eddb2IdSave")) {
+    const f = idRow.querySelector(".eddb2Id");
+    f.blur();
+    if (await eddb2Post({commander: idRow.dataset.cmdr, cmdr_id: f.value.trim()}, uiText("sync26.savedID", "CMDR {name}'s ID saved", {name: idRow.dataset.cmdr}))) f.defaultValue = f.value.trim().toLowerCase();
+    return;
+  }
+  if (!acc) return;
+  const save = e.target.closest(".eddb2Save"), remove = e.target.closest(".eddb2Remove");
+  if (!save && !remove) return;
+  e.preventDefault();
+  if (remove && !confirm(uiText("sync26.forget", "Forget the EDDB2 API key? Outrider stops reporting to EDDB2 until you save one again."))) return;
+  const key = acc.querySelector(".eddb2Key");
+  key.blur();
+  if (await eddb2Post(remove ? {remove: true} : {api_key: key.value}, remove ? uiText("sync26.removed", "removed") : uiText("sync26.saved", "saved"))) {
+    const k = document.querySelector("#uploadsBox .eddb2Key");
+    if (k) k.value = "";   // saved: nothing typed is kept over the redraw
+    uploadsDrawn = ""; renderUploads();
+  }
+});
+document.getElementById("uploadsBox").addEventListener("change", e => {
+  const box = e.target.closest("[data-eddb2opt]");
+  if (box) eddb2Post({options: {[box.dataset.eddb2opt]: box.checked}}, "");
+});
 document.getElementById("uploadsBox").addEventListener("click", async e => {
   const row = e.target.closest(".inaraacc"); if (!row) return;
   const save = e.target.closest(".inaraSave"), remove = e.target.closest(".inaraRemove");
@@ -15624,7 +17463,7 @@ document.getElementById("uploadsBox").addEventListener("click", async e => {
   const body = remove ? {commander: row.dataset.cmdr, remove: true} : {commander: row.dataset.cmdr, api_key: row.querySelector(".inaraKey").value};
   try {
     const j = await apiJson("api/uploads/inara", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-    uploadsNote = j.error || (remove ? "removed" : "saved");
+    uploadsNote = j.error || (remove ? uiText("sync26.removed", "removed") : uiText("sync26.saved", "saved"));
     if (!j.error) {
       if (data.uploads && data.uploads.inara) data.uploads.inara.accounts = j.accounts;
       row.querySelector(".inaraKey").value = "";   // saved: nothing typed is kept over the redraw
@@ -15645,7 +17484,7 @@ document.getElementById("uploadsBox").addEventListener("click", async e => {
     : {commander: row.dataset.cmdr, name: row.querySelector(".edsmName").value, api_key: row.querySelector(".edsmKey").value};
   try {
     const j = await apiJson("api/uploads/edsm", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-    uploadsNote = j.error || (remove ? "removed" : "saved");
+    uploadsNote = j.error || (remove ? uiText("sync26.removed", "removed") : uiText("sync26.saved", "saved"));
     if (!j.error) {
       if (data.uploads && data.uploads.edsm) data.uploads.edsm.accounts = j.accounts;
       row.querySelector(".edsmKey").value = "";   // saved: nothing typed is kept over the redraw
@@ -15903,8 +17742,9 @@ const jumpsFor = d => {
 const hazardNote = sc => !sc ? "" : /^N$/.test(sc) ? "neutron star: throttle down on arrival, mind the jet cone"
   : /^D/.test(sc) ? "white dwarf: throttle down on arrival, mind the jet cone"
   : /^(H|SupermassiveBlackHole)$/.test(sc) ? "black hole: throttle down on arrival" : "";
+// the bio level judges with the first-footfall ×5 when Count first footfall is on, as its call-out does
 function hotClasses(b) {
-  return (b.base_value != null && b.base_value >= hlLevel("body") ? " hot" : "") + (bioWorth(b) >= hlLevel("bio") ? " biohot" : "");
+  return (b.base_value != null && b.base_value >= hlLevel("body") ? " hot" : "") + (bioWorth(b) * ffFactor(bioFactor(b)) >= hlLevel("bio") ? " biohot" : "");
 }
 // rebuy multiples: blank = off
 for (const [id, key] of [["rebuyWarn", "rebuyWarn"], ["rebuyUrgent", "rebuyUrgent"]]) {
@@ -15919,6 +17759,9 @@ for (const [id, key] of [["rebuyWarn", "rebuyWarn"], ["rebuyUrgent", "rebuyUrgen
 const codexNewEl = document.getElementById("codexNewCounts");
 codexNewEl.checked = codexNewCounts();
 codexNewEl.onchange = () => { store.set("codexNewCounts", codexNewEl.checked); render(); };
+const bioFootEl = document.getElementById("bioFootfallCounts");
+bioFootEl.checked = bioFootfallCounts();
+bioFootEl.onchange = () => { store.set("bioFootfallCounts", bioFootEl.checked); render(); };
 const maxBonusEl = document.getElementById("maxBonus");
 const showMaxBonus = () => { maxBonusEl.checked = maxBonus(); };
 maxBonusEl.onchange = () => { maxBonusCfg = maxBonusEl.checked; store.set("maxBonus", maxBonusCfg); renderHere(); };
@@ -16071,6 +17914,11 @@ function applySettings(doc) {
   for (const k of SETTINGS_KEYS) {
     try { if (use(k)) localStorage.setItem(k, JSON.stringify(doc.settings[k])); else localStorage.removeItem(k); } catch {}
   }
+  // a level the import took away here goes on the server too (the overlay, the voice and the tablets follow its copy): back
+  // to the server's saved settings', else the config's. The ones it brought are sent after the reload (shareOwnLevels)
+  const gone = {}, sv = (window.SERVER_DEFAULTS && window.SERVER_DEFAULTS.settings) || {}, lv = (data && data.levels) || {};
+  for (const k of SHARED_LEVELS) if (!use(k) && lv[k] != null) gone[k] = k in sv && settingOk(k, sv[k]) ? sv[k] : k === "unsoldCfg" ? {} : null;
+  if (Object.keys(gone).length) shareLevels(gone);
   return {applied: SETTINGS_KEYS.filter(use).length, skipped};
 }
 function drawSettingsServer() {
@@ -16145,6 +17993,14 @@ bioMinEl.onchange = () => {
   bioMinCfg = bioMinEl.value.trim() === "" || !isFinite(v) || v < 0 ? null : Math.round(v);
   store.set("bioMinCfg", bioMinCfg); showBioMin(); render();
 };
+const bioSpeciesMinEl = document.getElementById("bioSpeciesMin");
+function showBioSpeciesMin() { bioSpeciesMinEl.value = bioSpeciesMinCfg ?? ""; bioSpeciesMinEl.placeholder = bioSpeciesMinNow(); }
+showBioSpeciesMin();
+bioSpeciesMinEl.onchange = () => {
+  const v = Number(bioSpeciesMinEl.value);
+  bioSpeciesMinCfg = bioSpeciesMinEl.value.trim() === "" || !isFinite(v) || v < 0 ? null : Math.round(v);
+  store.set("bioSpeciesMinCfg", bioSpeciesMinCfg); showBioSpeciesMin(); render();
+};
 document.querySelectorAll("[data-reset]").forEach(r => r.onclick = e => {
   e.preventDefault();   // the link sits inside a <label>: don't let the click also toggle or focus its input
   const id = r.dataset.reset;
@@ -16154,7 +18010,8 @@ document.querySelectorAll("[data-reset]").forEach(r => r.onclick = e => {
   }
   else if (id === "maxBonus") { maxBonusCfg = null; store.set("maxBonus", null); showMaxBonus(); renderHere(); }
   else if (id === "hlBody" || id === "hlBio") { hlCfg[id === "hlBody" ? "body" : "bio"] = null; store.set("highlightCfg", hlCfg); showHl(); renderHere(); }
-  else if (id === "bioMin") { bioMinCfg = null; store.set("bioMinCfg", null); showBioMin(); }
+  else if (id === "bioMin") { bioMinCfg = null; store.set("bioMinCfg", null); showBioMin(); if (data) render(); }
+  else if (id === "bioSpeciesMin") { bioSpeciesMinCfg = null; store.set("bioSpeciesMinCfg", null); showBioSpeciesMin(); if (data) render(); }
   else if (id === "highG") { store.set("highG", null); showHighG(); renderHere(); }
   else if (id === "moduleWarn") { store.set("moduleWarn", null); showModWarn(); }
   else if (id === "fuelJumps") { store.set("fuelJumps", null); showFuelJumps(); if (data) render(); }
@@ -16207,6 +18064,7 @@ function showAlertSection(i, remember = true) {
 alertChips.addEventListener("click", e => { const b = e.target.closest("[data-sec]"); if (b) showAlertSection(Number(b.dataset.sec)); });
 document.getElementById("alertsBtn").onclick = () => {
   sfClear();
+  if (document.getElementById("serverSettings").open) loadServerSettings();   // left open: no toggle will read it again
   setSecsRestore();
   drawSpeechStyles(); fillThresholds(); unsavedReset(); alertDialog.showModal(); drawSpeechLog(); loadAskLog(); drawSettingsUnsaved();
   const last = store.get("alertSection", ""), li = alertSections.findIndex(s => s.dataset.chip === last);
@@ -16727,8 +18585,8 @@ const UNSAVED_SECS = {
       .filter(([k, el]) => el.type === "checkbox" ? el.checked !== !!seq[k] : el.value !== atText(k, seq[k])).map(([, el]) => el);
   },
   screenshots: () => SC_FIELDS().filter(el => el.dataset.orig !== undefined && scNow(el) !== el.dataset.orig),
-  uploads: () => [...document.querySelectorAll("#uploadsBox .edsmName")].filter(el => el.value !== el.defaultValue)
-    .concat([...document.querySelectorAll("#uploadsBox .edsmKey, #uploadsBox .inaraKey")].filter(el => el.value !== "")),
+  uploads: () => [...document.querySelectorAll("#uploadsBox .edsmName, #uploadsBox .eddb2Id")].filter(el => el.value !== el.defaultValue)
+    .concat([...document.querySelectorAll("#uploadsBox .edsmKey, #uploadsBox .inaraKey, #uploadsBox .eddb2Key")].filter(el => el.value !== "")),
   server: () => {
     const box = document.getElementById("serverSettingsBody"), ch = srvChanges();
     return [...box.querySelectorAll("[data-key]")].filter(el => ch[el.dataset.sec] && el.dataset.key in ch[el.dataset.sec]);
@@ -16773,8 +18631,8 @@ function settingsHold() {
 // Save: the section's own save; Discard: every field back to its saved value
 const UNSAVED_SAVE = {honk: saveHonkCfg, autotarget: atSave, screenshots: saveShotCfg, server: saveServerConfig,
   uploads: async () => {
-    const rows = new Set(UNSAVED_SECS.uploads().map(el => el.closest(".edsmacc, .inaraacc")));
-    for (const row of rows) row.querySelector(".edsmSave, .inaraSave").click();
+    const rows = new Set(UNSAVED_SECS.uploads().map(el => el.closest(".edsmacc, .inaraacc, .eddb2acc, .eddb2id")));
+    for (const row of rows) row.querySelector(".edsmSave, .inaraSave, .eddb2Save, .eddb2IdSave").click();
   }};
 function discardUnsaved(key) {
   if (key === "honk" || key === "screenshots") {
@@ -16788,8 +18646,8 @@ function discardUnsaved(key) {
       if (seq) { if (el.type === "checkbox") el.checked = !!seq[k]; else el.value = atText(k, seq[k]); }
     }
   } else if (key === "uploads") {
-    document.querySelectorAll("#uploadsBox .edsmName").forEach(el => { el.value = el.defaultValue; });
-    document.querySelectorAll("#uploadsBox .edsmKey, #uploadsBox .inaraKey").forEach(el => { el.value = ""; });
+    document.querySelectorAll("#uploadsBox .edsmName, #uploadsBox .eddb2Id").forEach(el => { el.value = el.defaultValue; });
+    document.querySelectorAll("#uploadsBox .edsmKey, #uploadsBox .inaraKey, #uploadsBox .eddb2Key").forEach(el => { el.value = ""; });
   } else if (key === "server") {
     const box = document.getElementById("serverSettingsBody");
     box.querySelectorAll("[data-key]").forEach(el => {
@@ -16888,11 +18746,13 @@ document.getElementById("shotBacklog").onclick = async () => {
 // Settings opened on Server settings (a notice's button): `section`, a config section to unfold ("journals")
 // Settings at one of its sections (data-sec-key), opened
 function openSettingsSection(key) {
+  if (TABLET) return;
   if (!alertDialog.open) document.getElementById("alertsBtn").click();
   const i = alertSections.findIndex(s => s.dataset.secKey === key);
   if (i >= 0) showAlertSection(i);
 }
 function openServerSettings(section, key) {
+  if (TABLET) return;
   srvWant = section ? {section, key} : null;                  // its group opens once drawn
   srvFocus = section && key ? `srv-${section}-${key}` : null;   // that key's field gets the focus once drawn (S43)
   if (!alertDialog.open) document.getElementById("alertsBtn").click();
@@ -16927,12 +18787,13 @@ function backupSpaceHtml(sp) {
     (aside.length ? ` · <span title="${esc(aside.map(a => a.path).join("\n"))}">${uiText("web.count-pre-restore-cop-plural-size", "{count} pre-restore cop{plural} {size}", {count: String(aside.length), plural: String(aside.length === 1 ? "y" : "ies"), size: String(mb(asideN))})}</span>` : "") +
     (sp.free != null ? ` · ${mb(sp.free)} free${sp.low ? `: under two backups' worth (each needs about ${mb(sp.db * 1.2)})` : ""}` : "") + `</div>`;
 }
+// the zip the command restores: the row you clicked (bk.pick), else the newest, also when a newer one has come
+const bkPicked = rows => rows.find(b => b.name === bk.pick) || rows[0];
 function renderBackups() {
   const box = document.getElementById("srvBackupsBody"), r = bk.list;
   if (!box || !r) return;
   const rows = Array.isArray(r.backups) ? r.backups : [];
-  if (!rows.some(b => b.name === bk.pick)) bk.pick = rows.length ? rows[0].name : null;
-  const pick = rows.find(b => b.name === bk.pick), docker = r.install === "docker";
+  const pick = bkPicked(rows), docker = r.install === "docker";
   const when = t => new Date(t * 1000).toLocaleString([], {year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
   const every = Number(r.every_days) || 0;
   box.innerHTML = (r.folder ? `<div class="hint">In <code>${esc(r.folder)}</code>${uiText("web.newest-first-the-newest-count-are-kept", ", newest first: the newest {count} are kept.", {count: String(esc(r.keep))})} ` +
@@ -16941,7 +18802,7 @@ function renderBackups() {
     (r.error ? `<div class="hint warnc">${uiText("backup.listError", "Cannot list the backups:")} ${esc(r.error)}</div>` : "") + backupSpaceHtml(r.space) +
     (rows.length ? `<table class="bklist"><thead><tr><th>${uiText("backup.table.name", "Backup")}</th><th>${uiText("backup.table.time", "Made")}</th><th>${uiText("backup.table.size", "Size")}</th></tr></thead><tbody>` + rows.map(b => {
       const k = BK_KIND[b.kind];
-      return `<tr data-bk="${esc(b.name)}"${b.name === bk.pick ? ` class="sel" aria-selected="true"` : ""} tabindex="0" title="click: the command below restores this one">` +
+      return `<tr data-bk="${esc(b.name)}"${b === pick ? ` class="sel" aria-selected="true"` : ""} tabindex="0" title="click: the command below restores this one">` +
         `<td><code>${esc(b.name)}</code>${k ? ` <span class="bkkind ${esc(b.kind)}" title="${esc(k[1])}">${esc(k[0])}</span>` : ""}</td>` +
         `<td>${esc(when(b.ts))}</td><td class="num">${(b.size / 1e6).toFixed(1)} MB</td></tr>`;
     }).join("") + `</tbody></table>` : r.error ? "" : `<div class="hint">${uiText("backup.empty", "No backups yet.")}</div>`) +
@@ -16956,7 +18817,7 @@ document.getElementById("srvBackupsBody").addEventListener("click", e => {
   const row = e.target.closest("tr[data-bk]");
   if (row) { bk.pick = row.dataset.bk; renderBackups(); return; }
   if (e.target.closest("#bkCopy")) {
-    const pick = ((bk.list && bk.list.backups) || []).find(b => b.name === bk.pick);
+    const pick = bkPicked((bk.list && bk.list.backups) || []);
     if (pick) copyText(pick.command, "the restore command");
   }
 });
@@ -17183,6 +19044,7 @@ const NOTICE_ACTIONS = {
   "open:server:commander": ["Commander filter", () => openServerSettings("journals", "commander")],
   "commander:choose": ["Choose a commander", () => openCmdrChooser()],
   "open:screenshots": ["Screenshots", () => openSettingsSection("screenshots")],
+  "eddb2:load": [uiText("sync26.load", "Load it"), () => eddb2LoadPlan()],
 };
 // S9-S4, Discussion #18: the commander chooser (the commander cards' button, Settings → Server's Choose… beside
 // [journals] commander): every commander the journals hold (data.commanders), or every one mixed; a pick sets the filter,
@@ -17211,7 +19073,9 @@ document.getElementById("cmdrRows").addEventListener("click", async e => {
   let r;
   try { r = await apiJson("api/journals/commander", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({commander: who})}); }
   catch { r = {error: "Outrider not reachable"}; }
+  if (!r.error && document.getElementById("serverSettings").open) loadServerSettings();   // no restart may follow (r.note)
   toast(r.error ? uiText("web.could-not-set-it-reason", "Could not set it: {reason}", {reason: String(r.error)}) : r.note || `${who ? `Only ${name}` : "Every commander"} now: Outrider is restarting to read the journals again`);
+
 });
 // S7: ExploData's colour tables missing (the first start's download failed): a note where colour variants would show
 // (the Exo-Biology checklist, the body pop's Bio section, Here's legend) beside the banner's card, each with Retry
@@ -17413,11 +19277,17 @@ function sayConnection(text) {
   toast(text);
   if (speechOn && speakerHere()) speak(text, {kind: "connection"});   // where "Lost contact" was said (a tablet too)
 }
-function setConnected(ok) {
+// `real`: a real answer, not "starting" (Outrider reads its journals: connected, but nothing is alerted or said yet).
+// "Back in contact" waits for one, and for Piper's voice to be loaded (BACK_WAIT_MS at most), or it was never heard
+const BACK_WAIT_MS = 60000;
+let backSince = 0;
+const voiceLoading = () => { const t = data && data.tts;   // only a voice on its way, and only where it would speak
+  return !!(t && t.available && t.engine !== "piper" && (t.voices || []).length && /^(starting|loading )/.test(t.status || "")
+            && speechOn && speakerHere() && speechEngine() !== "browser"); };
+function setConnected(ok, real = ok) {
   setTimeout(drawLinkPill, 0);
   if (ok && disconnected) {
     disconnected = null; disconnectedAt = 0;
-    if (lostSaid) { lostSaid = false; sayConnection("Back in contact with Outrider."); }
     if (data) render();
   }
   else if (!ok && !disconnected) {
@@ -17426,6 +19296,11 @@ function setConnected(ok) {
   }
   else if (!ok && !lostSaid && Date.now() - disconnectedAt >= LOST_SAY_MS) {
     lostSaid = true; sayLost();
+  }
+  if (!ok) backSince = 0;
+  else if (real && lostSaid) {
+    if (!backSince) backSince = Date.now();
+    if (!voiceLoading() || Date.now() - backSince >= BACK_WAIT_MS) { lostSaid = false; backSince = 0; sayConnection("Back in contact with Outrider."); }
   }
 }
 // A payload the page fails to draw is not a lost connection: the error shows in the Data tile, and polling
@@ -17473,7 +19348,7 @@ async function poll(once = false) {
                           ac ? {signal: ac.signal} : undefined);
     if (r.status === 401) return signInAgain();   // the session ended ([server] password changed, signed out)
     if (r.status === 200 || r.status === 204) heard(true);   // an answer long after it was asked: the page slept meanwhile
-    if (r.status === 200) { data = await r.json(); version = data.version; fresh = true; }
+    if (r.status === 200) { data = await r.json(); version = data.version; fresh = true; data.got_at = Date.now(); }
     else if (r.status === 204 && woke) version = -1;   // no news, but come back with the whole payload to re-baseline on
     ok = r.status === 200 || r.status === 204;
     starting = await startingAnswer(r);
@@ -17481,7 +19356,7 @@ async function poll(once = false) {
   } catch {} finally { if (timer) clearTimeout(timer); }
   if (fresh) pageError = null;
   pageStarting = starting;
-  let drawn = guarded("drawing", () => setConnected(ok || !!starting));
+  let drawn = guarded("drawing", () => setConnected(ok || !!starting, ok));
   if (fresh) { const alerted = guarded("alerts", onData), rendered = guarded("drawing", render); drawn = drawn && alerted && rendered; }
   if (!drawn && data) guarded("drawing", renderStrip);   // at least the Data tile, which says what failed
   // the server holds the request until something changes, so ask again at once; back off if it failed
@@ -17655,9 +19530,12 @@ function tabSetup() {
   document.getElementById("tabRailReset").onclick = () => tabRailSave(true);
   // before the page's own handlers (a name's click copies it, which means nothing on a tablet)
   document.addEventListener("click", tabRowTap, true);
-  const hint = document.querySelector("#mapView .hint");   // the galaxy map by touch
+  const hint = document.getElementById("mHintNear");   // the star map by touch
   if (hint) hint.textContent = uiText("web.one-finger-rotates-two-fingers-move-pinch-to", "One finger rotates · two fingers move · pinch to zoom · tap a system for its card (Target when auto-target works here, Copy name, Plot route). ") +
     uiText("web.the-grid-is-the-galactic-plane-through-your", "The grid is the galactic plane through your position; stalks drop each system onto it.");
+  const ghint = document.getElementById("mHintGal");
+  if (ghint) ghint.textContent = uiText("update.touch0", "One finger rotates · two fingers move · pinch to zoom · tap a jump for its card (Target when auto-target works here, Copy name, Plot route). ") +
+    uiText("update.touch1", "Your path is drawn at each system's real height; the regions lie on the galactic plane, and stalks join each jump to it once you zoom in.");
   tabDrawNav(); tabDrawCaption(); tabDrawAsk();
 }
 // the themes with an emblem under the page list (their stylesheets set it; static/emblems/CREDITS.txt)
@@ -17716,9 +19594,13 @@ function shipLightWords(words) {
   if (heat) return uiText("ship.overheated", "overheated {seconds} s · check modules", {seconds: heat[1]});
   return words.split(" · ").map(word => uiText("ship.state." + word, word)).join(" · ");
 }
+// the oxygen left now: the server's figure counted down from when its payload came (data.got_at, set by poll). A redraw
+// with no new payload (tapping to Ship) restarted it from the payload's figure, up to ~45 s too much (Fable round 14)
+const oxygenNow = () => { const o = data && data.panel && data.panel.oxygen_left;
+  return o == null ? null : Math.max(0, o - Math.floor((Date.now() - (data.got_at || Date.now())) / 1000)); };
 function shipLightHtml(l) {
   const oxygen = l.id === "life_support" && l.words === "off" && data.panel.oxygen_left != null;
-  const words = oxygen ? oxygenWords(data.panel.oxygen_left) : l.id === "life_support" && l.words === "off" ? "off · goes out when it's back on" : l.words;
+  const words = oxygen ? oxygenWords(oxygenNow()) : l.id === "life_support" && l.words === "off" ? "off · goes out when it's back on" : l.words;
   const cls = `tb-lt tb-lt-${l.level}${l.wide ? " wide" : ""}${l.id === "life_support" && l.level !== "off" ? " pulse" : ""}`;
   const inner = `<span class="tb-ltname">${esc(uiText("ship.light." + l.id, l.label))}</span>${words ? `<small${oxygen ? " data-oxygen" : ""}>${esc(shipLightWords(words))}</small>` : ""}`;
   return l.latched ? `<button type="button" class="${cls}" data-light="${esc(l.id)}" data-panel-ack="${esc(l.id)}">${inner}</button>`
@@ -17743,13 +19625,11 @@ function renderShip() {
     shipFig("Cargo", p.cargo != null ? `${Math.round(p.cargo)}${s.cargo_capacity != null ? ` / ${s.cargo_capacity}` : ""} t` : "—", s.cargo_capacity ? 100 * (p.cargo || 0) / s.cargo_capacity : 0, "") +
     `<div class="tb-shipfig"><span class="tb-k">${uiText("web.power", "Power")}</span><div class="tb-pips">${pipCol(pips[0], "SYS")}${pipCol(pips[1], "ENG")}${pipCol(pips[2], "WEP")}</div></div></div>`;
   document.getElementById("shipLights").innerHTML = shipPageLights().map(shipLightHtml).join("");
-  TB.shipGot = Date.now();
-  TB.shipOxygen = p.oxygen_left;
 }
 // the oxygen counts down between payloads (the server sends one only when something changes)
-setInterval(() => { if (!TABLET || view !== "ship" || TB.shipOxygen == null || !TB.shipGot) return;
+setInterval(() => { if (!TABLET || view !== "ship" || oxygenNow() == null) return;
   const el = document.querySelector("#shipLights [data-oxygen]");
-  if (el) el.textContent = oxygenWords(Math.max(0, TB.shipOxygen - Math.floor((Date.now() - TB.shipGot) / 1000))); }, 1000);
+  if (el) el.textContent = oxygenWords(oxygenNow()); }, 1000);
 document.getElementById("shipView").addEventListener("click", async e => {
   const b = e.target.closest("[data-panel-ack]");
   if (!b) return;
@@ -17921,7 +19801,7 @@ function tabDrawAlerts() {
     (ALERT_GROUPS[k] ? `<h4 class="tb-alertgroup">${esc(alertGroupUi(k))}</h4>` : "") +
     `<div class="tb-alertrow"><div class="tb-alertname"><b>${esc(alertNameUi(k))}</b><span class="tb-note">${esc(alertSummaryUi(k, label))}</span></div>` +
     `<div class="tb-alerttogs">${UNSPOKEN.has(k) ? "" : tog("tspeak", k, alertSpeak[k], esc(uiText("settings.form.tabletVoice", "🗣 Voice")))}` +
-    `${snd || k === "arrival" ? tog("tsound", k, alertSound[k], esc(uiText("settings.form.tabletSound", "🔊 Sound"))) : ""}</div></div>`).join("");
+    `${snd || k === "arrival" ? tog("tsound", k, alertSound[k], esc(uiText("settings.form.tabletSound", "🔔 Sound"))) : ""}</div></div>`).join("");
   const sd = serverSettings();
   document.getElementById("tabAlertsCopy").hidden = !(isObj(sd.alertSpeak) || isObj(sd.alertSound));
 }

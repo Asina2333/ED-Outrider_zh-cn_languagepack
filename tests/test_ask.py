@@ -157,6 +157,7 @@ class Phrases(unittest.TestCase):
         self.assertEqual(go("nearest_scoop"), "Nearest known scoopable star: Far Rich, a K star, 20.5 light years, within one jump.")
         self.assertEqual(go("nearest_ggg"), "Nearest potential green gas giant: B 3 in Far Green, 30.0 light years. "
                                             "A guess from the ladder model: check it in the system map.")   # S27
+        go = lambda c: asyncio.run(ask.fixed_answer(c, fake_get(), limits=(100_000, 0, 0, True, False)))   # noqa: E731
         self.assertEqual(go("whats_left"), "Still to do here: find 1 more body in the FSS; biology on A 1; map A 2.")
         self.assertEqual(go("status_report"), "Start. Fuel 41 percent, 6 jumps. 1.2 million credits unsold. Highway: next Neu, 42 jumps left.")
         self.assertEqual(asyncio.run(ask.fixed_answer("fuel", fake_get(down=True))), "Outrider isn't running (start it, then ask again)")
@@ -288,6 +289,69 @@ class Phrases(unittest.TestCase):
                                             "1 million. Then Back There"))
         left["systems"] = left["systems"][:1]
         self.assertEqual(go((500_000, 10_000_000)), "Nothing worth going back for within 100 light years.")
+
+    def test_left_behind_per_species_minimum(self):
+        """Issue #31: with a per-species minimum, a body's species under it are left out of what it could pay before the
+        bio minimum is applied; a run under way keeps the body; 0 (or no species list) changes nothing."""
+        left = {"systems": [
+            {"name": "Small Ones", "distance": 2.0, "unfound": 0, "maps": [], "maps_total": 0,
+             "bio": [{"body": "1", "value": 12_000_000, "left": [{"genus": "Bacterium", "value": 4_000_000},
+                                                                {"genus": "Fungoida", "value": 4_000_000},
+                                                                {"genus": "Tussock", "value": 4_000_000}]}]},
+            {"name": "Started", "distance": 3.0, "unfound": 0, "maps": [], "maps_total": 0,
+             "bio": [{"body": "2", "genera": ["Stratum", "1 more signal"], "value": 1_000_000, "started": ["Stratum"],
+                      "left": [{"genus": "Bacterium", "value": 1_000_000}]}]}]}
+
+        async def get(path, params):
+            return left
+        go = lambda limits: asyncio.run(ask.fixed_answer("left_behind", get, limits=limits))   # noqa: E731
+        self.assertTrue(go((500_000, 10_000_000, 0)).startswith("Left behind nearby: Small Ones"))   # 12M as a body
+        self.assertEqual(go((500_000, 10_000_000, 5_000_000)),
+                         "Left behind nearby: Started, 3.0 light years: biology on 2.")                # each under 5M
+        self.assertEqual(ask.species_worth({"body": "1", "up_to": 9}, 5), {"body": "1", "up_to": 9, "started": False})
+
+    def test_left_behind_keeps_codex_finds(self):
+        """The author, 2026-12-12: while codex finds count, a species new to your codex is never left out by the
+        per-species minimum, and a body with one is worth going back for under the bio minimum too (as the leaving
+        warnings judge it), named so; with codex finds off, the levels alone decide."""
+        left = {"systems": [
+            {"name": "Codex Find", "distance": 2.0, "unfound": 0, "maps": [], "maps_total": 0,
+             "bio": [{"body": "1", "value": 10_500_000, "codex_new": True,
+                      "left": [{"genus": "Tussock", "value": 9_500_000, "codex_new": False},
+                               {"genus": "Fonticulua", "value": 1_000_000, "codex_new": True}]}]},
+            {"name": "Cheap But New", "distance": 3.0, "unfound": 0, "maps": [], "maps_total": 0,
+             "bio": [{"body": "2", "value": 1_000_000, "codex_galaxy": True,
+                      "left": [{"genus": "Bacterium", "value": 1_000_000, "codex_galaxy": True}]}]}]}
+
+        async def get(path, params):
+            return left
+        go = lambda limits: asyncio.run(ask.fixed_answer("left_behind", get, limits=limits))   # noqa: E731
+        self.assertEqual(go((500_000, 10_000_000, 2_000_000, True)),
+                         "Left behind nearby: Codex Find, 2.0 light years: biology on 1 (new to your codex), worth up to "
+                         "10.5 million. Then Cheap But New, 3.0 light years: biology on 2 (new to your codex), worth up to 1 million.")
+        self.assertEqual(go((500_000, 10_000_000, 2_000_000)), go((500_000, 10_000_000, 2_000_000, True)))   # on unless told
+        self.assertEqual(go((500_000, 10_000_000, 2_000_000, False)), "Nothing worth going back for within 100 light years.")
+        kept = ask.species_worth({"body": "1", "species": [{"genus": "A", "up_to": 1, "new_to_codex": True}, {"genus": "B", "up_to": 1}]}, 5)
+        self.assertEqual((kept["species"], kept["up_to"], kept["new_to_codex"]), ([{"genus": "A", "up_to": 1, "new_to_codex": True}], 1, True))
+
+    def test_left_behind_first_footfall(self):
+        """Issue #34: with Count first footfall (the fifth limit), a body the tool marks first_footfall_x5 is judged with
+        its ×5 against both minimums; the worth said stays bonus-free; off, or a ×1 body, as before."""
+        left = {"systems": [{"name": "Feet", "distance": 2.0, "unfound": 0, "maps": [], "maps_total": 0,
+                             "bio": [{"body": "1", "genera": ["Frutexa"], "value": 7_774_700, "factor": 5,
+                                      "left": [{"genus": "Frutexa", "value": 7_774_700}]},
+                                     {"body": "2", "genera": ["Frutexa"], "value": 7_774_700, "factor": 1,
+                                      "left": [{"genus": "Frutexa", "value": 7_774_700}]}]}]}
+
+        async def get(path, params):
+            return left
+        go = lambda limits: asyncio.run(ask.fixed_answer("left_behind", get, limits=limits))   # noqa: E731
+        nothing = "Nothing worth going back for within 100 light years."
+        self.assertEqual(go((500_000, 10_000_000, 0, True)), nothing)
+        self.assertEqual(go((500_000, 10_000_000, 0, True, True)),
+                         "Left behind nearby: Feet, 2.0 light years: biology on 1, worth up to 7.8 million.")
+        self.assertEqual(go((500_000, 1, 10_000_000, True)), nothing)                  # the per-species minimum too
+        self.assertTrue(go((500_000, 1, 10_000_000, True, True)).startswith("Left behind nearby: Feet, 2.0 light years: biology on 1,"))
 
     def test_settings(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:

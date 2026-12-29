@@ -324,6 +324,40 @@ class Tracking(unittest.TestCase):
         st = t.poll()
         self.assertEqual((st.global_x, st.global_y), (0, 0))
 
+    def test_choice_names_the_window_and_every_match(self):
+        """Issue #33: a KDE player's panels were held in a strip at the bottom of the screen and nothing in the log said
+        which window the overlay followed or how big it found it. The tracker now keeps that line, with the other
+        windows whose title matched (listed past the one in front too, which still wins)."""
+        t = T.X11Tracker(LOG, monitor_provider=lambda: [("DP-1", 0, 0, 2560, 1440)], run=self.fake_run())
+        st = t.poll()
+        self.assertEqual(st.identifier, "0x04400003")
+        self.assertEqual(t.choice, 'game window 0x04400003 "Elite - Dangerous (CLIENT)": wmctrl 0,0 2560x1440, '
+                                   'xwininfo 0,0 2560x1440; also matched: 0x03000007 '
+                                   '"Elite - Dangerous wiki - Mozilla Firefox" 100,100 800x600')
+        t = T.X11Tracker(LOG, run=self.fake_run(active="0x02a00001"))   # nothing in front, no monitors: no xwininfo
+        t.poll()
+        self.assertTrue(t.choice.startswith('game window 0x04400003 "Elite - Dangerous (CLIENT)": wmctrl 0,0 2560x1440;'))
+        t = T.X11Tracker(LOG, run=self.fake_run(wmctrl="0x1 0 0 0 10 10 x pc Terminal\n"))
+        t.poll()
+        self.assertIsNone(t.choice)
+
+    def test_describe_choice(self):
+        long = "Elite - Dangerous " + "x" * 100
+        text = T.describe_choice("0x1", [("0x1", long, (0, 1172, 3440, 268))], (0, 1172, 3440, 268))
+        self.assertEqual(text, f'game window 0x1 "{long[:T.CHOICE_TITLE_CHARS - 1]}…": wmctrl 0,1172 3440x268, '
+                               'xwininfo 0,1172 3440x268')
+        self.assertEqual(T.describe_choice("0x9", [], None), "game window 0x9")
+
+    def test_window_note(self):
+        """What the overlay window logs when it changes (issue #33): the tracker's line, the rectangle it draws in and
+        the screen's scale."""
+        self.assertEqual(W.window_note("game window 0x1", None, None), "no game window found (nothing to draw over)")
+        info = T.ScreenInfo("DP-1", (0, 0, 2752, 1152), (0, 0, 3440, 1440), 1.25)
+        self.assertEqual(W.window_note("game window 0x1", (0, 938, 2752, 214), info),
+                         "game window 0x1; drawing in 0,938 2752x214 on screen DP-1 (0,0 2752x1152, native 0,0 3440x1440, "
+                         "scale 1.25)")
+        self.assertEqual(W.window_note(None, (0, 0, 1920, 1080), None), "drawing in 0,0 1920x1080")   # Windows: no choice
+
     def test_title_match(self):
         self.assertTrue(T.matches_window_title("Elite - Dangerous (CLIENT)"))
         self.assertTrue(T.matches_window_title("elite-dangerous"))
@@ -336,6 +370,110 @@ class Tracking(unittest.TestCase):
         self.assertEqual(T.native_rect_to_qt((10, 20, 30, 40), None), (10, 20, 30, 40))
         self.assertEqual(T.title_bar_offset((0, 0, 1920, 1080), 30), (0, 30, 1920, 1050))
         self.assertEqual(T.title_bar_offset((0, 0, 1920, 1080), 0), (0, 0, 1920, 1080))
+
+    def test_xwininfo_missing_is_said(self):
+        """Issue #33's answer: the player's log said wmctrl 0,2350 3440x1440 for Elite's window on a monitor at 0,1175
+        (twice its place: wmctrl adds the window's place in its parent, the desktop itself under KWin on Wayland) and
+        no xwininfo rectangle, which would have put it right. The tracker now says xwininfo is not installed in the
+        log line, and warns once when the window is then on no screen (only then: most never need xwininfo); with
+        xwininfo there the window is where xwininfo says."""
+        wm = "0x04200001  0 0    2350 3440 1440 steam_app_359320.steam_app_359320  pc Elite - Dangerous (CLIENT)\n"
+        monitors = lambda: [("DP-1", 0, 0, 2560, 1175), ("DP-3", 0, 1175, 3440, 1440), ("HDMI-A-1", 3440, 1175, 1920, 1080)]
+
+        def run(xwininfo):
+            def go(cmd, **kw):
+                if cmd[0] == "xwininfo" and xwininfo is None:
+                    raise FileNotFoundError("xwininfo")
+                out = {"wmctrl": wm, "xprop": "_NET_ACTIVE_WINDOW(WINDOW): window id # 0x04200001\n",
+                       "xwininfo": xwininfo}[cmd[0]]
+                return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+            return go
+        t = T.X11Tracker(LOG, monitor_provider=monitors, run=run(None))
+        with self.assertLogs(LOG, "WARNING") as said:
+            st = t.poll()
+            t._last_state = None
+            t.poll()   # warned once, not on every look
+        self.assertEqual(len(said.records), 1)
+        self.assertIn("xorg-xwininfo", said.output[0])
+        self.assertTrue(t.xwininfo_missing)
+        self.assertEqual((st.x, st.y), (0, 2350))   # wmctrl's alone: nothing to correct it with
+        self.assertEqual(t.choice, 'game window 0x04200001 "Elite - Dangerous (CLIENT)": wmctrl 0,2350 3440x1440, '
+                                   'xwininfo not installed')
+        t = T.X11Tracker(LOG, monitor_provider=monitors, run=run(
+            "  Absolute upper-left X:  0\n  Absolute upper-left Y:  1175\n  Width: 3440\n  Height: 1440\n"))
+        st = t.poll()
+        self.assertFalse(t.xwininfo_missing)
+        self.assertEqual((st.x, st.y, st.width, st.height), (0, 1175, 3440, 1440))
+        self.assertTrue(t.choice.endswith("xwininfo 0,1175 3440x1440"))
+        t = T.X11Tracker(LOG, monitor_provider=monitors, run=run("X Error: BadWindow\n"))
+        t.poll()
+        self.assertTrue(t.choice.endswith(", no rectangle from xwininfo"))
+        wm = wm.replace(" 2350 ", " 1175 ")   # one monitor, or GNOME: wmctrl's place is right, no warning
+        t = T.X11Tracker(LOG, monitor_provider=monitors, run=run(None))
+        with self.assertNoLogs(LOG, "WARNING"):
+            t.poll()
+        self.assertTrue(t.xwininfo_missing)
+        self.assertTrue(t.choice.endswith(", xwininfo not installed"))
+
+    def test_xwininfo_warning_counts_native_pixels(self):
+        """Issue #33's check on a scaled desktop: wmctrl gives the window in native pixels and Qt the monitors in
+        logical ones, so at 200 % a full-screen 3840x2160 window, rightly placed, had its centre on the corner of the
+        1920x1080 monitor and was warned about. The check takes the monitors in native pixels when it has them; the
+        reporter's doubled place is still warned about."""
+        def run(wm):
+            def go(cmd, **kw):
+                if cmd[0] == "xwininfo":
+                    raise FileNotFoundError("xwininfo")
+                out = {"wmctrl": wm, "xprop": "_NET_ACTIVE_WINDOW(WINDOW): window id # 0x04200001\n"}[cmd[0]]
+                return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+            return go
+        right = "0x04200001  0 0    0 3840 2160 steam_app_359320.steam_app_359320  pc Elite - Dangerous (CLIENT)\n"
+        t = T.create_tracker(LOG, monitor_provider=lambda: [("eDP-1", 0, 0, 1920, 1080)], platform="linux",
+                             native_monitor_provider=lambda: [("eDP-1", 0, 0, 3840, 2160)], run=run(right))
+        with self.assertNoLogs(LOG, "WARNING"):
+            t.poll()
+        self.assertTrue(t.choice.endswith(", xwininfo not installed"))   # still said in the line
+        doubled = "0x04200001  0 0    2350 3440 1440 steam_app_359320.steam_app_359320  pc Elite - Dangerous (CLIENT)\n"
+        mons = lambda: [("DP-1", 0, 0, 2560, 1175), ("DP-3", 0, 1175, 3440, 1440)]
+        t = T.create_tracker(LOG, monitor_provider=mons, native_monitor_provider=mons, platform="linux", run=run(doubled))
+        with self.assertLogs(LOG, "WARNING"):
+            t.poll()
+
+    def test_native_monitors_keep_their_origin(self):
+        """Fable round 14: Qt keeps a screen's top-left native and divides only its size (two 3840x2160 screens at
+        200 %: 0,0 and 3840,0, each 1920x1080). The second monitor was put at 7680,0, so a game on it was warned about.
+        Read from Qt's high-DPI rules, not tried on a two-monitor scaled desktop."""
+        class G:
+            def __init__(self, *r):
+                self.r = r
+
+            def x(self):
+                return self.r[0]
+
+            def y(self):
+                return self.r[1]
+
+            def width(self):
+                return self.r[2]
+
+            def height(self):
+                return self.r[3]
+
+        class S:
+            def __init__(self, name, r):
+                self.n, self.g = name, G(*r)
+
+            def name(self):
+                return self.n
+
+            def geometry(self):
+                return self.g
+
+            def devicePixelRatio(self):
+                return 2.0
+        mons = W.native_monitors([S("A", (0, 0, 1920, 1080)), S("B", (3840, 0, 1920, 1080))])
+        self.assertEqual(mons, [("A", 0, 0, 3840, 2160), ("B", 3840, 0, 3840, 2160)])
+        self.assertTrue(T._centre_on_a_monitor(T.WindowState(3840, 0, 3840, 2160, True, True), mons))
 
     def test_factory(self):
         self.assertIsInstance(T.create_tracker(LOG, platform="linux"), T.X11Tracker)

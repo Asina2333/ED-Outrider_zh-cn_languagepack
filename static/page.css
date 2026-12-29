@@ -95,6 +95,9 @@ tr.scoopnext td.name::after { content: " ⛽ nearest scoopable"; color: var(--go
 /* a species' colour word in that colour (hereBio().colours), mixed with the text colour so it reads on either theme;
    its own rule, so a row's colour (done green, the bio highlight's purple) never covers it */
 #hereTable .vc { color: color-mix(in srgb, var(--vc) 80%, var(--text)); }
+/* a species under your per-species minimum ("small" after its value): its name dimmed and in italics, the colour's word
+   too, as the map's legend (the author, 2026-12-12); over a highlighted row's colour */
+#hereTable td.bio .sp.small > :is(.lf, .sf), #hereTable td.bio .sp.small .vc { color: var(--muted); font-style: italic; }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) #hereTable .vc { color: color-mix(in srgb, var(--vc) 55%, var(--text)); } }
 #hereTable td.rings { white-space: normal; }   /* "2", "2 mapped", "1 hotspot" stacked: no wider than its heading */
 tr.main td { font-weight: 500; }
@@ -174,6 +177,8 @@ td.bodies { cursor: help; }
 .mapbar button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
   padding: 3px 10px; cursor: pointer; font: inherit; }
 #mStatus { color: var(--muted); }
+#mNear, #mGal { display: contents; } #mNear[hidden], #mGal[hidden] { display: none; }   /* their controls wrap as the bar's own */
+.mapbar .now-sw { margin-left: 0; } .mapbar .now-sw button { font-size: inherit; padding: 3px 12px; }
 #mapWrap { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
   background: radial-gradient(circle at 50% 50%, var(--panel), var(--bg)); }
 #mapCanvas { display: block; width: 100%; touch-action: none; cursor: grab; }
@@ -181,6 +186,7 @@ td.bodies { cursor: help; }
 #mLegend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
 #mLegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 #mLegend i.ring { background: none !important; border: 1.5px solid; }
+#mLegend .grad { display: inline-block; width: 80px; height: 8px; border-radius: 4px; margin: 0 5px; vertical-align: 0; }   /* Galaxy's oldest → newest */
 #mapView .hint { color: var(--muted); font-size: calc(12px * var(--text-scale)); margin-top: 6px; }
 #overView { margin-top: 8px; --ovw: 40%; }
 .ovbar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: calc(13px * var(--text-scale)); margin-bottom: 4px; }
@@ -332,6 +338,10 @@ body.rtdrag { user-select: none; cursor: row-resize; }
 #boxelTable tr.skipped td { opacity: .45; }   /* someone has been there, and Next passes over them (skip on) */
 .bxnear { margin-top: 10px; } .bxnear h4 { margin: 8px 0 2px; font-size: calc(13px * var(--text-scale)); } .bxnear .bxcode { margin: 0 0 6px; font-size: calc(12px * var(--text-scale)); }
 .bxnear .bxyours { color: var(--muted); }
+.bxtab { margin-top: 8px; } .bxlines { margin: 4px 0 6px; padding-left: 18px; font-size: calc(12px * var(--text-scale)); } .bxtabwrap { overflow-x: auto; max-width: 100%; } .bxtable th { text-transform: none; } .bxtable { border-collapse: collapse; font-size: calc(12px * var(--text-scale)); margin: 4px 0; }
+.bxtable th, .bxtable td { padding: 1px 5px; } .bxtable .bxcorner { text-align: left; font-weight: 400; color: var(--muted); } .bxtable tbody tr:nth-child(even) { background: rgba(127,127,127,.06); }
+.bxtable .bxmain td { font-size: calc(11px * var(--text-scale)); color: var(--muted); vertical-align: top; } .bxtable .bxn td { color: var(--muted); }
+.bxhi { font-weight: 700; } .bxlo { color: var(--muted); opacity: .7; }
 .bxgrid { margin-top: 10px; } .bxgctl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; font-size: calc(12px * var(--text-scale)); }
 .bxgctl .mini.on { background: var(--accent); color: var(--bg); }
 .bxg { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); }
@@ -487,6 +497,9 @@ button.icon.hushbtn.on { border-color: var(--warn); }
 .tile .val b { font-weight: 600; }
 .tile .ln { color: var(--muted); font-size: calc(12px * var(--text-scale)); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .ln b { color: var(--text); font-weight: 500; }
+/* the uploads two by two; one with more to say than fits half the tile (held, refused) gets a line of its own */
+#uploadLine { display: flex; flex-wrap: wrap; column-gap: 8px; }
+#uploadLine > div { flex: 0 0 auto; min-width: calc(50% - 4px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .tile.warn .val { color: var(--warn); } .tile.urgent .val { color: var(--bad); }
 .tile.urgent .lbl::after { content: " ⚠"; color: var(--bad); }
 #tUnsold, #tFuel { cursor: help; }
@@ -587,6 +600,23 @@ h3.subhead { font-size: calc(13px * var(--text-scale)); font-weight: 600; color:
 .emseg.carto { fill: var(--earn-carto); } .emseg.bio { fill: var(--earn-bio); } .emseg.mining { fill: var(--earn-mine); }
 .emhit { fill: transparent; } .embar { cursor: pointer; } .embar:hover .emhit { fill: var(--line); fill-opacity: .45; }
 .embar.dim { opacity: .35; } .emband { fill: var(--line); fill-opacity: .45; }
+/* a hotspot opened in CMDR → Sessions: its note, its rocks (one hue, three strengths), its trips */
+.cmtable tr.cmsub td { border-top: 0; padding-top: 0; color: var(--muted); } .cmtable tr.cmsub b { color: var(--text); }
+.hsopen { min-width: 22px; } .cmtable tr.hsdetail > td { border-top: 0; }
+.hsbox { contain: inline-size; padding: 2px 0 10px 26px; } .hsnote { font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.hsnote input { width: min(420px, 80%); }
+.hstrips { border-collapse: collapse; margin-top: 8px; font-size: calc(12px * var(--text-scale)); display: block; overflow-x: auto; }
+.hstrips td, .hstrips th { padding: 3px 14px 3px 0; text-align: left; white-space: nowrap; } .hstrips .num { text-align: right; font-variant-numeric: tabular-nums; }
+.hstrips th { color: var(--muted); font-weight: 600; }
+.rcchart circle { fill: var(--info); } .rcchart .b2, .rcsw.b2 { opacity: .7; } .rcchart .b1, .rcsw.b1 { opacity: .45; }
+.rcchart circle.b0 { fill: var(--muted); opacity: .6; }
+.rchit { fill: transparent; } .rcrock:hover .rchit { fill: var(--line); fill-opacity: .6; } .rcrule { stroke: var(--muted); stroke-dasharray: 3 3; }
+.rcrun { pointer-events: none; } .rcrun polyline { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.rcsw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--info); margin-right: 5px; } .rcsw.b0 { background: var(--muted); opacity: .6; width: 6px; height: 6px; }
+.rcln { display: inline-block; width: 16px; height: 2px; background: var(--text); margin-right: 5px; vertical-align: 3px; }
+.hotrec { color: var(--info); font-size: calc(11px * var(--text-scale)); white-space: nowrap; } .mrec { color: var(--info); }
+.spotpick .mini { padding: 0 7px; } .spotpick button.mini.on { background: var(--accent); color: var(--bg); }
+input.minenote { width: min(340px, 45vw); font: inherit; font-size: .85em; }
 .emtrio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0 24px; }
 .emnotes { margin: 16px 0 0; padding-left: 18px; font-size: calc(13px * var(--text-scale)); } .emnotes li { margin: 2px 0; }
 
@@ -874,7 +904,7 @@ td.name .nearaim { display: inline-block; width: 2.1em; } td.name .nearaim .hwya
 #hwyConsNote { font-size: calc(12px * var(--text-scale)); }
 #hwyView { margin-top: 12px; }
 #hwyPanes { display: flex; flex-direction: column; gap: 8px; }
-#hwyHead { order: 1; font-size: calc(13px * var(--text-scale)); } #hwyMapBox { order: 2; } #hwyPlot { order: 3; } #hwyAuto { order: 4; } #hwyPane { order: 5; }
+#hwyHead { order: 1; font-size: calc(13px * var(--text-scale)); } #hwyMapBox { order: 2; } #hwyPlot { order: 3; } #hwyAuto { order: 4; } #hwyPane { order: 5; } #hwyCancelBar { order: 6; }
 #hwyHead .hwyttl { font-size: calc(16px * var(--text-scale)); font-weight: 600; } #hwyHead .hwyttl .unk { font-size: calc(13px * var(--text-scale)); font-weight: 400; }
 #hwyHead .hwystats b { font-variant-numeric: tabular-nums; }
 #hwyHead .hwystate { margin: 2px 0; } #hwyHead .hwystate b.copy { color: var(--accent); }
@@ -899,8 +929,6 @@ td.name .nearaim { display: inline-block; width: 2.1em; } td.name .nearaim .hwya
 #hwyAuto input[type=number] { width: 4.5em; background: var(--panel); color: var(--text); border: 1px solid var(--line);
   border-radius: 6px; padding: 3px 6px; font: inherit; }
 #hwyAuto .hint { color: var(--muted); font-size: calc(12px * var(--text-scale)); margin: 4px 0; }
-#hwyAutoSteps { margin: 4px 0; padding-left: 1.2em; font-size: calc(12px * var(--text-scale)); list-style: none; }
-#hwyAutoStepsBox > summary { cursor: pointer; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
 #hwyForm .srow { gap: 8px 16px; margin: 6px 0; }
 #hwyForm input[type=text], #hwyForm input[type=number], #hwyForm select { background: var(--panel); color: var(--text);
   border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: inherit; max-width: 100%; }
@@ -919,6 +947,9 @@ html[lang="zh-CN"] .hwy-type-en { margin-top: 2px; font-size: .88em; }
 #hwyForm button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
   padding: 4px 12px; cursor: pointer; font: inherit; }
 #hwyForm button:disabled { opacity: .5; cursor: default; }
+#hwyCancel { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 12px;
+  font: inherit; font-size: calc(13px * var(--text-scale)); cursor: pointer; }
+#hwyCancel:hover { border-color: var(--accent); }
 #hwyForm button.go { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 #hwyForm button.mini { padding: 0 6px; font-size: calc(11px * var(--text-scale)); color: var(--info); }
 #hwyStatus { color: var(--muted); } #hwyStatus.err { color: var(--bad); } #hwyStatus.ok { color: var(--good); }
@@ -1057,12 +1088,12 @@ body.nowmode header, body.nowmode main { display: none; }
 #matTables { display: flex; flex-wrap: wrap; gap: 0 28px; align-items: flex-start; }
 /* Cargo (the Materials tab): the ship's and carrier's holds, the Sell / Buy answers beside them */
 #cargoBox { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-start; margin-top: 10px; }
-#cargoList { flex: 0 1 470px; min-width: 0; } #cargoList:empty { display: none; }
+#cargoList { flex: 0 1 530px; min-width: 0; } #cargoList:empty { display: none; }
 #cargoLook { flex: 1 1 520px; min-width: 0; }
 #cargoList .csub { font-size: calc(11px * var(--text-scale)); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 10px 0 4px; }
 #cargoList .csub span { text-transform: none; letter-spacing: 0; font-size: calc(12px * var(--text-scale)); }
 .cargoTable { width: 100%; font-size: calc(13px * var(--text-scale)); } .cargoTable td { padding: 2px 4px; }
-.cargoTable td.num { white-space: nowrap; } .cargoTable .cact { width: 1%; }
+.cargoTable td { white-space: normal; } .cargoTable th { padding: 2px 4px; text-align: left; } .cargoTable th.num { text-align: right; } .cargoTable td.num { white-space: nowrap; } .cargoTable .cact { width: 1%; }
 .st { display: inline-block; width: 16px; text-align: center; cursor: help; }
 .st.c { color: var(--good); } .st.l { color: var(--warn); } .st.e { color: var(--info); }
 .cargoTable .cage { font-size: calc(11px * var(--text-scale)); cursor: help; } /* a confirmed count's age, "✓ 9 d" (S58) */
@@ -1248,6 +1279,10 @@ details.speechlog { margin-top: 12px; } details.speechlog summary { cursor: poin
 .vclist .vcphr { margin-top: 2px; }
 .vclist .vcnarrow { margin: 2px 0 0; padding-left: 1.4em; color: var(--muted); }
 .spacing.elsewhere { color: var(--warn); }
+/* Where I am: a populated system's security and your standing (standHtml, #35) */
+#standLn b { font-weight: 600; } #standLn b.s-good { color: var(--good); } #standLn b.s-info { color: var(--info); }
+#standLn b.s-warn { color: var(--warn); } #standLn b.s-low { color: var(--accent); } #standLn b.s-bad { color: var(--bad); }
+#standLn b.s-plain { color: var(--muted); }
 #refLn .regionnew { color: var(--good); font-weight: 600; }
 #tripRows tr.hasnote td { border-bottom: none; padding-bottom: 1px; }
 #tripRows tr.tripnote td { font-size: calc(12px * var(--text-scale)); padding-top: 0; padding-left: 24px; white-space: normal; }
@@ -1274,10 +1309,13 @@ details.speechlog { margin-top: 12px; } details.speechlog summary { cursor: poin
 .smap-legend .lg-row { margin: .15em 0; display: grid; grid-template-columns: 2.1em minmax(0, 1fr); column-gap: .3em; align-items: baseline; }
 .smap-legend .lg-mk { text-align: center; } .smap-legend .lg-mk .tg { min-width: 0; color: var(--accent); }
 .smap-legend .lg-mk .sw { margin-right: 0; }
-.smap-legend .lg-nw, .smap-legend .lg-tx > .unk { white-space: nowrap; }   /* a fact wraps whole, never mid-way */
+/* a fact wraps whole, never mid-way; in a row's details (.lg-dt, the tablet's second line) too (review round 13 R) */
+.smap-legend .lg-nw, .smap-legend .lg-tx > .unk, .smap-legend .lg-dt > .unk { white-space: nowrap; }
 .smap-legend .lg-slot { font-size: .88em; }
 #nowView .now-warn .nowsell { color: var(--muted); } #nowView .now-warn .nowsell b { color: var(--text); }
 .smap-legend .lg-bio.faint { opacity: .6; }
+/* a species under your per-species minimum ("small" after its value): its name dimmed and in italics (the author, 2026-12-12) */
+.smap-legend .lg-row.small .lg-tx > b { color: var(--muted); font-style: italic; font-weight: 500; }
 .smap-legend .sw { display: inline-block; width: .8em; height: .8em; border-radius: 50%; margin-right: .4em; vertical-align: -.05em; }
 .smap-legend .tg { display: inline-block; min-width: 2em; font-weight: 600; color: var(--muted); }
 .smap-legend .tg.loc { color: var(--warn); } .smap-legend .tg.ship { color: var(--panel); background: var(--info); border-radius: 3px; padding: 0 3px; font-weight: bold; }
@@ -1477,11 +1515,12 @@ body.app #sBodyPanel { top: 0; max-height: calc(100vh - var(--head-h, 130px) - 4
 body.app #bmTools { margin-top: 0; }
 /* the Highway: the header, the jump list (its pane) and the plot form on the left, the map filling the right */
 body.app #hwyPanes { flex: 1 1 0; min-height: 0; display: grid; gap: 0 16px;
-  grid-template-columns: minmax(380px, min(44%, 860px)) minmax(0, 1fr); grid-template-rows: auto minmax(120px, 1fr) auto auto; }
+  grid-template-columns: minmax(380px, min(44%, 860px)) minmax(0, 1fr); grid-template-rows: auto minmax(120px, 1fr) auto auto auto; }
 body.app #hwyHead { grid-column: 1; grid-row: 1; }
 body.app #hwyPane { grid-column: 1; grid-row: 2; }
-body.app #hwyPlot { grid-column: 1; grid-row: 3; margin-top: 8px; max-height: 45vh; overflow: auto; }
-body.app #hwyAuto { grid-column: 1; grid-row: 4; margin-top: 8px; max-height: 35vh; overflow: auto; }
+body.app #hwyCancelBar { grid-column: 1; grid-row: 3; margin-top: 6px; }
+body.app #hwyPlot { grid-column: 1; grid-row: 4; margin-top: 8px; max-height: 45vh; overflow: auto; }
+body.app #hwyAuto { grid-column: 1; grid-row: 5; margin-top: 8px; max-height: 35vh; overflow: auto; }
 body.app #hwyMapBox { grid-column: 2; grid-row: 1 / -1; min-height: 0; display: flex; flex-direction: column; }
 body.app #hwyMapWrap { flex: 1 1 0; min-height: 0; height: auto; }
 body.app #hwyPanes.noroute { grid-template-rows: auto auto auto minmax(0, 1fr); }
@@ -1671,6 +1710,15 @@ body.app #richPane { grid-column: 1; grid-row: 2; }
   background: var(--bg); border-top: 1px solid var(--line); font-size: calc(12px * var(--text-scale)); color: var(--muted); }
 #hereLegend[hidden] { display: none; }
 #hereLegend .lg { white-space: nowrap; } #hereLegend .lgi { color: var(--text); }
+/* Nearby's key: under the list, and under a boxel's systems (it scrolls away with them, above Boxels nearby). In app mode
+   it stays in view at the bottom of the pane (over its padding, so no row shows beneath); on a scrolling page it is
+   only the list's end, or it would cover a short window's few rows */
+.nearlegend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; padding: 4px 2px;
+  background: var(--bg); border-top: 1px solid var(--line); font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+body.app .pane > .nearlegend { position: sticky; bottom: -8px; z-index: 2; }
+.nearlegend[hidden], table:not(.compact) ~ .nearlegend .narrow { display: none; }
+.nearlegend .lg { display: inline-flex; align-items: center; gap: 4px; } .nearlegend .lgi { color: var(--text); display: inline-flex; align-items: center; min-height: 0; white-space: nowrap; }
+.nearlegend .lgi > * { cursor: default; margin-left: 0; margin-right: 0; font-size: inherit; }
 body.app #hereMain.halves > #hereLegend { flex: 0 0 auto; position: static; margin: 0; padding: 4px 8px; }
 /* Settings -> In-game overlay: each panel's place, size and transparency */
 dialog ul.ovhelp { margin: 6px 0 0; padding-left: 18px; } dialog ul.ovhelp li { margin: 2px 0; }

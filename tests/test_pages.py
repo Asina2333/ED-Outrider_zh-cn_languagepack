@@ -569,6 +569,24 @@ class ReviewBatchF(unittest.TestCase):
         self.assertIsNone(self.state.this_session())                                    # quit: Last session instead
         self.assertEqual(self.state.last_session()["jumps"], 3)
 
+    def test_this_session_found_after_a_carrier_sale(self):
+        """Fable round 14: the unsold estimate is a station's price, a fleet carrier pays 75 % of it. Selling there
+        takes the whole station price out of the estimate, so found adds the sale back at that price too."""
+        self.j.handle({"event": "LoadGame", "timestamp": "2026-01-01T01:00:00Z", "Commander": "X", "Credits": 1000})
+        self.jump("2026-01-01T01:01:00Z", 10, 10)
+        self.j.handle({"event": "Docked", "timestamp": "2026-01-01T01:05:00Z", "StationName": "X9X-9XX",
+                       "StationType": "FleetCarrier", "MarketID": 3700000001, "StarSystem": "S10", "SystemAddress": 10})
+        self.j.handle({"timestamp": "2026-01-01T01:06:00Z", "event": "MultiSellExplorationData", "BaseValue": 300_000_000,
+                       "Bonus": 0, "TotalEarnings": 300_000_000, "Discovered": [{"SystemName": "S1", "NumBodies": 1}]})
+        self.db.commit()
+        self.state.bump()
+        # 400M aboard at login, 50M scanned since, all sold at the carrier (it paid 337.5M for 450M)
+        self.j.handle({"timestamp": "2026-01-01T01:07:00Z", "event": "MultiSellExplorationData", "BaseValue": 37_500_000,
+                       "Bonus": 0, "TotalEarnings": 37_500_000, "Discovered": [{"SystemName": "S2", "NumBodies": 1}]})
+        self.state.unsold, self.state.unsold_login = {"total": 0}, ("2026-01-01T01:00:00Z", 400_000_000)
+        self.assertEqual(self.state.this_session()["found"], 50_000_000)
+        self.assertEqual(self.j.commander["earned"], 337_500_000)   # the credits figure stays what was paid
+
     def test_unsold_before_the_login(self):
         import asyncio, tempfile
         with tempfile.TemporaryDirectory() as d:
@@ -597,6 +615,12 @@ class ReviewBatchF(unittest.TestCase):
         self.assertEqual((calls, self.state.unsold_login), (["2026-01-01T01:00:00Z"], ("2026-01-01T01:00:00Z", 3)))
 
 
+class HotspotMinerals(unittest.TestCase):
+    def test_the_page_offers_the_servers_minerals(self):
+        """A trip's hotspot choices (page.js HOT_IDS) are the ones POST /api/mining/hotspots takes."""
+        self.assertEqual(set(consts("HOT_IDS")), set(ed_outrider.HOTSPOT_CIDS.values()))
+
+
 class ShipNames(unittest.TestCase):
     def test_the_page_names_the_newer_ships(self):
         """page.js' SHIP_NAMES: the journal's ship symbols -> the names the game shows. The Lynx Highliner read
@@ -608,7 +632,7 @@ class ShipNames(unittest.TestCase):
                              ("panthermkii", "Panther Clipper Mk II"), ("python_nx", "Python Mk II"),
                              ("cobramkv", "Cobra Mk V"), ("mandalay", "Mandalay"), ("corsair", "Corsair"),
                              ("type8", "Type-8 Transporter"), ("type9_military", "Type-10 Defender"),
-                             ("anacondamkii", "Anaconda Mk II")):
+                             ("anacondamkii", "Anaconda Mk II"), ("mediumsmuggler01", "Copperhead")):
             self.assertEqual(names.get(symbol), name, symbol)
 
 

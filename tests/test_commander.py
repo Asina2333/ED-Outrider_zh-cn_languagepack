@@ -899,6 +899,100 @@ class Profile(unittest.TestCase):
         top = row(13, 40)
         self.assertEqual((top["name"], top["next"], top["to_next"], top["progress"]), ("Elite V", None, None, None))
 
+    def test_credits_to_the_next_rank_measured_from_your_sales(self):
+        """Exploration and Exobiology: your own rate in this rank, what you sold between two logins' Progress per % it
+        moved, times what is still to go, less what you sold since this login. The author's Explorer, 2026-12-12: 85%
+        at the login, 3.14M per % in Elite II, 10.2M sold since: about 37M to Elite III."""
+        D = lambda day, hms: f"2026-12-{day}T{hms}Z"
+        carto = lambda ts, cr: ev(ts, "MultiSellExplorationData", Discovered=[], BaseValue=cr, Bonus=0, TotalEarnings=cr)
+        bio = lambda ts, cr: ev(ts, "SellOrganicData", MarketID=1, BioData=[{"Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+                                                                          "Species": "$Codex_Ent_Bacterial_01_Name;", "Value": cr, "Bonus": 0}])
+        login = lambda day, explore, exo: [ev(D(day, "08:00:00"), "LoadGame", Commander="Tester", FID="F1", Credits=1, Loan=0),
+                                           ev(D(day, "08:00:01"), "Rank", Explore=10, Exobiologist=12),
+                                           ev(D(day, "08:00:01"), "Progress", Explore=explore, Exobiologist=exo)]
+        events = (login("01", 70, 20) + [carto(D("01", "09:00:00"), 31_400_000), bio(D("01", "09:10:00"), 250_000_000)]
+                  + login("02", 80, 25) + [carto(D("02", "09:00:00"), 15_700_000), bio(D("02", "09:10:00"), 250_000_000)]
+                  + login("03", 85, 30) + [carto(D("03", "09:00:00"), 10_200_000)])
+        _, state = setup(self, events)
+        r = {x["key"]: x for x in state.commander_profile()["profile"]["ranks"]}
+        e = r["Explore"]   # 47.1M over the 15% from the first login: 3.14M per %; 15% to go is 47.1M, less 10.2M sold since
+        self.assertEqual((e["name"], e["next"], e["progress"], e["to_next"], e["basis"], e["uncertain"], e["earned_by"]),
+                         ("Elite II", "Elite III", 85, 36_900_000, "measured", False, "exploration data sold"))
+        # Elite IV's step is an estimate in the table: your own rate first (500M over 10%), nothing sold since
+        x = r["Exobiologist"]
+        self.assertEqual((x["to_next"], x["basis"], x["uncertain"]), (3_500_000_000, "measured", False))
+
+        # a promotion: the sale at its second is the old rank's; no second reading yet, so your own rate in the
+        # rank before (3.14M per %), marked uncertain
+        _, state = setup(self, events + [ev(D("03", "10:00:00"), "Promotion", Explore=11), carto(D("03", "10:00:00"), 50_000_000),
+                                         carto(D("03", "11:00:00"), 10_000_000)])
+        e = {x["key"]: x for x in state.commander_profile()["profile"]["ranks"]}["Explore"]
+        self.assertEqual((e["name"], e["progress"], e["to_next"], e["basis"], e["uncertain"]), ("Elite III", 0, 304_000_000, "previous", True))
+
+    def test_promotion_page_is_no_measure(self):
+        """The author, 2026-12-18: a 62.4M page over the line to Elite III, 22.8M after it, 14% at the next login. Measured
+        from the promotion that was 1.63M per % and 140.2M to go, where about 271M was; 104.2M later the login's own two
+        readings said 167.3M."""
+        track = None
+        for name, rank, ts in (("Rank", 10, "a"), ("Progress", 24, "a"), ("Rank", 10, "b"), ("Progress", 88, "b"), ("Promotion", 11, "c"),
+                               ("Rank", 11, "d"), ("Progress", 14, "d")):
+            track = C.rank_track(track, name, {"Explore": rank}, ts)
+        self.assertEqual(track["Explore"], {"rank": 11, "promoted": "c", "readings": [["c", 0], ["d", 14]],
+                                            "prev": {"rank": 10, "readings": [["a", 24], ["b", 88]]}})
+        sales = [("a1", 202_240_000), ("c", 62_374_938), ("c1", 22_824_004)]
+        row = lambda t, pct, s: C.rank_rows({"Explore": 11}, {"Explore": pct}, t, {"Explore": s})[0]
+        r = row(track, 14, sales)
+        self.assertEqual((r["to_next"], r["basis"], r["uncertain"]), (271_760_000, "previous", True))   # 3.16M per %, 86 to go
+        none = {"Explore": {k: v for k, v in track["Explore"].items() if k != "prev"}}
+        self.assertEqual((row(none, 14, sales)["to_next"], row(none, 14, sales)["basis"]), (275_200_000, "guess"))
+        # a rank below Elite is another price: not used
+        low = {"Explore": dict(track["Explore"], prev={"rank": 7, "readings": [["a", 24], ["b", 88]]})}
+        self.assertEqual(row(low, 14, sales)["basis"], "guess")
+        sales.append(("d1", 104_195_717))
+        self.assertEqual(row(track, 14, sales)["to_next"], 271_760_000 - 104_195_717)   # sold since the login: taken off
+        r = row(C.rank_track(track, "Progress", {"Explore": 47}, "e"), 47, sales)
+        self.assertEqual((r["to_next"], r["basis"], r["uncertain"]), (round(104_195_717 / 33 * 53), "measured", False))
+
+    def test_rank_track(self):
+        """The readings since the last promotion; a Rank that differs (a promotion the journals missed) starts over."""
+        t = C.rank_track(None, "Rank", {"Explore": 10, "Combat": 3}, "a")
+        self.assertEqual(t, {"Explore": {"rank": 10, "promoted": None, "readings": []}})
+        t = C.rank_track(t, "Progress", {"Explore": 40, "Exobiologist": 9}, "b")   # no Exobiologist rank yet: not tracked
+        t = C.rank_track(C.rank_track(t, "Rank", {"Explore": 10}, "c"), "Progress", {"Explore": 50}, "c")
+        self.assertEqual(t, {"Explore": {"rank": 10, "promoted": None, "readings": [["b", 40], ["c", 50]]}})
+        prev = {"rank": 10, "readings": [["b", 40], ["c", 50]]}   # what the rank before was measured over
+        self.assertEqual(C.rank_track(t, "Rank", {"Explore": 11}, "d")["Explore"], {"rank": 11, "promoted": None, "readings": [], "prev": prev})
+        t = C.rank_track(t, "Promotion", {"Explore": 11}, "d")
+        self.assertEqual(t["Explore"], {"rank": 11, "promoted": "d", "readings": [["d", 0]], "prev": prev})
+        # a rank with no measure of its own keeps the one before's
+        self.assertEqual(C.rank_track(t, "Promotion", {"Explore": 12}, "e")["Explore"]["prev"], prev)
+        self.assertEqual(C.rank_track(t, "Rank", {"Explore": 11}, "e"), t)   # the next login's Rank: the same rank
+        for i in range(C.RANK_READINGS + 5):
+            t = C.rank_track(t, "Progress", {"Explore": 1}, f"p{i:04d}")
+        r = t["Explore"]["readings"]
+        self.assertEqual((len(r), r[0], r[-1]), (C.RANK_READINGS, ["d", 0], [f"p{C.RANK_READINGS + 4:04d}", 1]))   # the first kept
+        self.assertEqual(C.rank_since(t), {"Explore": "b"})   # the rank before's sales too
+        self.assertEqual(C.rank_since({"Explore": {"rank": 11, "readings": [["d", 0]]}}), {"Explore": "d"})
+
+    def test_rank_rate(self):
+        """The earliest login reading RANK_MEASURE_MIN % back or more, never the promotion's."""
+        sales = [("b1", 10e6), ("c1", 20e6), ("d1", 30e6)]
+        t = {"rank": 10, "promoted": "a", "readings": [["a", 0], ["b", 2], ["c", 8], ["d", 12]]}
+        self.assertEqual(C.rank_rate(t, sales), 30e6 / 10)   # from b (2%) to d (12%): b1 and c1 (d1 is after the newest)
+        self.assertIsNone(C.rank_rate(dict(t, readings=[["a", 0], ["b", 2], ["d", 6]]), sales))   # only the promotion is 5 back
+        self.assertIsNone(C.rank_rate(dict(t, readings=[["a", 0], ["d", 4]]), sales))   # too close to measure
+        self.assertIsNone(C.rank_rate(dict(t, readings=[["d", 4]]), sales))
+        self.assertIsNone(C.rank_rate(dict(t, readings=[["b", 0], ["d", 9]]), []))   # nothing sold: no rate
+        # the table's confirmed step beats a measure; past the figure: nothing said
+        g = C.rank_rows({"Exobiologist": 7}, {"Exobiologist": 64}, {"Exobiologist": {"rank": 7, "promoted": None,
+                                                                                     "readings": [["a", 50], ["d", 64]]}},
+                        {"Exobiologist": [("b", 1e9), ("e", 5e6)]})[0]
+        self.assertEqual((g["to_next"], g["basis"], g["uncertain"]), (1_594_440_000 - 5_000_000, "table", False))
+        self.assertEqual(C.rank_rows({"Explore": 10}, {"Explore": 99}, {"Explore": {"rank": 10, "readings": [["a", 99]]}},
+                                     {"Explore": [("b", 5e9)]})[0]["to_next"], None)
+        self.assertEqual([C.rank_rows({"Explore": n}, {"Explore": 50})[0]["to_next"] for n in (7, 8, 12)],
+                         [None, 160_000_000, 160_000_000])   # below Elite: the percentage only
+
     def test_money_fleet_and_career(self):
         _, state = setup(self, self.EVENTS)
         p = state.commander_profile()["profile"]

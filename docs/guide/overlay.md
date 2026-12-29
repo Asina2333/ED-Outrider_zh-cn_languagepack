@@ -26,7 +26,9 @@ In supercruise, each body worth your time, numbered in the suggested order as on
 - **Then** the valuable bodies you have finished (MAPPED, SAMPLED), and curiosities on an "Also here" line.
 - **The foot:** what is left in the whole system, and how many bodies are under your levels.
 - A body you have not scanned yet (known to Spansh only) is listed unnumbered after the stops.
-- It uses the levels in your config (`body_highlight_level`, `bio_min`), as Here's to-do line does.
+- It uses your config's `body_highlight_level`, and the bio minimum, per-species minimum and Count first footfall
+  as the PC's page set them (else the config's `bio_min`, `bio_species_min`, `bio_min_footfall`), as Here's to-do
+  line does.
 
 ### The Target panel
 
@@ -99,7 +101,8 @@ Optional, off until you tick it. Made for the top of the screen: two short lines
 system).
 
 - **The first line** says where you are: the system, its region and the star (⛽ scoopable, ⚡ a neutron star or
-  white dwarf), and in a populated system, on its right, the security level.
+  white dwarf), and in a populated system, on its right, the security level as the game names it (since Law &
+  Disorder an anarchy's is Low, Medium or High Criminal).
 - **The second line,** condensed:
   - the distance from Sol, or from the system you name under **Strip's distance to** in Settings → In-game overlay
     (say an expedition's end or your home system);
@@ -113,6 +116,7 @@ system).
   then Allied.
 - **While you mine** in a ring in a mining ship, a last line: "⛏ 4 B Ring · Platinum · 38 t/h · hold 112/256 t
   (Platinum 80, Painite 32) · limpets 14 · full in ~41 min". It is the same line as on Now, without Now's "hits 3/8".
+  Once you have found a core it adds "cores 3/25 (12 %) · 2 cracked · 31 t"; a long line goes on below.
   Under 10 limpets it adds "(+12 by synthesis)" when your materials make more (Settings → Mining).
 
 ### Now (To-Do & Info)
@@ -144,8 +148,9 @@ Optional: the page's Now view in a few lines, anywhere in the system (by default
 
 Optional: every body in the system with bio signals, whether it meets your levels or not.
 
-- **Worth it** (over `bio_min`, a run started, new to your codex, or not priced yet): in bright colours. The rest are
-  muted, and the finished ones carry a green ✓.
+- **Worth it** (over the bio minimum, a run started, new to your codex, or not priced yet): in bright colours. The rest
+  are muted, and the finished ones carry a green ✓. With a per-species minimum, a species under it is muted and not
+  counted in what its body could pay. With Count first footfall ticked, both levels judge a 👣×5 body with its ×5.
 - **Under each body, each species:** sampled ✓ with its colour, a run under way ("2/3"), lost, or not started with its
   likeliest species, codex mark and value. Signals the DSS has not named yet show what they could be.
 - **The foot** says how many are sampled, what is left and how many bodies are under your level.
@@ -186,7 +191,11 @@ text, newest first, three at most.
    - If installing fails, Settings → In-game overlay says why, and Outrider tries again once you switch the overlay
      off and on.
    - On Linux the window finds Elite's with `wmctrl` and `xprop` / `xwininfo`, system programs pip cannot install
-     (Debian and Ubuntu: `sudo apt install wmctrl x11-utils`). The launcher says when `wmctrl` is missing.
+     (Debian and Ubuntu: `sudo apt install wmctrl x11-utils`; Arch and CachyOS: `sudo pacman -S wmctrl xorg-xprop
+     xorg-xwininfo`; Fedora: `sudo dnf install wmctrl xprop xwininfo`). The launcher says when `wmctrl` is missing,
+     with the command for your package manager.
+     Without `xwininfo` the overlay can sit in the wrong place, part way down or off the screen, on a desktop with
+     more than one monitor (KDE Plasma on Wayland especially).
 3. Play Elite **borderless or windowed**; exclusive fullscreen hides anything drawn over it.
 
 Start Outrider from your desktop (the launcher, or a terminal in your session): the window needs your screen.
@@ -321,6 +330,36 @@ soon as another window is in front, Outrider's page included.
   <img src="../images/overlay-settings.png" alt="Settings, In-game overlay: the switch, the window's state, the theme and text size, the test panels and Arrange buttons, the system panel's time, the radar range and the strip's distance, and each panel's row with its tick box, corner, offsets, size and opacities" width="740">
 </p>
 
+<a id="obs"></a>
+
+## On a stream (OBS)
+
+OBS cannot capture the overlay window itself: Window Capture leaves it out of its list, Game Capture's "Capture
+third-party overlays" takes only what is drawn inside the game, and Display Capture takes your whole screen. Add the
+panels as a source of their own instead:
+
+1. In OBS, add a **Browser** source with the URL `http://localhost:8025/obs` (your `[server] port`; OBS on another PC:
+   this PC's address, as a tablet uses).
+2. Give it your canvas's width and height (OBS Settings → Video → Base Resolution, 1920 × 1080 for most) and put it
+   above the game's capture, the same size.
+3. Leave its Custom CSS as it is: the page's background is transparent.
+
+- **The same panels** as the overlay window, where you arranged them, in your theme and sizes. They follow the overlay
+  switch, the panels you ticked and their hide rules; with the overlay off it shows nothing. **Show test panels** in
+  Settings shows them in OBS too, handy for lining it up. So does **Arrange panels**: until you press Done, the stream
+  shows the made-up panels.
+- **Elite need not be in front:** the window's hiding when you switch away from the game happens in the window, so
+  the stream keeps its panels while you use another window.
+- **Nothing runs** while no source has the page open. Open, it asks Outrider once a second, as the window does.
+- **In an ordinary browser tab** the page is white (transparent shows as white there), and while it has nothing to
+  draw a note says what it is for and why it is empty: the game not running, the overlay off, or Outrider not
+  answering. OBS never shows the note.
+- **Outrider stopped:** the panels go after five seconds, and the page fetches itself again when Outrider answers, so
+  an update reaches it. If OBS opened the source before Outrider was running, it stays empty until you press
+  **Refresh** in the source's properties.
+- **With a `[server] password`** and OBS on another PC, the source opens Outrider's sign-in: right-click it in OBS →
+  **Interact**, and sign in once.
+
 ## Good to know
 
 - **Linux on X11** (Xfce, Cinnamon, MATE, KDE on X11...): the native case. Transparency needs a compositor, as every
@@ -333,6 +372,11 @@ soon as another window is in front, Outrider's page included.
 - **Windows**: the same window (finding Elite's with the Windows API, letting clicks through, always on top), seen
   working over the game by players on Windows (October 2026). Play borderless or windowed. In a window, the panels
   are placed in the game's picture, below its title bar and inside its frame (not yet tried in the game).
+- **Panels in the wrong place, or the wrong size:** Settings → Server → **Show log** says which window the overlay
+  follows each time that changes, in an `overlay window: game window …` line: the window's title, the
+  rectangles `wmctrl` and `xwininfo` gave for it (on Linux), any other windows whose title matched, and the rectangle
+  the panels are drawn in with the screen's scale. It ends "xwininfo not installed" when that is missing, and a warning
+  says so when the game's window then looks to be off every screen: install it (above) first. Paste that line into an issue if the panels sit wrong.
 - **Exclusive fullscreen and gamescope** (the Steam Deck's game mode) are not supported: nothing can draw over them.
   The overlay pill turns red when the game's DisplaySettings.xml says exclusive fullscreen.
 - **Credit:** the window's code for finding and following the game's window, and drawing over it, is adapted from

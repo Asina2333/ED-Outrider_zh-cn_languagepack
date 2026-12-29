@@ -586,7 +586,7 @@ class CrewLines(unittest.TestCase):
             doc = json.load(f)
         S = outrider.speech
         self.assertEqual(S.check(doc), [])
-        short = {"mapped_before": 12, "bio_tag_near": 15, "autotarget_nothing": 15, "wrong_target": 15,
+        short = {"mapped_before": 12, "bio_tag_near": 15, "autotarget_nothing": 15, "autotarget_already": 15, "wrong_target": 15,
                  "docking_granted": 15, "docking_denied": 15, "ring_found_many": 30,   # several ringed bodies at once: rarer
                  # mining's short warnings and call-outs (2026-10-18): 15 a list
                  "limpets_none": 15, "prospect_hit": 15, "prospect_best": 15, "motherlode": 15, "limpets_low": 15, "hold_nearly_full": 15,
@@ -594,7 +594,10 @@ class CrewLines(unittest.TestCase):
                  # the review's suggestions (2026-10-24): rare lines, about 15 a list
                  "upload_held": 12, "suit_low": 12, "upkeep_low": 12, "bookmarked": 12, "life_support_off": 12, "modules_off": 12,
                  "codex_picture": 15,   # a shot filed in your codex folders (2026-11-08): only with that setting on
-                 "phenomena_reported": 12}   # Canonn's reports on arrival (2026-11-10): 16 a list
+                 "phenomena_reported": 12,   # Canonn's reports on arrival (2026-11-10): 16 a list
+                 "bio_done_enough": 15,   # issue #31 (2026-12-11): only small species left, nothing worth staying for
+                 # a carrier jump's stages (2026-12-12): once per booking
+                 "carrier_locked": 15, "carrier_lockdown": 15, "carrier_ready": 15}
         crew_keys, said = {}, []
         for key, entry in doc["lines"].items():
             for lst, vs in entry.items():

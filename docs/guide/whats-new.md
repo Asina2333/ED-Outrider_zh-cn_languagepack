@@ -11,6 +11,16 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ---
 
+## 简体中文版开发版 · 基于上游 2026.12.26
+
+- 在「地图 → 银河」查看个人与舰队航母航迹。航母卡片显示跃迁阶段，货舱可按类别排序。
+- 在设置中调整单物种采样门槛，选择是否将首次踏足的五倍奖励计入判断。附近星系和星系分组（Boxel）增加图例与统计。
+- 采矿记录支持深核开采、热点统计和备注。指挥官页面显示探索和生物学晋级估算。
+- EDDB2 默认关闭。启用前可在上传设置中查看发送的数据和飞行计划选项。OBS 浏览器源使用本机 Outrider 地址下的 `/obs`。
+- 从上一版升级时，首次启动会在备份后重新读取日志。请等待读取结束。
+
+---
+
 <a id="zh-cn-v2026-11-15-2"></a>
 
 ## v2026.11.15.2 · 简体中文版第二版
@@ -24,25 +34,228 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ---
 
-## Next release · not released yet
+## 2026.12.26 · 26 December 2026 · Boxing Day Release
 
-- **Text size** (AivarasAK's question): Settings > Display has a Text size from 80 % to 150 %, for this device only;
-  on the tablet it is in the ⚙ sheet. It makes the text bigger and keeps the layout, the maps' labels included.
-  To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −) still works too.
-- **Linux with a Python newer than Piper supports** (Fedora 45's Python 3.15, for one): when your system already has
-  Piper from its own packages (Fedora: `sudo dnf install python3-piper-tts`), the launcher now uses it instead of
-  saying Piper cannot be installed. Already set up without Piper? Delete the `.venv` folder and start again.
-- **DSSA carriers as places to sell** (Hiner399's idea): Now's "sell" line and the nearest places to sell now count
-  the Deep Space Support Array's carriers, marked **DSSA**, as they do stations. Far out in the black they are often
-  the nearest place by thousands of light years.
-- **UC pays 75% at a carrier:** Universal Cartographics at a carrier that is not yours keeps a quarter; the sell line
-  marks it ("UC 75%") and its tooltip says what your cartographics would bring there. Vista Genomics pays in full.
-- **Plot a route works with a ship that has no cargo rack** (AivarasAK, #29): the Plot button did nothing, for every
-  plotter, when the ship you fly carries no cargo rack. The trade form's hidden Hold field was filled with 0 t, and the
-  browser refused the whole form over it.
+**Every hotspot you mine rated by its own mineral, core mining followed core by core, EDDB2 with its flight plans, bio
+levels that can count the first-footfall ×5, and about 200 fixes from three reviews of the code.**
+
+> [!IMPORTANT]
+> **The first start re-reads your journals once** (for the hotspot record, your cores, and first footfall bonuses on
+> bodies scanned long ago): a few seconds, or a few minutes for years of journals. Outrider **backs up your database
+> first**, and the page shows how far it has got. Your bookmarks, pins, routes and settings are kept. To go back to
+> 2026.12.20 afterwards, restore that backup: see [Install and run](install.md).
+
+### ⛏ Mining
+
+- **Which hotspot is worth going back to:** CMDR → Sessions → Hotspots rates each one by its own mineral: how many rocks
+  had it, its share in those, and **per rock**, its share over all of them, the figure to compare by. Open one for a graph
+  of every rock, a line per trip and a note of your own. See [The views](views.md#sessions-and-hotspots).
+- **Two Platinum hotspots in one ring** have the same name in the game: click **1** or **2** on Now's mining line and
+  each keeps its own record. Write its note there too ("far side").
+- **Core mining:** each core is kept, with its mineral, whether you cracked it and what it gave. Hotspots are rated by
+  cores an hour and tons a core, and Now, the overlay, the recap and Sessions all say how the run is going.
+- **A mining session's line** says found, average and hit rate, hotspot by hotspot.
+- **On the tablet,** Now's mining line stays while the system map is up.
+
+### 🌐 EDDB2
+
+- **EDDB2** ([eddb2.io](https://eddb2.io/)) is a fourth upload, off until you give it your key: your position, ship and
+  route go to your own account there, seen by nobody else.
+- **Its flight plans become your trade route** in Plot Route, followed and talked through like any other, and its copy
+  buttons can reach your game PC's clipboard. See [Uploads](uploads.md).
+
+### 🧬 Biology and what a world is worth
+
+- **Count first footfall** (Zafford, #34) in Settings → Worth stopping for: the bio levels, the FSS call-out and Here's
+  violet highlight judge a body with the ×5 it would pay you. Off until you tick it.
+- **Call-outs say what you would be paid:** a valuable planet with its first-discovery and first-mapped bonuses, a
+  body's biology with the ×5.
+- **Leaving a body** no longer warns of species that together fall short of your bio minimum.
+
+### 🧑‍🚀 Your CMDR and your carrier
+
+- **Data aboard at a carrier:** the Unsold tile says what a fleet carrier would pay beside a station's price, and the
+  Exploration rank says how far the data aboard would take you.
+- **Credits to the next Explorer rank** are right straight after a promotion.
+- **Your carrier's cargo** has a Category column, and sorts by any heading.
+
+### 🖥 The page
+
+- **Where I am** shows the system's security and your standing in a populated system (Kurbo26, #35).
+- **A key for Nearby's icons** under the list, in Boxel mode too.
+- **Cancel plot** under a route's list, so the plot form need not be opened to drop it.
+- **Auto-target pastes the system name on a keyboard that isn't a US or UK one** (Nugman, #37): a German one typed "ß"
+  for "-". This is the new **automatic**, in Settings → Auto-target; if you had chosen "pasted", it stays.
+- **Auto-target says "already the target"** instead of seeming to do nothing.
+- **The sound button is a bell** (🔔 / 🔕): it only ever switched the alert sounds; the voice is 🗣.
+- **The Data tile** lays the uploads out in two columns.
+- **An upload EDMC is already sending** is greyed out, with the reason under it.
+- **The Copperhead** has its name (Kurbo26, #36). Its picture is still to come.
+
+### 🔧 Fixes
+
+- **The overlay in the wrong place on KDE Plasma under Wayland** (#33): the log now says which window it follows, and
+  Outrider tells you when a missing `xwininfo` is why. A scaled second monitor is handled too.
+- **First footfall bonuses** on bodies first scanned before the game recorded them.
+- **Security:** a device allowed into Settings could have had a backup, keys and all, written where the page serves it;
+  a new address for the AI or the MCP bridge now asks for its key again.
+- **EDSM's Fill gaps** sends what it had left out, and the flight log import takes more than one commander.
+- **The voice** reads system codes, callsigns and small gravities properly, and answers "nearest" and "what's left
+  here" by the same rules as the page.
+- **Plot Route** plots from another tab with the ship and cargo you have now, not the form as last filled.
+- **History** no longer reads a sale at a fleet carrier as 25% under its estimate, and "everything" goes back past ten years.
+
+## 2026.12.20 · 20 December 2026 · Bugfixes for Xmas
+
+**Auto-target works in normal space again after Elite's 4.5 update, the overlay on your OBS stream, degrees on the
+surface map's compass, cartographic estimates that match what stations pay, better geology predictions, and what each
+boxel mass code holds.** Nothing is re-read at the
+first start.
+
+### 📺 The overlay on a stream
+
+- **OBS Browser Source:** point a Browser source at `http://localhost:8025/obs` and the overlay's panels appear on
+  your stream, transparent around them and where you arranged them, without capturing your desktop (Zafford, #32).
+  See [On a stream (OBS)](overlay.md#obs).
+
+### 🧭 The surface map
+
+- **Degrees on the compass:** between N, E, S and W the rim now shows 30, 60, 120 and so on, turning with the map.
+  They are the game's own figures, 0 north and clockwise as on the HUD's compass, so the figure at the top is your
+  heading and a bearing reads straight off the rim. Only on a map wide enough for them; the small maps keep just the
+  letters. See [Now](now.md).
+- **Spokes to the compass points:** dim lines from you to N, E, S and W, dimmer to the 45° marks, turning with the map.
+  They replace the crosshair that stayed fixed to the screen; your arrow still shows your heading.
+
+### 🗺 What your cartographics pay
+
+- **Body values are about a third higher:** the estimate left out what the game pays for the honk and the bonus for
+  mapping within the probe target. Checked against 57 pages of past sales, it is now within 1% at stations and 4% at a
+  carrier. It still runs low on sales of many cheap bodies.
+- **Every fleet carrier pays 75% for cartographics, your own included.** The journal records the sale after the cut, so
+  it does not show. The figure aboard is what a station pays; the sell lines mark "UC 75%" at any carrier, and
+  "💰 sell here" counts it. Vista Genomics pays in full.
+- **More bodies turn green on Here** and count in the leaving warnings, since the level (500,000 cr) has not changed:
+  mostly ordinary water worlds, which now reach it. Raise it in ⚙ Settings → Worth stopping for if you want fewer.
+- **Check it against your own sales:** `python3 -m outrider.unsold --calibrate` now compares page by page (50 systems),
+  so one system your journals do not fully cover no longer drops the whole sale. It lists what it left out, and sums up
+  by where you sold and by how many of the bodies were new (Hiner399, #28).
+
+### 🪨 Geology
+
+- **Better geology predictions:** the kinds a body's volcanism can show are now built from about 40,000 geology finds
+  players logged on EDDN (the old list had 284). Metal-rich bodies no longer list lava spouts they never have, and
+  rocky ice bodies and water magma on rocky bodies now list their kinds instead of nothing.
+- **All in your codex:** a body's details now say "(all in your codex in this region)" after its possible geology
+  when none of it would be new, so no ✪ / ✦ reads as checked rather than missing.
+
+### 📦 Boxels
+
+- **Which boxel to explore:** Boxels nearby now says what each mass code holds, measured from about 3 million systems
+  players fully scanned: d for Earth-likes, water worlds, terraformables and high metal content worlds, c for the most
+  systems with biology, e for metallic rings, f and g for black holes. A folded table, What each mass code holds,
+  lays it all out (biology, geology, planet types, rings, remnants), with each code's best finds above it and your
+  own figures on hover; it shows even when no boxel nearby is listed.
+
+### 🔧 Fixes
+
+- **Auto-target works in normal space again:** since Elite's 4.5 update, 🎯 and Target next could stop with "the galaxy
+  map did not open" unless you were in supercruise. Outrider now holds the galaxy map's key a little longer, which the
+  game picks up in both.
+- **📷 beside a geology formation on Here:** a geyser or fumarole you have a picture of in your codex folders now gets
+  the 📷 beside its name, as a species does.
+- **A boxel row's 🎯 no longer stays on "targeting…"** once the system is targeted.
+- **A possible codex find keeps a body worth a DSS:** a body whose one signal could be a species new to your codex
+  (✦ or ✪ beside it on Here) no longer gets "nothing worth staying for" while Codex finds count is on.
+- **Species, not just the genus, before the DSS:** a body's signals not yet DSS'd now read "Aleoida Coronamus ≤6.3M ✪"
+  rather than "Aleoida ≤6.3M ✪", so a codex mark names the species that would be new, not one you just logged next door.
+
+## 2026.12.12 · 12 December 2026 · The Galaxy Map Release
+
+**Your whole path over the galaxy on the Map, your fleet carrier's jumps and jump stages, what each species on the
+surface map pays, a per-species minimum that skips cheap species, a text size for every device, and DSSA carriers
+as places to sell, and how much data you still have to sell for your next exploration or exobiology rank.**
+
+> [!IMPORTANT]
+> **The first start re-reads your journals once** (your rank's percentage at each login, for the credits to your next
+> rank): a few seconds, or a few minutes for years of journals. Outrider **backs up your database first**, and the page
+> shows how far it has got. Your bookmarks, pins, routes and settings are kept.
+
+### 🌌 The galaxy on the Map
+
+- **The galaxy on the Map** (AivarasAK's idea, #30): Map → **Galaxy** shows your whole path over the galaxy's
+  regions, in 3D, at each system's real height. Zoom from the whole galaxy down to single jumps (the wheel zooms
+  where the pointer is), colour it by age or by discovery, and hover a jump for when you were there and how far above
+  or below the plane. **you** takes you to where you are. Your fleet carrier's own jumps are there too, in purple,
+  with the length and tritium of each; **Show** picks you + carrier, your path, or the carrier only. Your carrier
+  and your squadron's are marked where they are now, with their names, as you are.
+
+### 🚢 Your fleet carrier
+
+- **A carrier jump's stages:** the Carrier tile now shows where a booked jump is: departs in 12:30 (it can still be
+  cancelled), **locked in** (the last 10 minutes), **lockdown** (the last 3:20), jumping, then the 5-minute
+  **cooldown** before it can jump again, a trip or not. The Quartermaster says when it is locked in, when lockdown
+  starts while you are aboard, and when the cooldown is over (the new **Carrier jump stages** row in Settings →
+  Alerts).
+
+### 🧬 Exobiology
+
+- **The surface map's species:** the legend's Samples and Tagged rows show what each species pays (with first
+  footfall's ×5), while you sample it and once it is done. Each carries its codex mark: 📖 once your codex has it from
+  this body (✦ a new entry, 💰 a voucher), ✦ / ✪ and the colour to look for while it is still new. With a per-species
+  minimum set (Settings → Worth stopping for), a species worth less says **small**, its name dimmed and in italics. On
+  a tablet each row puts its count, value and distances on a second line under the name instead of wrapping.
+- **Here's Bio column, tidied:** each genus has a line of its own, A to Z, written as the map's legend writes it: the
+  name, 📷, the codex mark, the samples (✓ when finished), the value. A guess: "Bacterium Aurasus? 0/3 5.0M"; a
+  species your composition scan named: "Bacterium Aurasus - Teal 📖 0/3 5.0M" (it used to sit apart from "Bacterium
+  0/3" and read as Bacterium twice); under way: "Stratum Paleas - Green 📖 2/3 6.8M"; finished: "Aleoida Arcus -
+  Emerald 📷 📖✦ ✓ 36.3M". A species under your per-species minimum is marked **small** there too.
+- **Skip cheap species** (Zafford's idea, #31): Settings → Worth stopping for → "skip a species worth under" leaves
+  species below your level out of what a body is worth, out of Now's next stop and the suggested order, and a body is
+  done once only those are left. Off by default. Species you have started or that are new to your codex still count.
+- **The overlay and the voice follow your bio levels:** the bio minimums and **Codex finds count** set in Settings now
+  reach the in-game overlay, the voice's "left behind" answer and the tablets. Before, those used the config file's
+  value only.
+- **Codex finds are never left behind:** Nearby's **Left behind** list and the voice's "what did I leave behind" now
+  keep a body whose likeliest species is new to your codex, whatever it pays, as the leaving warnings always did: ✦
+  new in that region, ✪ new anywhere, and the voice says "new to your codex". Before, a cheap codex find dropped out
+  of both.
+- **"Nothing worth staying for":** finishing the last species worth sampling on a body, with only small ones left, is
+  now said in its own words in every voice and personality, so you know to head on.
 - **Colour variants in systems with several stars:** a plant's colour comes from the star that shines brightest on its
   body, not always the one it orbits, so the ✦ "new to your codex" mark can now name the colour in multi-star systems
   once you've scanned them fully (it used to give up there). Thanks to SrvSurvey for the idea.
+
+### 💰 Selling
+
+- **DSSA carriers as places to sell** (Hiner399's idea): Now's "sell" line and the nearest places to sell now count
+  the Deep Space Support Array's carriers, marked **DSSA**, as they do stations. Far out in the black they are often
+  the nearest place by thousands of light years.
+- **UC pays 75% at a carrier:** Universal Cartographics at another player's carrier keeps a quarter; the sell line
+  marks it ("UC 75%") and its tooltip says what your cartographics would bring there. Vista Genomics pays in full.
+- **Credits to your next rank:** the CMDR tab now says about how much exploration data you still have to sell for
+  your next Explorer rank, as it did for exobiology, less what you sold since you logged in. It works this out from
+  your own journals: what you sold between two logins, per % your rank's bar moved (two logins at least 5 % apart
+  since your last promotion). Until then, past Elite it uses about 320M a rank, the figure fan sites give (Frontier
+  has never published one), marked uncertain. Hover the figure to see where it comes from.
+
+### 🖥 The page
+
+- **Text size** (AivarasAK's question): Settings > Display has a Text size from 80 % to 150 %, for this device only;
+  on the tablet it is in the ⚙ sheet. It makes the text bigger and keeps the layout, the maps' labels included.
+  The tablet's frame (top strip, page list, game controls, bottom bar) grows to 110 % at most, so it stays on screen.
+  To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −) still works too.
+
+### 🐛 Fixes
+
+- **Law & Disorder's security levels:** the overlay's system strip names a lawless system's new levels (Low, Medium
+  or High Criminal) as the game does, and an empty system's "Un-policed".
+- **Plot a route works with a ship that has no cargo rack** (AivarasAK, #29): the Plot button did nothing, for every
+  plotter, when the ship you fly carries no cargo rack. The trade form's hidden Hold field was filled with 0 t, and the
+  browser refused the whole form over it.
+- **Linux with a Python newer than Piper supports** (Fedora 45's Python 3.15, for one): when your system already has
+  Piper from its own packages (Fedora: `sudo dnf install python3-piper-tts`), the launcher now uses it instead of
+  saying Piper cannot be installed. Already set up without Piper? Delete the `.venv` folder and start again.
 
 ---
 
@@ -1023,7 +1236,7 @@ by number: the systems you visited with your scans, the ones Spansh knows with h
 visited, with 🎯 to target it on the game PC (even a system nobody has visited: Outrider works out its address).
 
 <p align="center">
-  <img src="../images/boxel.png" alt="Nearby in Boxel mode: the boxel you are in by number, visited ones with your scans, one Spansh knows, the rest to try, Next with its target button" width="900">
+  <img src="../images/boxel.png" alt="Nearby in Boxel mode: a finished boxel, its systems by number with your scans, and the nearest boxels of each kind with what they tend to hold" width="900">
 </p>
 
 - Outrider cannot know how many systems a boxel holds: explore until a name the galaxy map cannot find ("probably the
@@ -1122,7 +1335,7 @@ In Bio/Geo → Exo-Biology, a genus gets a green **✓** once you have found eve
 in that region.
 
 <p align="center">
-  <img src="../images/checklist.png" alt="The Exo-Biology checklist with several genera complete, each with a green check beside its name" width="900">
+  <img src="../images/checklist.png" alt="The Exo-Biology checklist with several genera complete, each with a check beside its name" width="900">
 </p>
 
 ### 📡 Uploads

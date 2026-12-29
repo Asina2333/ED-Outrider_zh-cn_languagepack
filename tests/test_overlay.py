@@ -587,6 +587,20 @@ class Runner(unittest.TestCase):
         self.assertEqual(said, ["overlay window: started (pid 4242)", "overlay window: drawing",
                                 "overlay window: connected to x", "overlay window: Traceback: boom ✗", "overlay window: it stopped (exit 1)"])
         self.assertTrue(p.stdout.closed)
+
+    def test_the_guide_quotes_the_window_line_as_show_log_has_it(self):
+        """Issue #33: the overlay guide (and the first reply) told players to look for "overlay window: overlay: game
+        window", but the window's own "overlay: " is dropped on the way to Show log. The line as passed on starts the
+        way the guide quotes it."""
+        said = []
+        self.run.log = said.append
+        self.run.pass_on(io.BytesIO(b'overlay: game window 0x04200001 "Elite - Dangerous (CLIENT)": wmctrl 0,0 1x1\n'))
+        start = " ".join(said[0].split()[:4])
+        self.assertEqual(start, "overlay window: game window")
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "guide", "overlay.md"),
+                  encoding="utf-8") as f:
+            guide = f.read()
+        self.assertIn(f"`{start} …`", guide)
         self.assertIsNone(self.run.drain)
 
     def test_runs_while_wanted(self):
@@ -648,6 +662,15 @@ class Runner(unittest.TestCase):
         self.assertIn("starts anyway", said[-1])
         setup("[overlay]\nenabled = true\n", qt=True, wmctrl=False)
         self.assertIn("wmctrl", said[0])                                             # Linux: the system programs
+        self.assertIn("from your distribution's packages", said[0])                 # no package manager known
+        # issue #33: the command for the package manager there, not apt's for everyone (an Arch player was told apt)
+        for pm, cmd in [("pacman", "sudo pacman -S wmctrl xorg-xprop xorg-xwininfo"),
+                        ("dnf", "sudo dnf install wmctrl xprop xwininfo"), ("apt-get", "sudo apt install wmctrl x11-utils")]:
+            said.clear()
+            self.R.setup(cfg, python="py", has_qt=lambda: True, run=self.pip, which=lambda name, pm=pm: "/usr/bin/x" if name == pm else None,
+                         platform="linux", out=said.append)
+            self.assertIn(cmd, said[0])
+            self.assertEqual(said[0].count("sudo"), 1)
         setup("[overlay]\nenabled = true\n", qt=True, wmctrl=False, platform="win32")
         self.assertEqual(said, [])
         self.assertEqual(self.R.main(["--port", "8026", "--config", os.path.join(tmp.name, "none.toml"), "--setup"]), 0)   # Outrider's own arguments pass
@@ -740,6 +763,57 @@ class NowPanel(unittest.TestCase):
         # the order's distances (page.js lsShort: page_unit has the same cases); JavaScript's rounding, half up
         self.assertEqual([O.ls_short(x) for x in [0.4, 443, 999.4, 999.6, 1517, 1250, 9949, 9951, 33_400, 999_400, 999_600, 1_250_000]],
                          ["0 ls", "443 ls", "999 ls", "1k ls", "1.5k ls", "1.3k ls", "9.9k ls", "10k ls", "33k ls", "999k ls", "1M ls", "1.3M ls"])
+
+    def test_species_minimum_in_the_plan(self):
+        """Issue #31 (page.js bioCounting, the same rule): species under species_min are left out of a body before
+        bio_min judges it; a run under way, an unpriced species and one new to your codex always count."""
+        leaving = {"honked": True, "unscanned": 0, "bio_pending": [
+            {"body": "C 1", "signals": 3, "genera": ["Bacterium", "Fungoida", "Tussock"], "partial": {}, "potential": 12_000_000,
+             "factor": 1, "dist_ls": 10, "left": [{"genus": g, "value": 4_000_000} for g in ("Bacterium", "Fungoida", "Tussock")]},
+            {"body": "C 2", "signals": 2, "genera": ["Stratum", "Bacterium"], "partial": {}, "potential": 20_000_000, "factor": 1,
+             "dist_ls": 20, "left": [{"genus": "Stratum", "value": 19_000_000}, {"genus": "Bacterium", "value": 1_000_000}]},
+            {"body": "C 3", "signals": 2, "genera": ["Osseus", "Bacterium"], "partial": {"Osseus": 1}, "potential": 1_000_000,
+             "factor": 1, "dist_ls": 30, "left": [{"genus": "Bacterium", "value": 1_000_000}]},
+            {"body": "C 4", "signals": 1, "genera": ["Fonticulua"], "partial": {}, "potential": 1_500_000, "factor": 1, "dist_ls": 40,
+             "codex_new": True, "left": [{"genus": "Fonticulua", "value": 1_500_000, "codex_new": True}]},
+            {"body": "C 5", "signals": 1, "genera": None, "partial": {}, "potential": None, "factor": 1, "dist_ls": 50,
+             "left": [{"genus": "Aleoida", "value": None}]}], "unmapped": []}
+        bodies = lambda **kw: [it["body"] for it in O.plan_items(leaving, 500_000, 10_000_000, memo=None, **kw)]
+        self.assertEqual(bodies(), ["C 1", "C 2", "C 3", "C 4", "C 5"])
+        self.assertEqual(bodies(species_min=5_000_000), ["C 2", "C 3", "C 4", "C 5"])    # C 1's three 4M ones skipped
+        self.assertEqual(bodies(species_min=5_000_000, codex=False), ["C 2", "C 3", "C 5"])
+        c2 = O.bio_counting(leaving["bio_pending"][1], 5_000_000)
+        self.assertEqual((c2["potential"], c2["genera"], c2["skipped"]), (19_000_000, ["Stratum"], 1))
+        c3 = O.bio_counting(leaving["bio_pending"][2], 5_000_000)
+        self.assertEqual((c3["potential"], c3["genera"], c3["skipped"]), (0, ["Osseus"], 1))   # the run keeps it
+        self.assertIs(O.bio_counting(leaving["bio_pending"][0], 0), leaving["bio_pending"][0])
+        old = {"body": "x", "potential": 1}                                        # no `left` (an older server): as it is
+        self.assertIs(O.bio_counting(old, 5_000_000), old)
+        # review round 13 C: a run under way keeps its share of the server's potential (8M of 9M), was 0
+        run = dict(leaving["bio_pending"][2], potential=9_000_000)
+        self.assertEqual(O.bio_counting(run, 5_000_000)["potential"], 8_000_000)
+        # round 13 #9: a body the rules cannot price (None, nothing in `left`) stays None, was 0 (it dropped out)
+        self.assertIsNone(O.bio_counting({"body": "x", "partial": {}, "genera": None, "potential": None, "left": []}, 5_000_000)["potential"])
+
+    def test_first_footfall_in_the_plan(self):
+        """Issue #34 (Zafford; page.js ffFactor, the same rule): with footfall counting, both bio levels judge a body's
+        species with its first-footfall factor, so a 7.78M Frutexa on a 👣×5 body (38.9M) passes a 10M level; the values
+        stay bonus-free, and a ×1 body is judged as before."""
+        fx = lambda name, f: {"body": name, "signals": 1, "genera": ["Frutexa"], "partial": {}, "potential": 7_774_700,   # noqa: E731
+                              "factor": f, "dist_ls": 10, "left": [{"genus": "Frutexa", "value": 7_774_700}]}
+        leaving = {"honked": True, "unscanned": 0, "bio_pending": [fx("F 1", 5), fx("F 2", 1)], "unmapped": []}
+        bodies = lambda **kw: [it["body"] for it in O.plan_items(leaving, 500_000, 10_000_000, memo=None, **kw)]   # noqa: E731
+        self.assertEqual(bodies(), [])
+        self.assertEqual(bodies(footfall=True), ["F 1"])
+        self.assertEqual(bodies(species_min=10_000_000), [])
+        self.assertEqual(bodies(species_min=10_000_000, footfall=True), ["F 1"])
+        c = O.bio_counting(leaving["bio_pending"][0], 10_000_000, footfall=True)
+        self.assertEqual((c["potential"], c["skipped"]), (7_774_700, 0))            # kept, and still bonus-free
+        self.assertEqual(O.bio_counting(leaving["bio_pending"][0], 10_000_000)["skipped"], 1)
+        plan = O.plan_items(leaving, 500_000, 10_000_000, memo=None, footfall=True)
+        self.assertEqual(plan[0]["value"], 5 * 7_774_700)                           # what it pays, as before
+        self.assertEqual(O.ff_factor({"factor": 5}, False), 1)
+        self.assertEqual(O.ff_factor({}, True), 1)
 
     def test_plan_as_the_page(self):
         plan = O.plan_items(LEAVING, 500_000, 10_000_000)
@@ -930,6 +1004,53 @@ class BioPanel(unittest.TestCase):
         self.assertEqual(tot, {"signals": 6, "done": 1, "left": 26_500_000, "under": 1})
         self.assertEqual([b["state"] for b in O.bio_blocks(BIO_DETAIL, bio_min=500_000)[0]], ["todo", "todo", "todo", "done"])
 
+    def test_species_minimum(self):
+        """Issue #31: a species not started that is worth less than species_min is muted and left out of what its
+        body could pay; at 0 nothing changes."""
+        state = lambda **kw: {b["name"]: b["state"] for b in O.bio_blocks(BIO_DETAIL, bio_min=500_000, **kw)[0]}
+        self.assertEqual(state(species_min=0)["A 4"], "todo")
+        self.assertEqual(state(species_min=2_000_000)["A 4"], "under")             # its only species, 1M, is skipped
+        self.assertEqual(state(species_min=2_000_000)["B 1"], "todo")              # a run under way
+        rows = next(b for b in O.bio_blocks(BIO_DETAIL, bio_min=500_000, species_min=2_000_000)[0] if b["name"] == "A 4")["rows"]
+        self.assertEqual(rows[1]["left"][0], ("   ? Bacterium Acies", "muted"))                 # not DSS'd: a guess
+
+    def test_species_minimum_before_the_dss(self):
+        """Review round 13 B: a body not yet DSS'd has its open signals' guesses in bio_options, none in `unsampled`;
+        with a species minimum it read "under" (worth 0) whatever it could pay. Now: what it could pay less its small ones."""
+        body = {"name": "D 1", "type": "Planet", "bio": 2, "dist_ls": 80, "genera": [],
+                "value_parts": {"bio_left": 12_000_000, "bio_factor": 1},
+                "bio_options": {"genera": [{"genus": "Stratum"}, {"genus": "Bacterium"}], "low": 1_000_000, "high": 19_000_000}}
+        state = lambda **kw: O.bio_blocks({"bodies": [body]}, bio_min=10_000_000, **kw)[0][0]["state"]
+        self.assertEqual(state(), "todo")
+        self.assertEqual(state(species_min=2_000_000), "todo")                   # was "under"
+        self.assertEqual(state(species_min=2_000_000, codex=False), "todo")
+        self.assertEqual(O.bio_blocks({"bodies": [dict(body, value_parts={"bio_left": 8_000_000, "bio_factor": 1})]},
+                                      bio_min=10_000_000, species_min=2_000_000)[0][0]["state"], "under")   # under bio_min anyway
+
+    def test_a_codex_find_before_the_dss(self):
+        """Fable round 14: a body not DSS'd whose signals could be a genus new to your codex is kept while codex finds
+        count (0ef99aa), as Now and the plan keep it; this panel read it "under" since its options were never looked at."""
+        body = {"name": "D 1", "type": "Planet", "bio": 1, "dist_ls": 80, "genera": [],
+                "value_parts": {"bio_left": 2_000_000, "bio_factor": 1},
+                "bio_guess": [{"genus": "Stratum", "best": "Stratum Tectonicas", "value": 2_000_000}],
+                "bio_options": {"genera": [{"genus": "Stratum"}, {"genus": "Concha", "codex_new": True}],
+                                "low": 1_000_000, "high": 2_000_000}}
+        state = lambda **kw: O.bio_blocks({"bodies": [body]}, bio_min=10_000_000, **kw)[0][0]["state"]   # noqa: E731
+        self.assertEqual(state(), "todo")
+        self.assertEqual(state(codex=False), "under")
+
+    def test_first_footfall(self):
+        """Issue #34: with footfall counting, a 👣×5 body's species and its sum are judged with the ×5 (A 4's 1M guess,
+        5M with it, passes a 2M per-species minimum and a 4M bio minimum); a ×1 body as before."""
+        state = lambda **kw: {b["name"]: b["state"] for b in O.bio_blocks(BIO_DETAIL, **kw)[0]}   # noqa: E731
+        self.assertEqual(state(bio_min=4_000_000)["A 4"], "under")
+        self.assertEqual(state(bio_min=4_000_000, footfall=True)["A 4"], "todo")
+        self.assertEqual(state(bio_min=500_000, species_min=2_000_000, footfall=True)["A 4"], "todo")
+        self.assertEqual(state(bio_min=500_000, species_min=2_000_000)["A 4"], "under")
+        rows = next(b for b in O.bio_blocks(BIO_DETAIL, bio_min=4_000_000, footfall=True)[0] if b["name"] == "A 4")["rows"]
+        self.assertEqual(rows[0]["right"], ("up to 5.0M", "accent"))                 # what it shows: unchanged
+        self.assertEqual(state(bio_min=25_000_000, footfall=True)["B 1"], "todo")     # a run under way, as ever
+
     def test_panel(self):
         pal = O.palette()
         p = O.bio_panel(BIO_DETAIL, pal, bio_min=10_000_000)
@@ -1037,18 +1158,39 @@ class Strip(unittest.TestCase):
               "SystemFaction": {"Name": "Pilots' Federation Local Branch"},
               "Factions": [{"Name": "Other", "MyReputation": -50.0}, {"Name": "Pilots' Federation Local Branch", "MyReputation": 100.0}]}
         self.assertEqual(ed_outrider.system_standing(ev),
-                         {"security": "High Security", "faction": "Pilots' Federation Local Branch", "rep": 100.0})
+                         {"security": "High Security", "kind": "high", "faction": "Pilots' Federation Local Branch", "rep": 100.0})
         self.assertEqual(ed_outrider.system_standing(dict(ev, SystemSecurity_Localised=None))["security"], "High Security")
         self.assertIsNone(ed_outrider.system_standing({"SystemSecurity": "$GAlAXY_MAP_INFO_state_anarchy;", "Population": 0}))
+        # 4.5 (Law & Disorder): a populated anarchy's three criminal levels (EDDN since 4.5: LTT 7548 is high_criminal)
+        crim = {"SystemSecurity": "$GALAXY_MAP_SECURITY_high_criminal;", "SystemGovernment": "$government_Anarchy;",
+                "Population": 19918087, "SystemFaction": {"Name": "Diamond Frogs"}}
+        with using_language("zh-CN"):
+            for label in ed_outrider.SECURITY_WORDS.values():
+                self.assertNotEqual(O.tr(label), label)
+        self.assertEqual(ed_outrider.system_standing(crim), {"security": "High Criminal", "kind": "criminal",
+                                                              "faction": "Diamond Frogs", "rep": None})
+        self.assertEqual([ed_outrider.system_standing(dict(crim, SystemSecurity=f"$GALAXY_MAP_SECURITY_{w}_criminal;"))["security"]
+                          for w in ("low", "medium")], ["Low Criminal", "Medium Criminal"])
+        self.assertEqual(ed_outrider.system_standing(dict(crim, SystemSecurity_Localised="Hoher Krimineller"))["security"],
+                         "Hoher Krimineller")   # the game's own words first
+        # #35: the kind (the page's colour) comes from the symbol, whatever the game's language
+        self.assertEqual([ed_outrider.system_standing(dict(crim, SystemSecurity=s, SystemSecurity_Localised="Sicherheit"))["kind"]
+                          for s in ("$SYSTEM_SECURITY_medium;", "$SYSTEM_SECURITY_low;", "$GALAXY_MAP_SECURITY_low_criminal;",
+                                    "$GAlAXY_MAP_INFO_state_anarchy;", None)], ["medium", "low", "criminal", None, None])
+        self.assertEqual(ed_outrider.system_standing({"SystemSecurity": "$GAlAXY_MAP_INFO_state_anarchy;", "Population": 0,
+                                                      "SystemFaction": {"Name": "Settlers"}})["security"], "Un-policed")
         db = ed_outrider.open_db(":memory:")
         self.addCleanup(db.close)
         j = ed_outrider.Journals(db)
         j.handle(dict(ev, event="FSDJump", timestamp="2026-10-14T20:00:00Z", StarSystem="Shinrarta Dezhra",
                       SystemAddress=3932277478106, StarPos=[55.7, 17.6, 27.2], StarClass="K"))
         self.assertEqual(j.pos["standing"]["rep"], 100.0)
+        self.assertEqual(ed_outrider.with_level(j.pos)["standing"]["level"], "Allied")   # the page's word (#35)
+        self.assertNotIn("level", j.pos["standing"])   # the stored position is left as it was
         j.handle({"event": "FSDJump", "timestamp": "2026-10-14T20:10:00Z", "StarSystem": "Empty", "SystemAddress": 77,
                   "StarPos": [60.0, 17.6, 27.2], "StarClass": "M", "Population": 0})
         self.assertNotIn("standing", j.pos)
+        self.assertIs(ed_outrider.with_level(j.pos), j.pos)
 
     def test_star_words(self):
         self.assertEqual([O.star_words(c) for c in ("K", "M", "N", "DA", "H", "Y", "TTS", "B_BlueWhiteSuperGiant", "")],

@@ -38,6 +38,11 @@ class Lights(unittest.TestCase):
         self.assertEqual(level(P.lights(danger, settling=True, under_attack=True), "danger")["level"], "warning")
         self.assertEqual(level(P.lights(danger | P.FLAG_INTERDICTED, life_support="live"), "danger")["level"], "warning")
 
+    def test_danger_outside_the_ship_is_not_its_life_support(self):
+        """Fable round 14: in the SRV, a fighter or on foot the danger flag's last reason read "check life support"."""
+        for where in (1 << 26, 1 << 25, 0):   # InSRV, InFighter, neither (on foot)
+            self.assertEqual(level(P.lights(where | P.FLAG_IN_DANGER), "danger")["words"], "in danger", where)
+
     def test_shields_only_when_there_is_something_to_say(self):
         self.assertEqual(level(P.lights(SHIP), "shields")["level"], "caution")
         self.assertEqual(level(P.lights(SHIP, has_shields=False), "shields")["level"], "off")        # none fitted
@@ -45,6 +50,7 @@ class Lights(unittest.TestCase):
         self.assertEqual(level(P.lights(SHIP | P.FLAG_LANDED), "shields")["level"], "off")
         self.assertEqual(level(P.lights(0), "shields")["level"], "off")                              # in the SRV or on foot
         self.assertEqual(level(P.lights(SHIP, shields_repaired=True), "shields")["words"], "down · repaired, recharging")
+        self.assertEqual(level(P.lights(SHIP, shields_listed=True), "shields")["words"], "down · generator off")
 
     def test_overheat_is_red_while_hot_then_a_latched_reminder(self):
         self.assertEqual(level(P.lights(SHIP | P.FLAG_OVERHEATING), "overheat")["level"], "warning")
@@ -203,6 +209,78 @@ class ShipPanel(unittest.TestCase):
         again = ed_outrider.State(self.db, self.j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
         self.assertEqual(again.levels["fuelJumps"], 4)                       # kept over a restart
 
+    def test_bio_minimums_shared_with_the_server(self):
+        """Issue #31: the PC page's bio minimum and per-species minimum reach the server (set_levels), and the overlay
+        and the voice's answers use them (bio_levels) over the config's; null is "the config's"."""
+        self.assertEqual(self.state.bio_levels(), (ed_outrider.BIO_MIN, ed_outrider.BIO_SPECIES_MIN))
+        self.assertTrue(self.state.set_levels({"bioMinCfg": 5_000_000, "bioSpeciesMinCfg": 2_000_000}))
+        self.assertEqual(self.state.bio_levels(), (5_000_000, 2_000_000))
+        self.assertTrue(self.state.set_levels({"bioMinCfg": None}))
+        self.assertEqual(self.state.bio_levels(), (ed_outrider.BIO_MIN, 2_000_000))
+        for bad in ({"bioMinCfg": "lots"}, {"bioSpeciesMinCfg": -1}, {"bioSpeciesMinCfg": True}):
+            self.assertFalse(self.state.set_levels(bad), bad)
+        self.assertEqual(self.state.payload()["defaults"]["bio_species_min"], ed_outrider.BIO_SPECIES_MIN)
+
+    def test_codex_finds_count_shared_with_the_server(self):
+        """The author, 2026-12-12: Codex finds count (codexNewCounts) reaches the server like the bio levels, so the
+        overlay and the voice's answers follow the PC page's tick (codex_counts) over the config's; null is the config's."""
+        from unittest import mock
+        import outrider.overlay
+        self.assertIs(self.state.codex_counts(), ed_outrider.CODEX_INTERESTING)
+        self.assertTrue(self.state.set_levels({"codexNewCounts": not ed_outrider.CODEX_INTERESTING}))
+        self.assertIs(self.state.codex_counts(), not ed_outrider.CODEX_INTERESTING)
+        self.assertEqual(self.state.payload()["levels"]["codexNewCounts"], not ed_outrider.CODEX_INTERESTING)   # the tablets
+        for bad in ({"codexNewCounts": "yes"}, {"codexNewCounts": 1}):
+            self.assertFalse(self.state.set_levels(bad), bad)
+        # the overlay's Now and Bio panels are given the PC's tick
+        self.j.pos = {"id64": 1, "name": "Sys", "x": 0, "y": 0, "z": 0, "ts": "2026-01-01T00:00:00Z"}
+        self.state.overlay_cfg = dict(outrider.overlay.DEFAULTS, enabled=True, now_panel=True, bio_panel=True)
+        self.j.status_json = {"live": True, "flags": SHIP, "gui_focus": 0, "ts": "2026-01-01T00:00:00Z"}
+        got = {}
+        with mock.patch.object(outrider.overlay, "now_panel", lambda *a, **k: got.setdefault("now", a[6])), \
+                mock.patch.object(outrider.overlay, "bio_panel", lambda *a, **k: got.setdefault("bio", a[5])):
+            self.state.overlay_panels()
+        self.assertEqual(got, {"now": not ed_outrider.CODEX_INTERESTING, "bio": not ed_outrider.CODEX_INTERESTING})
+        self.assertTrue(self.state.set_levels({"codexNewCounts": None}))
+        self.assertIs(self.state.codex_counts(), ed_outrider.CODEX_INTERESTING)
+
+    def test_count_first_footfall_shared_with_the_server(self):
+        """Issue #34 (Zafford): Count first footfall (bioFootfallCounts) reaches the server like the bio minimums
+        (bio_footfall over the config's bio_min_footfall; null is the config's), the overlay's system, Now and Bio
+        panels and the voice's answers are given it, and the config's default reaches a new browser."""
+        from unittest import mock
+        import outrider.overlay
+        self.assertIs(self.state.bio_footfall(), ed_outrider.BIO_MIN_FOOTFALL)
+        self.assertIs(ed_outrider.BIO_MIN_FOOTFALL, False)                           # off unless asked for
+        self.assertTrue(self.state.set_levels({"bioFootfallCounts": True}))
+        self.assertIs(self.state.bio_footfall(), True)
+        self.assertIs(self.state.payload()["levels"]["bioFootfallCounts"], True)    # the tablets
+        self.assertIs(self.state.payload()["defaults"]["bio_min_footfall"], False)  # a new browser's default
+        for bad in ({"bioFootfallCounts": "yes"}, {"bioFootfallCounts": 1}):
+            self.assertFalse(self.state.set_levels(bad), bad)
+        self.j.pos = {"id64": 1, "name": "Sys", "x": 0, "y": 0, "z": 0, "ts": "2026-01-01T00:00:00Z"}
+        self.state.overlay_cfg = dict(outrider.overlay.DEFAULTS, enabled=True, now_panel=True, bio_panel=True, system_panel=True)
+        self.j.status_json = {"live": True, "flags": SHIP | ed_outrider.FLAG_SUPERCRUISE, "gui_focus": 0, "ts": "2026-01-01T00:00:00Z"}
+        got = {}
+        with mock.patch.object(outrider.overlay, "now_panel", lambda *a, **k: got.setdefault("now", k.get("footfall"))), \
+                mock.patch.object(outrider.overlay, "bio_panel", lambda *a, **k: got.setdefault("bio", k.get("footfall"))), \
+                mock.patch.object(outrider.overlay, "system_panel", lambda *a, **k: got.setdefault("system", k.get("footfall"))):
+            self.state.overlay_panels()
+        self.assertEqual(got, {"now": True, "bio": True, "system": True})
+        self.assertTrue(self.state.set_levels({"bioFootfallCounts": None}))
+        self.assertIs(self.state.bio_footfall(), ed_outrider.BIO_MIN_FOOTFALL)
+        # the voice's "what did I leave behind" is given it, last after Codex finds count
+        seen = {}
+
+        async def answer(cmd, get, text="", limits=None):
+            seen["limits"] = limits
+            return "ok"
+        import asyncio
+        with mock.patch.object(outrider.ask, "fixed_answer", answer):
+            self.assertTrue(self.state.set_levels({"bioFootfallCounts": True}))
+            asyncio.run(self.state._ask("what did I leave behind", None, "left_behind", lambda *a, **k: None))
+        self.assertEqual(seen["limits"][-2:], (ed_outrider.CODEX_INTERESTING, True))
+
     def test_levels_route(self):
         import asyncio
         from aiohttp.test_utils import TestClient, TestServer
@@ -215,6 +293,36 @@ class ShipPanel(unittest.TestCase):
                 return ok.status, bad.status, ack.status
         self.assertEqual(asyncio.run(go()), (200, 400, 400))
         self.assertEqual(self.state.levels, {"unsoldCfg": {"warn": 5, "urgent": None}})
+
+    def test_a_generator_listed_off_is_not_recharging(self):
+        """Fable round 14: a shield generator a Loadout listed off read "down · repaired, recharging" for good."""
+        self.status(SHIP)
+        self.loadout([("Slot03_Size5", "int_shieldgenerator_size5_class2", 1.0, False)])
+        self.assertEqual(level(self.lights(300), "shields")["words"], "down · generator off")
+        self.repair("$int_shieldgenerator_size5_class2_name;", "Shield Generator", off=301)   # repaired after all
+        self.assertEqual(level(self.lights(302), "shields")["words"], "down · repaired, recharging")
+
+    def test_a_name_twice_is_said_once(self):
+        """Fable round 14: two modules of one kind and different sizes read "Multi-cannon · Multi-cannon"."""
+        self.status(FULL)
+        self.repair("$hpt_multicannon_gimbal_large_name;", "Multi-Cannon")
+        self.repair("$hpt_multicannon_gimbal_medium_name;", "Multi-Cannon")
+        self.assertEqual(level(self.lights(), "off_after_repair")["words"].count("ulti-"), 1)
+        self.state.module_watch(self.j.status_json, self.t0 + 600)
+        said = [m for m in self.j.moments if m["kind"] == "modules_off"][-1]["modules"]
+        self.assertEqual(len(said), len(set(said)))
+
+    def test_the_lowest_module_follows_a_repair(self):
+        """Fable round 14: the Ship card's Modules figure kept the Loadout's after an AFMU's repair or a Repair all."""
+        self.status(FULL)
+        self.loadout([("Slot14_Size1", "int_dockingcomputer_advanced", 0.7, True), ("Radar", "int_sensors_size8_class2", 0.9, True)])
+        self.assertEqual(self.state.panel()["lowest_module"], 70)
+        self.repair("$int_dockingcomputer_advanced_name;", "Docking Computer", off=1)
+        self.assertEqual(self.state.panel()["lowest_module"], 90)
+        self.j.handle({"timestamp": self.iso(2), "event": "RepairAll", "Cost": 100})
+        self.assertEqual(self.state.panel()["lowest_module"], 100)
+        self.loadout([("Slot14_Size1", "int_dockingcomputer_advanced", 0.8, True)], off=3)   # a new Loadout says again
+        self.assertEqual(self.state.panel()["lowest_module"], 80)
 
     def test_lowest_module_and_whether_shields_are_fitted(self):
         self.status(FULL)

@@ -7,8 +7,8 @@ in the tab, under the tiles and on Now, its name on the clipboard and a 🎯 to 
 survey routes, sweeps, trade routes and carrier trips. Following a route needs no network.
 
 Two routes are kept: one Highway route (Exact or Neutron) and one survey route (any of the others but Carrier). Each
-stays until you plot another of its kind, press **Clear route**, or jump out of the system where it finished. A
-carrier trip is kept apart from both.
+stays until you plot another of its kind, press **Cancel plot** under its list (or **Clear route** in the form; both
+ask for a second click), or jump out of the system where it finished. A carrier trip is kept apart from both.
 
 <p align="center">
   <img src="../images/highway.png" alt="The Plot Route tab: the jump list, and the route on a map of the galaxy's regions" width="900">
@@ -187,6 +187,10 @@ from the station you are docked at. It takes the [survey place](#-survey-routes)
 - **Undocking with only part traded** (the station had less than Spansh said) moves on: the voice says what fell
   short instead of the profit.
 - **💱** in the line under the tiles, with 🎯 on the next system.
+- **A flight plan from EDDB2:** with EDDB2 on in [Uploads](uploads.md), the trade route you plan on
+  [eddb2.io](https://eddb2.io/) takes this place too, followed the same way ("EDDB2 flight plan from …", EDDB2's
+  prices). A new plan there replaces it, one you stop there clears it, and while a route of yours is here a card asks
+  first.
 
 ## 🚀 Carrier trips
 
@@ -213,15 +217,17 @@ route, and 🎯 never targets it.
 
 ### Following it on the Carrier tile
 
-- **The line:** "Leg 2/6 → the next system 📋 · departs 12:30 ✕". 📋 copies the system to paste in the carrier map
-  (only when you click it).
+- **The line:** "Leg 2/6 → the next system 📋 · departs 12:30 ✕", then "locked in · departs 8:10", "lockdown ·
+  departs 2:40" and "jumping" as the jump nears. 📋 copies the system to paste in the carrier map (only when you click
+  it).
 - **After a jump** the line counts the cooldown down, then says **ready**. It says **ready?** when you are away: only
   the booked jump says the carrier moved, and a busy system can delay it.
 - **A jump onto a later leg** skips ahead. One anywhere else says "off the trip", with **re-plot from here** (from the
   depot as it is now, without a via already passed).
 - **✕** ends the trip, and the last leg ends it.
 - **The Quartermaster** says "Carrier ready to jump. Next leg: …" when the cooldown should be over (the **Carrier
-  trip** row in Settings → Alerts), and adds "Leg 3 of 6, 3 to go" to the carrier's arrival line.
+  trip** row in Settings → Alerts), and adds "Leg 3 of 6, 3 to go" to the carrier's arrival line. Locked in and
+  lockdown are still said on a trip (the **Carrier jump stages** row); the trip's own line says the cooldown is over.
 
 ## 🧭 Following a route
 
@@ -395,10 +401,15 @@ co-pilot button's tap.
   preset says (`{"UI_Select": "KEY_SPACE"}`).
 - **Always done:** opening the map, entering the name, closing the map and checking the target.
 - **Yours to change,** each with **↺ default** to put Outrider's own back: **into the search field**, **submit the
-  search** and **plot the route**, with the timings and whether the name is typed or pasted.
-- **Typed or pasted:** a line under the choice says whether each can work on this PC. Typing presses US key
-  positions, so another keyboard layout should paste; on GNOME only `xclip` leaves the game focused.
-  - A pasted name that finds nothing is typed once more: the clipboard can come out empty.
+  search** and **plot the route**, with the timings and how the name is entered.
+- **Typed or pasted:** typing presses US key positions, which on a German keyboard makes a "-" a "ß". So
+  **automatic**, the default, types on a US or UK layout and pastes on any other (US Dvorak too). **Pasted** and
+  **always typed** do that whatever the layout.
+  - The line under the choice says which one is used now, the layout Outrider sees, and whether each can work on this
+    PC. An unknown layout is typed on: choose **pasted** if yours is not a US one.
+  - On GNOME only `xclip` leaves the game focused.
+  - A pasted name that finds nothing is entered once more, as the clipboard can come out empty: typed, or pasted again
+    where typing would put in other characters.
   - Pasting the name (also how it enters a name a US keyboard layout can't type) needs the clipboard: `xclip` (used
     first, where there is an X display) or `wl-copy` on Linux.
 - **The timings:**
@@ -467,7 +478,8 @@ This is key-press automation like auto honk (and tools such as Auto_Neutron). Wh
   - **Around**: you, your destination in game, your carrier, your next stop or a system you name. The distances are
     from there (a row's hover says how far from you) and there is no jump count.
 - **Each row shows** how far it is (and a rough jump count), how far from its star (far ones marked), what it has,
-  its pads, its docking, and where the report came from and how old it is.
+  its pads, its docking, and where the report came from and how old it is. Any carrier, yours too, pays 75% for
+  cartographics; the rows do not mark it (Now's sell line does).
 - **Plot here** puts the system in To and plots it with the plotter chosen above (Exact when Trade or Carrier is
   chosen). Following the route works as usual.
   - A place in your own system says "here" instead ("aboard" for the carrier you are docked at).

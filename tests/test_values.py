@@ -130,6 +130,57 @@ class UnsoldEstimate(unittest.TestCase):
         self.assertEqual(aggregate(alice + bob), aggregate(alice))   # Bob's sale is not in Alice's batch
         self.assertEqual(aggregate(alice)[1], "1,000")
 
+    def calibrated(self, events):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            outrider.unsold.calibrate(sorted(events, key=lambda e: e[0]), ARGS)
+        return out.getvalue()
+
+    def test_calibrate_goes_page_by_page(self):
+        """Issue #28 (2026-12-20): one system short of a body dropped the whole sale without a word. Now only its page is
+        left out, and said."""
+        ev = [scan("2026-01-01T00:00:00Z", "A", 1, 0, "A", star=True), scan("2026-01-01T00:01:00Z", "B", 2, 0, "B", star=True),
+              sale("2026-01-02T00:00:00Z", ["A"]), sale("2026-01-02T00:01:00Z", ["B", "Never scanned"])]
+        pages = outrider.unsold.sale_pages(ev, ARGS)
+        self.assertEqual([(p["matched"], p["systems"], p["bodies"], p["new"]) for p in pages], [(1, 1, 1, 1), (1, 2, 1, 1)])
+        out = self.calibrated(ev)
+        self.assertRegex(out, r"2026-01-02  unknown +1/2 +1 +1 +1 +0 +1,000 ")
+        self.assertIn("Left out: 1 page ", out)
+        self.assertRegex(out, r"2026-01-02  unknown +1/2 systems match +1,000 ")
+
+    def test_calibrate_follows_each_system_to_its_own_sale(self):
+        """Data kept back from a partial sale is compared at the sale that took it (it was looked for only since the sale
+        before); a system sold once, or lost with the ship, is not counted again."""
+        a, b = scan("2026-01-01T00:00:00Z", "A", 1, 0, "A", star=True), scan("2026-01-01T00:01:00Z", "B", 2, 0, "B", star=True)
+        ev = [a, b, sale("2026-01-02T00:00:00Z", ["A"]), sale("2026-01-03T00:00:00Z", ["B"]), sale("2026-01-04T00:00:00Z", ["A"])]
+        self.assertEqual([p["matched"] for p in outrider.unsold.sale_pages(ev, ARGS)], [1, 1, 0])
+        for option, matched in (("rebuy", 0), ("recover", 1)):
+            ev = [a] + death("2026-01-02T00:00:00Z", option) + [sale("2026-01-03T00:00:00Z", ["A"])]
+            self.assertEqual([p["matched"] for p in outrider.unsold.sale_pages(ev, ARGS)], [matched], option)
+
+    def test_calibrate_says_where_each_sale_was_made(self):
+        """A station, your carrier, your squadron's or another's: the kind only, since players paste this in public."""
+        import contextlib, io, tempfile
+        lines = [{"event": "Commander", "Name": "Secret Name"}, {"event": "CarrierStats", "CarrierID": 10, "Callsign": "SEC-RET"},
+                 {"event": "CarrierLocation", "CarrierType": "SquadronCarrier", "CarrierID": 20}]
+        for i, (kind, market) in enumerate((("Coriolis", 5), ("FleetCarrier", 10), ("FleetCarrier", 20), ("FleetCarrier", 30))):
+            lines += [scan("2026-01-01T00:00:00Z", f"Secret {i}", i + 1, 0, f"Secret {i}", star=True)[2],
+                      {"event": "Docked", "StationType": kind, "MarketID": market, "StationName": "Secret Dock"},
+                      dict(sale("2026-01-01T00:00:00Z", [f"Secret {i}"])[2])]
+        for n, e in enumerate(lines):
+            e["timestamp"] = f"2026-01-01T{n:02d}:00:00Z"
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "Journal.2026-01-01T000000.01.log"), "w") as f:
+                f.write("".join(json.dumps(e) + "\n" for e in lines))
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(outrider.unsold.main(["--dir", d, "--calibrate"]), 0)
+        sold = [ln[12:28].strip() for ln in out.getvalue().splitlines() if ln.startswith("2026-01-01")]
+        self.assertEqual(sold, ["station", "your carrier", "squadron carrier", "other carrier"])
+        self.assertNotIn("Secret", out.getvalue())
+        self.assertNotIn("SEC-RET", out.getvalue())
+
     def test_journal_dirs_env_override(self):
         os.environ["ED_JOURNALS"] = os.pathsep.join([os.getcwd(), "/nonexistent/xyz"])
         try:
@@ -821,6 +872,10 @@ class SampleSpacing(unittest.TestCase):
         self.assertEqual([(t["variant"], t["variant_code"], t["own_pic"]) for t in tags][1:], [
             ("Tussock Pennata", "$Codex_Ent_Tussocks_01_A_Name;", False),
             ("Bacterium Acies - Cyan", "$Codex_Ent_Bacterial_04_Antimony_Name;", False)])
+        # each with its species' value (×1), for the legend's row and its "small" (the author, 2026-12-12)
+        self.assertEqual([t["value"] for t in tags], [ed_outrider.outrider.bio.species_value(n) for n in
+                                                      ("Tussock Pennata", "Tussock Pennata", "Bacterium Acies")])
+        self.assertTrue(all(t["value"] and t["value"] > 0 for t in tags))
         # a journal re-read keeps them (live only: the ship's position could not be rebuilt)
         self.db.executescript(ed_outrider.RESET_JOURNAL_DATA)
         self.assertEqual(self.db.execute("SELECT count(*) FROM bio_tags").fetchone()[0], 3)
@@ -865,6 +920,23 @@ class SampleSpacing(unittest.TestCase):
         self.codex("2026-01-01T00:20:00Z", lat=0.0, lon=0.0)
         self.organic("2026-01-01T00:20:00Z", "Log")
         self.assertEqual([r[0] for r in self.db.execute("SELECT name FROM bio_tags")], ["Roseum Brain Tree"])
+
+    def test_tag_priced_in_another_language(self):
+        """Review round 13 Q: a German game's tag ("Bakterium Acies") was priced by its localised name, which prices
+        nothing, so its legend row had no value and no "small". By its code: the rules' English name."""
+        import outrider.bio
+        if not outrider.bio.load_rules():
+            self.skipTest("no bio_rules.json")
+        self.j.handle({"event": "Scan", "timestamp": "2026-01-01T00:05:00Z", "BodyName": "Sys 4", "BodyID": 4,
+                       "StarSystem": "Sys", "SystemAddress": 1, "PlanetClass": "Rocky body", "Landable": True,
+                       "MassEM": 0.1, "ScanType": "Detailed", "WasDiscovered": False, "WasMapped": False})
+        self.at("2026-01-01T00:10:00Z", 0.0, 0.03)
+        self.codex("2026-01-01T00:10:00Z", variant="$Codex_Ent_Bacterial_04_Antimony_Name;", name="Bakterium Acies - Türkis")
+        h = {"system": 1, "body_id": 4, "lat": 0.0, "lon": 0.0, "radius": 1_000_000, "heading": 0}
+        [t] = self.state.bio_tags_here(h)
+        self.assertEqual((t["species"], t["genus"], t["value"]),
+                         ("Bakterium Acies", "Bacterium", outrider.bio.species_value("Bacterium Acies")))
+        self.assertTrue(t["value"])
 
     def test_tag_needs_a_position_of_that_moment(self):
         self.at("2026-01-02T00:00:00Z", 0.0, 0.0)                        # today's reading...
@@ -915,7 +987,7 @@ class Batch2Values(unittest.TestCase):
         rows = outrider.unsold.analyse(ev + [mapped("2026-01-03T00:05:00Z")], ARGS)["exploration"]["rows"]
         body = {"PlanetClass": "High metal content body", "MassEM": 1.0, "TerraformState": "", "first_mapped": True}
         self.assertEqual([(r["map_only"], r["value"]) for r in rows],
-                         [(True, outrider.unsold.body_value(body, True, False, True) - outrider.unsold.body_value(body, False, False, True))])
+                         [(True, outrider.unsold.body_value(body, True, True, True) - outrider.unsold.body_value(body, False, False, True))])
         # Here agrees: the rescanned body is sold data, not something on board
         for e in ev:
             self.j.handle(e[2])
@@ -927,7 +999,28 @@ class Batch2Values(unittest.TestCase):
         # EDDiscovery's EstimatedValues.cs floors the base value at 500 before the mapping multiplier
         icy = {"PlanetClass": "Icy body", "MassEM": 0.01, "TerraformState": "", "first_discovered": True, "first_mapped": True}
         self.assertEqual(outrider.unsold.planet_base_value(300.0, 0.01), 500.0)
-        self.assertEqual(outrider.unsold.body_value(icy, True, False, True), int((500 * 3.699622554 + 555) * 2.6))
+        self.assertEqual(outrider.unsold.body_value(icy, True, True, True), int(((500 * 3.699622554 + 555) * 1.25 + 500) * 2.6))
+
+    def test_the_honk_and_an_efficient_map_are_paid(self):
+        """2026-12-20: a third again for the honk (500 cr at least for a planet, no least for a star) and 1.25x for a map
+        within the probe target were left out. The star is one of Hiner399's one-body sales (issue #28): the formula
+        without the honk said 1,206, the game paid 1,608."""
+        V = outrider.unsold.body_value
+        self.assertEqual(V({"StarType": "M", "StellarMass": 0.332}, False, False, True), 1608)
+        icy = {"PlanetClass": "Icy body", "MassEM": 0.01, "TerraformState": ""}
+        self.assertEqual(V(icy, False, False, True), 1000)
+        hmc = {"PlanetClass": "High metal content body", "MassEM": 1.0, "TerraformState": ""}
+        base = outrider.unsold.planet_base_value(9654.0, 1.0)
+        self.assertEqual(V(hmc, False, False, True), int(base * 4 / 3))
+        self.assertAlmostEqual(V(hmc, True, True, True) - base / 3, 1.25 * (V(hmc, True, False, True) - base / 3), delta=2)
+
+    def test_calibrate_takes_a_carriers_cut_off_the_estimate(self):
+        """The journal records a carrier's sale after its 25 %, your own carrier's too."""
+        ev = [scan("2026-01-01T00:00:00Z", "A", 1, 0, "A", star=True), sale("2026-01-02T00:00:00Z", ["A"])]
+        est = lambda where: outrider.unsold.sale_pages(ev, ARGS, lambda ts, who: where)[0]["est"]
+        for where in ("your carrier", "squadron carrier", "other carrier"):
+            self.assertEqual(est(where), round(est("station") * 0.75), where)
+        self.assertEqual(est("unknown"), est("station"))
 
     def test_the_eddiscovery_port_keeps_its_notice(self):
         """The value model is ported from EDDiscovery's EstimatedValues.cs (Apache 2.0, the author, 2026-11-22): its
@@ -1937,7 +2030,8 @@ class BatchEExobio(unittest.TestCase):
                               "body": "Sys 5", "lat": 0.0, "lon": 0.0, "planet_radius": 1_000_000}
         e = self.state.sampling_summary()["elsewhere"]
         self.assertEqual((e["species"], e["samples"], e["body"], e["system"]), ("Tussock Pennata", 2, "4", None))
-        self.assertEqual(e["value"], outrider.bio.species_value("Tussock Pennata") * 5)
+        # the species' own value and the x5 apart (issue #34: the page applies the x5 only with Count first footfall on)
+        self.assertEqual((e["value"], e["factor"]), (outrider.bio.species_value("Tussock Pennata"), 5))
         # an old Log (a re-read) discards it silently; a live one leaves a card
         seq = self.j.moment_seq
         now = ed_outrider.iso_ts(time.time())
@@ -2552,10 +2646,10 @@ class RescanChecklist(unittest.TestCase):
                                                                                   "maps_lost": 0, "maps_redone": 0, "todo_scan": ["A"],
                                                                               "todo_map": []}))
 
-    # values: what is still lost, with the bonuses earned, as outrider.unsold.body_value prices it (no efficiency bonus)
+    # values: what is still lost, with the bonuses earned, as outrider.unsold.body_value prices it
     def worth(self, id64, body, mapped):
         rec = json.loads(self.db.execute("SELECT record FROM own_bodies WHERE system=? AND body_id=?", (id64, body)).fetchone()[0])
-        return outrider.unsold.body_value(dict(rec["ed"], first_discovered=True, first_mapped=True), mapped, False, True)
+        return outrider.unsold.body_value(dict(rec["ed"], first_discovered=True, first_mapped=True), mapped, True, True)
 
     def test_values_of_what_is_still_lost(self):
         self.jump("2026-01-01T00:00:00Z", "Worth", 11)
@@ -2598,7 +2692,7 @@ class RescanChecklist(unittest.TestCase):
                                       "SystemAddress": 12, "StarPos": [0, 0, 0]})]]
         evs += [scan("2026-01-01T00:01:00Z", "Est", 12, b, "Est A" if b == 1 else f"Est A {b}", star=b == 1) for b in (1, 2, 3)]
         dss = {"event": "SAAScanComplete", "timestamp": "2026-01-01T00:02:00Z", "SystemAddress": 12, "BodyID": 2,
-               "BodyName": "Est A 2", "ProbesUsed": 9, "EfficiencyTarget": 6}
+               "BodyName": "Est A 2", "ProbesUsed": 5, "EfficiencyTarget": 6}   # (the checklist prices a map as an efficient one)
         evs.append((T(dss["timestamp"]), None, dss))
         aboard = [r for r in outrider.unsold.analyse(evs, ARGS)["exploration"]["rows"] if r["system"] == "Est"]
         self.assertEqual(len(aboard), 3)
@@ -2713,6 +2807,7 @@ class FullScanBonus(unittest.TestCase):
         base = res["exploration"]["estimated_value"]
         self.assertIn("full-scan bonus: 3,000", text.replace(" cr", ""))
         self.assertIn(f"ESTIMATED     : {outrider.unsold.cr(base + 3000)}", text)
+        self.assertIn(f"at a carrier  : {round((base + 3000) * 0.75):,} ", text)   # whole credits (review 2026-12-23)
 
 
 class BioforgeLink(unittest.TestCase):

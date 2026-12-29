@@ -21,12 +21,12 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
   <div class="topbar">
     <h1>ED Outrider</h1><span id="hdrClock" class="hdrclock" hidden></span>
     <span class="views"><button data-view="overview" data-i18n-text="nav.overview">Overview</button><button data-view="near" data-i18n-text="nav.near">Nearby</button><button data-view="here" data-i18n-text="nav.here">Here</button><button data-view="bio" title="exobiology, geology and phenomena: your sample runs and the Exo-Biology, Geology and Phenomena checklists" data-i18n-title="nav.bio.help" data-i18n-text="nav.bio">Bio/Geo</button><button data-view="bm" id="bmViewBtn" data-i18n-text="nav.bm">Bookmarks</button><button data-view="search" data-i18n-text="nav.search">Search</button><button data-view="map" data-i18n-text="nav.map">Map</button><button data-view="hwy" title="plot a route with Spansh (the Neutron Highway, or a Road to Riches) and follow it as you fly" data-i18n-title="nav.hwy.help" data-i18n-text="nav.hwy">Plot Route</button><button data-view="hist" data-i18n-text="nav.hist">History</button><button data-view="log" data-i18n-text="nav.log">Log</button><button data-view="mat" title="materials and cargo: your engineering materials and syntheses, the ship's hold and your carrier's cargo, with Sell / Buy lookups and Sell all" data-i18n-title="nav.mat.help" data-i18n-text="nav.mat">Materials</button><button data-view="cmdr" title="your ranks, credits and fleet, what you own, what engineering takes, the missions you hold, your combat and mining sessions, what exploration, exobiology and mining earned you" data-i18n-title="nav.cmdr.help" data-i18n-text="nav.cmdr">CMDR</button><button data-view="firsts" data-i18n-text="nav.firsts">My firsts</button><button data-view="now" title="big text for a second monitor (or open the page with ?mode=now)" data-i18n-title="nav.now.help" data-i18n-text="nav.now">Now</button><button id="nowPop" title="open Now in a window of its own, to drag to another monitor (it stays on Now)" data-i18n-title="header.openNow">↗</button></span><button type="button" id="viewWinBack" class="viewback" hidden title="back to this window's own view" data-i18n-title="web.back-to-this-window-s-own-view"></button>
-    <span class="icons"><button type="button" id="audioPill" class="audiopill" hidden title="the browser holds back Outrider's voice and sounds until you click on the page: click here" data-i18n-title="header.audioHelp"><span data-i18n-text="header.audio">🔇 Click Here To Allow Audio</span></button><button type="button" id="updPill" class="updpill" hidden title="a newer Outrider is out: click for what's new and how to update" data-i18n-title="header.updateHelp"><span data-i18n-text="header.upd">⬆ Update</span></button><span id="linkPill" class="linkpill" role="status" title="the page's link to Outrider" data-i18n-title="header.link"></span><span id="ovPill" class="linkpill ovpill pcOnly" role="status" hidden></span><button id="sound" class="icon" title="sounds" data-i18n-title="header.sounds">🔊</button><button id="speechBtn" class="icon" title="spoken alerts" data-i18n-title="header.spoken">🗣</button><span class="hushwrap"><button id="hushBtn" class="icon hushbtn" title="hush the voice for a while (danger lines still speak)" data-i18n-title="header.hushHelp" aria-haspopup="true">▾</button><span id="hushLbl" class="hushlbl" hidden></span>
+    <span class="icons"><button type="button" id="audioPill" class="audiopill" hidden title="the browser holds back Outrider's voice and sounds until you click on the page: click here" data-i18n-title="header.audioHelp"><span data-i18n-text="header.audio">🔇 Click Here To Allow Audio</span></button><button type="button" id="updPill" class="updpill" hidden title="a newer Outrider is out: click for what's new and how to update" data-i18n-title="header.updateHelp"><span data-i18n-text="header.upd">⬆ Update</span></button><span id="linkPill" class="linkpill" role="status" title="the page's link to Outrider" data-i18n-title="header.link"></span><span id="ovPill" class="linkpill ovpill pcOnly" role="status" hidden></span><button id="sound" class="icon" title="alert sounds" data-i18n-title="header.sounds">🔔</button><button id="speechBtn" class="icon" title="spoken alerts" data-i18n-title="header.spoken">🗣</button><span class="hushwrap"><button id="hushBtn" class="icon hushbtn" title="hush the voice for a while (danger lines still speak)" data-i18n-title="header.hushHelp" aria-haspopup="true">▾</button><span id="hushLbl" class="hushlbl" hidden></span>
       <span id="hushMenu" class="hushmenu" hidden><b><span data-i18n-text="header.hush">Hush the voice</span></b><button type="button" data-hush="10m"><span data-i18n-text="header.hush10">10 minutes</span></button><button type="button" data-hush="30m"><span data-i18n-text="header.hush30">30 minutes</span></button><button type="button" data-hush="jump"><span data-i18n-text="header.hushJump">until the next jump</span></button><button type="button" data-hush="off"><span data-i18n-text="header.hushOff">cancel the hush</span></button><span class="unk" data-i18n-text="web.hull-heat-interdiction-and-fuel-still-speak">hull, heat, interdiction and fuel still speak, and what you ask for</span></span></span><button id="alertsBtn" class="icon" title="settings: alerts, voice, thresholds, the server" data-i18n-title="header.settings">⚙</button><span id="lastSaidLine" class="lastsaid" hidden><button type="button" id="lastSaidBtn" class="icon" title="say it again" data-i18n-title="header.replay">▶</button><span id="lastSaidText"></span></span></span>
   </div>
   <div class="tilewrap">
   <div class="tiles" id="tiles">
-    <div class="tile" id="tWhere"><div class="lbl"><span data-i18n-text="tile.location">Where I Am Currently:</span></div><div class="val" id="here"><span data-i18n-text="common.loading">loading…</span></div><div class="ln" id="refLn" title="distance from Sol and from Colonia (Eol Prou RS-T d3-94)" data-i18n-title="tile.ref"></div>
+    <div class="tile" id="tWhere"><div class="lbl"><span data-i18n-text="tile.location">Where I Am Currently:</span></div><div class="val" id="here"><span data-i18n-text="common.loading">loading…</span></div><div class="ln" id="standLn" hidden></div><div class="ln" id="refLn" title="distance from Sol and from Colonia (Eol Prou RS-T d3-94)" data-i18n-title="tile.ref"></div>
       <div class="ln" id="sub"><b id="subKnown">…</b><span data-i18n-text="tile.knownWithin"> known within </span><select id="radiusSel" title="how far around you Nearby lists systems (a bigger sphere takes longer to fill in the first time)" data-i18n-title="web.how-far-around-you-nearby-lists-systems"></select> ly<span id="subAround"></span> · <b id="subUnvisited">…</b><span data-i18n-text="tile.unvisited"> not visited</span><span id="subCut"></span></div>
       <div class="ln" id="whereLn"></div><div class="ln" id="streakLn"></div><div class="ln" id="nextStopLn"></div></div>
     <div class="tile" id="tCmdr"><div class="lbl" id="cmdrLbl"><span data-i18n-text="tile.cmdr">Commander</span></div><div id="cmdrLine"></div></div>
@@ -63,7 +63,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <label><input type="radio" name="ovLayout" value="side" checked><span data-i18n-text="overview.side"> side by side</span></label>
         <label><input type="radio" name="ovLayout" value="stack"><span data-i18n-text="overview.stack"> stacked</span></label>
         <button id="ovFlip" type="button" title="swap the two panes" data-i18n-title="overview.swapHelp"><span data-i18n-text="overview.swap">⇄ swap sides</span></button>
-        <div class="hint"><span data-i18n-text="overview.resizeHelp">drag the divider between the panes to resize</span></div>
+        <div class="hint" id="ovHint"><span data-i18n-text="overview.resizeHelp">drag the divider between the panes to resize</span></div>
       </div>
     </details>
   </div>
@@ -99,6 +99,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
   </tr></thead>
   <tbody id="rows"></tbody>
 </table>
+<div id="nearLegend" class="nearlegend" hidden aria-label="what the icons mean" data-i18n-aria-label="near.legendHelp"></div>
 </div>
 <div class="pane" id="boxelPane" hidden></div>
 <div id="routeDivider" role="separator" aria-orientation="horizontal" aria-label="resize the route pane" title="drag to resize" data-i18n-title="common.resize" hidden data-i18n-aria-label="web.resize-the-route-pane"></div>
@@ -135,7 +136,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
   </div>
   <div id="hereSchematic" hidden></div>
   <div id="here3d" class="sysmap" hidden></div>
-  <div id="hereLegend" class="legend" hidden aria-label="what the icons mean" data-i18n-aria-label="here.legend"></div>
+  <div id="hereLegend" class="legend" hidden aria-label="what the icons mean" data-i18n-aria-label="near.legendHelp" data-i18n-aria-label="here.legend"></div>
   </div>
   <div id="bodyPanel" class="pane" hidden></div>
   <div id="ovMap" hidden><div class="smap"><canvas id="ovMapCanvas" aria-label="surface map: heading up, you at the centre" data-i18n-aria-label="web.surface-map-heading-up-you-at-the"></canvas></div><div id="ovMapLegend" class="smap-legend"></div></div>
@@ -173,8 +174,8 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     the cartographic estimate for what is on board from that system; lost data can be re-earned by scanning those bodies again
     (and mapping them again for a lost first map): with show lost ticked and a</span> <i data-i18n-text="web.within">within</i> <span data-i18n-text="web.distance-the-list-is-that-rescan-checklist">distance, the list is that rescan checklist,
     marked amber part-way and green once everything lost is scanned again (until you sell it). The Lost columns price what is still
-    to scan and to map again (with the bonuses you earned, no efficiency bonus; a map counts what it adds on top of the scan), so the two add up.
-    Seen by others: someone else has scanned this since you (checked on Spansh once a day per system, most valuable first;</span> <code>[spansh] watch_firsts</code> <span data-i18n-text="web.turns-it-off">turns it off).</span></div>
+    to scan and to map again (with the bonuses you earned, a map as an efficient one; a map counts what it adds on top of the scan), so the two add up.
+    Seen by others: someone else has scanned this since you (each system checked on Spansh daily for a month, then weekly, at most 150 checks a day, most valuable first;</span> <code>[spansh] watch_firsts</code> <span data-i18n-text="web.turns-it-off">turns it off).</span></div>
   <h3 class="subhead"><span data-i18n-text="web.left-behind">Left behind</span> <span class="unk"><span data-i18n-text="web.visited-systems-within">· visited systems within</span>
     <select id="lbRadius"><option>50</option><option selected>100</option><option>200</option></select> <span data-i18n-text="web.ly-with-work-worth-going-back-for">ly with work worth going back for</span></span> <span class="swbar"><button type="button" class="mini swbtn" hidden></button><button type="button" class="mini swclear" hidden title="untick every system ticked for a sweep" data-i18n-title="web.untick-every-system-ticked-for-a-sweep" data-i18n-text="file.unselect">✕ untick all</button><span class="swmsg" role="status"></span></span></h3>
   <div class="hint" data-i18n-text="web.bodies-the-honk-counted-that-you-never">Bodies the honk counted that you never found, genera the DSS found that you never sampled, bio signals on bodies you never
@@ -328,24 +329,44 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
 </section>
 <section id="mapView" hidden>
   <div class="mapbar">
+    <span class="now-sw" id="mMode" role="group" aria-label="what the map shows" data-i18n-aria-label="map.mode"><button type="button" data-mmode="nearby"
+      title="the systems round you, from Spansh" data-i18n-title="map.nearbyHelp" data-i18n-text="nav.near">Nearby</button><button type="button" data-mmode="galaxy"
+      title="your whole path over the galaxy's regions (this device)" data-i18n-title="map.galaxyHelp" data-i18n-text="map.galaxy">Galaxy</button></span>
+    <span id="mNear">
     <label><span data-i18n-text="map.radius">Radius</span> <select id="mRadius"><option>50</option><option>100</option><option>150</option>
       <option>200</option><option>250</option></select> ly</label>
     <label><span data-i18n-text="map.path">Path</span> <select id="mPath"><option value="0" data-i18n-text="common.off">off</option><option value="25" data-i18n-text="map.last25">last 25 jumps</option>
       <option value="100" data-i18n-text="map.last100">last 100 jumps</option><option value="500" data-i18n-text="map.last500">last 500 jumps</option>
-      <option value="5000" data-i18n-text="common.everything">everything</option></select></label>
+      <option value="5000" data-i18n-text="map.last5000">last 5,000 jumps</option></select></label>
     <label><span data-i18n-text="map.colour">Colour</span> <select id="mColor"><option value="status" data-i18n-text="map.byVisit">by visit</option>
       <option value="star" data-i18n-text="map.byClass">by star class</option><option value="work" title="Left behind (at its own radius), lost firsts to rescan, unsold firsts" data-i18n-text="map.byWork" data-i18n-title="web.left-behind-at-its-own-radius-lost">by work left</option></select></label>
     <label><input type="checkbox" id="mLabels"> <span data-i18n-text="map.labels">labels</span></label>
     <label><input type="checkbox" id="mStalks"> <span data-i18n-text="map.stalks">stalks</span></label>
     <label><input type="checkbox" id="mBoost"> <span data-i18n-text="map.boost">boost stars</span></label>
+    </span>
+    <span id="mGal" hidden>
+    <label><span data-i18n-text="map.path">Path</span> <select id="gPath"><option value="all" data-i18n-text="common.everything">everything</option><option value="sale" data-i18n-text="map.sale">since your last sale</option>
+      <option value="500" data-i18n-text="map.last500">last 500 jumps</option></select></label>
+    <label><span data-i18n-text="map.colour">Colour</span> <select id="gColor"><option value="age" data-i18n-text="map.age">by age</option>
+      <option value="found" title="first discoveries, systems someone had found before you, and ones you had visited already" data-i18n-title="map.discoveryHelp" data-i18n-text="map.found">by discovery</option></select></label>
+    <label title="the regions tinted (off: their outlines only)" data-i18n-title="map.tintsHelp"><input type="checkbox" id="gRegions"> <span data-i18n-text="map.tints">tints</span></label>
+    <label><input type="checkbox" id="gNames"> <span data-i18n-text="map.names">names</span></label>
+    <label title="zoomed in: a line from each jump to the galactic plane" data-i18n-title="map.stalksHelp"><input type="checkbox" id="gStalks"> <span data-i18n-text="map.stalks">stalks</span></label>
+    <label id="gShowL" title="your path, your fleet carrier's own jumps, or both" data-i18n-title="map.showHelp" hidden><span data-i18n-text="map.showPath">Show</span> <select id="gShow"><option value="both" data-i18n-text="map.both">you + carrier</option>
+      <option value="you" data-i18n-text="map.mine">your path</option><option value="carrier" data-i18n-text="map.carrier">carrier only</option></select></label>
+    <label id="gSquadronL" title="your squadron's carrier where it is now" data-i18n-title="map.squadronHelp" hidden><input type="checkbox" id="gSquadron"> <span data-i18n-text="map.squadron">squadron carrier</span></label>
+    <button id="gYou" type="button" title="zoom in on where you are" data-i18n-title="map.youHelp" data-i18n-text="map.you">you</button>
+    </span>
     <button id="mTop" type="button"><span data-i18n-text="map.top">top-down</span></button>
     <button id="mReset" type="button"><span data-i18n-text="map.reset">reset view</span></button>
     <span id="mStatus"></span>
   </div>
   <div id="mapWrap"><canvas id="mapCanvas"></canvas></div>
   <div id="mLegend"></div>
-  <div class="hint"><span data-i18n-text="map.interact">Left-drag to rotate · right-drag to move · scroll to zoom · hover for details · click a system to</span> <span id="mClickWhat"><span data-i18n-text="map.copy">copy its name</span></span><span data-i18n-text="map.plane">.
+  <div class="hint" id="mHintNear"><span data-i18n-text="map.interact">Left-drag to rotate · right-drag to move · scroll to zoom · hover for details · click a system to</span> <span id="mClickWhat"><span data-i18n-text="map.copy">copy its name</span></span><span data-i18n-text="map.plane">.
     The grid is the galactic plane through your position; stalks drop each system onto it.</span></div>
+  <div class="hint" id="mHintGal" hidden><span data-i18n-text="map.galaxyInteract">Left-drag to rotate · right-drag to move · scroll to zoom in where the pointer is · hover a jump for details · click one to</span> <span id="gClickWhat"><span data-i18n-text="map.copy">copy its name</span></span><span data-i18n-text="map.galaxyPlane">.
+    Your path is drawn at each system's real height; the regions lie on the galactic plane, and stalks join each jump to it once you zoom in.</span></div>
 </section>
 <section id="hwyView" hidden>
   <div id="hwyPanes">
@@ -369,6 +390,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <tbody id="richRows"></tbody>
     </table>
     </div>
+    <div id="hwyCancelBar" hidden><button type="button" class="try" id="hwyCancel" data-i18n-text="route.cancelPlot">Cancel plot</button></div>
     <details id="hwyPlot">
       <summary data-i18n-text="hwy.plot">Plot a route</summary>
       <form id="hwyForm" autocomplete="off" novalidate>
@@ -602,28 +624,28 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
   </div>
 </div>
 <nav id="tabNav" class="tb-nav" aria-label="Pages" data-i18n-aria-label="nav.pages" hidden>
-  <button type="button" class="tb-page" data-view="ship" data-i18n-text="nav.ship">Ship</button>
-  <button type="button" class="tb-group" data-group="explore" aria-expanded="true"><span data-i18n-text="nav.explore">Explore</span></button>
+  <button type="button" class="tb-page" data-view="ship"><span class="tb-l" data-i18n-text="nav.ship">Ship</span></button>
+  <button type="button" class="tb-group" data-group="explore" aria-expanded="true"><span class="tb-l" data-i18n-text="nav.explore">Explore</span></button>
   <div class="tb-pages" data-pages="explore">
-    <button type="button" class="tb-page" data-view="now"><span class="tb-maptag" id="tabMapTag" hidden data-i18n-text="nav.map">Map</span><span data-i18n-text="nav.now">Now</span></button>
-    <button type="button" class="tb-page" data-view="near" data-i18n-text="nav.near">Nearby</button>
-    <button type="button" class="tb-page" data-view="here" data-i18n-text="nav.here">Here</button>
-    <button type="button" class="tb-page" data-view="bio" data-i18n-text="nav.bio">Bio/Geo</button>
+    <button type="button" class="tb-page" data-view="now"><span class="tb-maptag" id="tabMapTag" hidden data-i18n-text="nav.map">Map</span><span class="tb-l" data-i18n-text="nav.now">Now</span></button>
+    <button type="button" class="tb-page" data-view="near"><span class="tb-l" data-i18n-text="nav.near">Nearby</span></button>
+    <button type="button" class="tb-page" data-view="here"><span class="tb-l" data-i18n-text="nav.here">Here</span></button>
+    <button type="button" class="tb-page" data-view="bio"><span class="tb-l" data-i18n-text="nav.bio">Bio/Geo</span></button>
   </div>
-  <button type="button" class="tb-group" data-group="navigate" aria-expanded="false"><span data-i18n-text="nav.navigate">Navigate</span></button>
+  <button type="button" class="tb-group" data-group="navigate" aria-expanded="false"><span class="tb-l" data-i18n-text="nav.navigate">Navigate</span></button>
   <div class="tb-pages" data-pages="navigate">
-    <button type="button" class="tb-page" data-view="bm" data-i18n-text="nav.bm">Bookmarks</button>
-    <button type="button" class="tb-page" data-view="search" data-i18n-text="nav.search">Search</button>
-    <button type="button" class="tb-page" data-view="map" data-i18n-text="nav.map">Map</button>
-    <button type="button" class="tb-page" data-view="hwy" data-i18n-text="nav.hwy">Plot Route</button>
+    <button type="button" class="tb-page" data-view="bm"><span class="tb-l" data-i18n-text="nav.bm">Bookmarks</span></button>
+    <button type="button" class="tb-page" data-view="search"><span class="tb-l" data-i18n-text="nav.search">Search</span></button>
+    <button type="button" class="tb-page" data-view="map"><span class="tb-l" data-i18n-text="nav.map">Map</span></button>
+    <button type="button" class="tb-page" data-view="hwy"><span class="tb-l" data-i18n-text="nav.hwy">Plot Route</span></button>
   </div>
-  <button type="button" class="tb-group" data-group="records" aria-expanded="false"><span data-i18n-text="nav.records">Records</span></button>
+  <button type="button" class="tb-group" data-group="records" aria-expanded="false"><span class="tb-l" data-i18n-text="nav.records">Records</span></button>
   <div class="tb-pages" data-pages="records">
-    <button type="button" class="tb-page" data-view="hist" data-i18n-text="nav.hist">History</button>
-    <button type="button" class="tb-page" data-view="log" data-i18n-text="nav.log">Log</button>
-    <button type="button" class="tb-page" data-view="mat" title="materials and cargo: your engineering materials and syntheses, the ship's hold and your carrier's cargo, with Sell / Buy lookups and Sell all" data-i18n-text="nav.mat" data-i18n-title="nav.mat.help">Materials</button>
-    <button type="button" class="tb-page" data-view="cmdr" data-i18n-text="nav.cmdr">CMDR</button>
-    <button type="button" class="tb-page" data-view="firsts" data-i18n-text="nav.firsts">My firsts</button>
+    <button type="button" class="tb-page" data-view="hist"><span class="tb-l" data-i18n-text="nav.hist">History</span></button>
+    <button type="button" class="tb-page" data-view="log"><span class="tb-l" data-i18n-text="nav.log">Log</span></button>
+    <button type="button" class="tb-page" data-view="mat" title="materials and cargo: your engineering materials and syntheses, the ship's hold and your carrier's cargo, with Sell / Buy lookups and Sell all" data-i18n-title="nav.mat.help"><span class="tb-l" data-i18n-text="nav.mat">Materials</span></button>
+    <button type="button" class="tb-page" data-view="cmdr"><span class="tb-l" data-i18n-text="nav.cmdr">CMDR</span></button>
+    <button type="button" class="tb-page" data-view="firsts"><span class="tb-l" data-i18n-text="nav.firsts">My firsts</span></button>
   </div>
   <div class="tb-navfill" aria-hidden="true"><div class="tb-emblem"></div></div>
 </nav>
@@ -719,7 +741,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     <details class="setsec" data-sec-key="alerts" data-chip="Alerts" id="alertsSettings"><summary><span data-i18n-text="settings.section.alerts">Alerts</span> <span class="sum-note" data-i18n-text="settings.note.alerts">what happens for each alert</span></summary>
       <label class="master"><input type="checkbox" data-alert="enabled"> <span data-i18n-text="settings.form.desktopNotify">Desktop notifications (the browser will ask permission once)</span></label>
       <table id="alertTable" class="alerttable"><thead><tr><th data-i18n-text="settings.form.alertColumn">Alert</th><th title="desktop notification" data-i18n-text="settings.form.notify" data-i18n-title="settings.help.alertNotify">notify</th>
-        <th title="its sound (when 🔊 is on)" data-i18n-text="settings.form.sound" data-i18n-title="settings.help.alertSoundColumn">sound</th><th title="spoken (when 🗣 is on)" data-i18n-text="settings.form.speak" data-i18n-title="settings.help.alertSpeakColumn">speak</th>
+        <th title="its sound (when 🔔 is on)" data-i18n-text="settings.form.sound" data-i18n-title="settings.help.alertSoundColumn">sound</th><th title="spoken (when 🗣 is on)" data-i18n-text="settings.form.speak" data-i18n-title="settings.help.alertSpeakColumn">speak</th>
         <th class="acrew" hidden title="the crew member who says it (Settings → Voice → Crew)" data-i18n-title="settings.help.alertCrewColumn"><span data-i18n-text="settings.form.crew">crew</span> <span class="reset" data-reset="crewRows" title="every alert back to the crew member it starts with (marked · default); names, voices and personalities stay" data-i18n-text="settings.form.crewDefault" data-i18n-title="settings.help.alertCrewRestore">(Revert to Crew Defaults)</span></th></tr></thead><tbody id="alertOpts"></tbody></table>
       <div class="hint" data-i18n-text="settings.form.alertHelp">Alerts only fire for something out of the ordinary. The tab title also carries the current state, so a background tab still tells you something.</div>
       <div data-find="defaults.sounds" class="opts inline"><span data-i18n-text="settings.form.trySounds">Try the alert sounds:</span>
@@ -851,16 +873,21 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     <details class="setsec" data-sec-key="values" data-chip="Worth stopping for"><summary><span data-i18n-text="settings.section.values">What is worth stopping for</span> <span class="sum-note" data-i18n-text="settings.note.values">these also drive the header colours and the leaving warning</span></summary>
       <label data-find="defaults.bio_min" class="mod"><span data-i18n-text="settings.form.bioMin">Exobiology: only count a body as unfinished if it could pay over</span>
         <input type="number" id="bioMin" min="0" step="1000000" style="width:9em"> cr<span class="reset" data-reset="bioMin" data-i18n-text="settings.form.reset">reset</span>
-        <span class="hint" data-i18n-text="settings.form.bioMinHelp">straight Vista Genomics payout, no first-log bonus; sampling you have already started always counts; a body the rules cannot price always counts</span></label>
+        <span class="hint" data-i18n-text="settings.form.bioMinHelp">straight Vista Genomics payout, no first-footfall bonus unless counted below; sampling you have already started always counts; a body the rules cannot price always counts</span></label>
+      <label data-find="defaults.bio_species_min" class="mod"><span data-i18n-text="settings.form.bioSpeciesMin">Exobiology: skip a species worth under</span>
+        <input type="number" id="bioSpeciesMin" min="0" step="500000" style="width:9em"> cr<span class="reset" data-reset="bioSpeciesMin" data-i18n-text="settings.form.reset">reset</span>
+        <span class="hint"><span data-i18n-text="settings.form.bioSpeciesHelp">0 samples everything. A skipped species is left out of what a body could pay, of Now's next stops, the suggested order and the leaving warnings, and a body is done once only skipped ones are left. No first-footfall bonus unless counted below; a species you have started, one the rules cannot price, or one new to your codex (when codex finds count) is never skipped. The overlay, the voice's answers and the tablets follow this PC's two values and Codex finds count</span></span></label>
+      <label data-find="defaults.bio_min_footfall" class="mod"><input type="checkbox" id="bioFootfallCounts"> <span data-i18n-text="settings.form.bioFootfallCounts">Exobiology: count first footfall: the two levels above judge a species with its ×5 on a body nobody had set foot on when you scanned it (👣×5), so a 7.8M species there counts as 39M. The "Biology on A 3" call-out in the FSS and Here's violet highlight judge by it too ([defaults] bio_min_footfall)</span>
+        <span class="hint"><span data-i18n-text="settings.form.bioFootfallHelp">off judges the straight Vista Genomics value, as before. Only what counts changes: the values shown stay as they are. A body you have not scanned yourself counts ×1, and a populated system pays no ×5. The overlay, the voice's answers and the tablets follow this PC's choice</span></span></label>
       <div class="hint" id="bioRules"></div>
-      <label data-find="defaults.codex_interesting" class="mod"><input type="checkbox" id="codexNewCounts"> <span data-i18n-text="settings.form.codexInteresting">Codex finds count: a body whose likeliest species is new to your codex in this region (✦) is worth stopping for whatever its value (Now's next stops, the leaving warnings; [defaults] codex_interesting)</span>
-        <span class="hint" data-i18n-text="settings.form.codexInterestingHelp">codex entries earn vouchers and are per region and per colour variant; where the colour can be told (the surface materials, or the parent star once every star in the system is known and agrees) a new colour of a logged species is flagged too, otherwise only a new species is</span></label>
+      <label data-find="defaults.codex_interesting" class="mod"><input type="checkbox" id="codexNewCounts"> <span data-i18n-text="settings.form.codexInteresting">Codex finds count: a body whose likeliest species is new to your codex in this region (✦), or before the DSS any species its signals could be, is worth stopping for whatever its value (Now's next stops, the leaving warnings, Left behind, the overlay and the voice; [defaults] codex_interesting)</span>
+        <span class="hint" data-i18n-text="settings.form.codexInterestingHelp">codex entries earn vouchers and are per region and per colour variant; where the colour can be told (the surface materials, or the star that shines brightest on the body, once every star in the system is known) a new colour of a logged species is flagged too, otherwise only a new species is</span></label>
       <label data-find="defaults.body_highlight_level" class="mod"><span data-i18n-text="settings.form.bodyHighlight">Highlight a body in Here when its scan + map data pays over</span>
         <input type="number" id="hlBody" min="0" step="100000" style="width:9em"> cr<span class="reset" data-reset="hlBody" data-i18n-text="settings.form.reset">reset</span>
-        <span class="hint" data-i18n-text="settings.form.bodyHighlightHelp">the row turns green; straight Universal Cartographics value, no first-discovery, first-mapped or efficiency bonus</span></label>
+        <span class="hint" data-i18n-text="settings.form.bodyHighlightHelp">the row turns green; straight Universal Cartographics value at a station, mapped efficiently, no first-discovery or first-mapped bonus</span></label>
       <label data-find="defaults.biology_highlight_value" class="mod"><span data-i18n-text="settings.form.bioHighlight">Highlight a body's bio when its species could pay over</span>
         <input type="number" id="hlBio" min="0" step="1000000" style="width:9em"> cr<span class="reset" data-reset="hlBio" data-i18n-text="settings.form.reset">reset</span>
-        <span class="hint" data-i18n-text="settings.form.bioHighlightHelp">the Bio cell and the body name turn violet; straight Vista Genomics value, no first-footfall ×5</span></label>
+        <span class="hint" data-i18n-text="settings.form.bioHighlightHelp">the Bio cell and the body name turn violet; straight Vista Genomics value, with the first-footfall ×5 only while "count first footfall" above is ticked</span></label>
       <label data-find="defaults.body_max_value_include_bonus" class="mod"><input type="checkbox" id="maxBonus"> <span data-i18n-text="settings.form.hereBonusPrefix">Here's</span> <b data-i18n-text="col.max">Max</b> <span data-i18n-text="settings.form.hereBonusSuffix">column counts first-discovery, first-mapped and first-footfall bonuses</span><span class="reset" data-reset="maxBonus" data-i18n-text="settings.form.reset">reset</span>
         <span class="hint"><span data-i18n-text="settings.form.hereBonusHelp">off shows plain payouts, for comparing bodies on their own merits;</span> <b data-i18n-text="web.now">Now</b> <span data-i18n-text="settings.form.hereBonusNow">always includes the bonuses you have earned, since that is what a sale pays</span></span></label>
       <label class="mod"><span data-i18n-text="settings.form.skipOrder">Here's suggested order: mark an item "skip?" under</span>
@@ -921,7 +948,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <input type="number" id="limpetsLow" min="2" max="50" step="1" style="width:4.5em"> <span data-i18n-text="settings.form.orFewer">or fewer</span>
         <span class="hint" data-i18n-text="settings.form.miningLimpetsHelp">the Mining Officer, once a stint; also the hold nearly full (about 5 minutes at your rate) and full, with the best price nearby for what you carry. Now and the overlay's system strip show the mining line while you mine</span></label>
       <label class="mod"><input type="checkbox" id="miningLimpets"> <span data-i18n-text="settings.form.limpetDeparture">Remind me to take limpets when I undock in a mining ship without any</span>
-        <span class="hint" data-i18n-text="settings.form.miningLeaveHelp">a ship with a refinery, or a collector or prospector limpet controller, leaving the pad (a station or a carrier) with none in the hold: the Mining Officer reminds you while you can still turn back. Off by default</span></label>
+        <span class="hint" data-i18n-text="settings.form.miningLeaveHelp">a ship with a refinery, a prospector limpet controller, or a mining or universal multi-limpet controller, leaving the pad (a station or a carrier) with none in the hold: the Mining Officer reminds you while you can still turn back. Off by default</span></label>
       <div class="mod inlineopts" id="prospectOpts"><span data-i18n-text="settings.form.prospect">Prospector call-out: say a rock with</span>
         <input type="number" id="prospectPct" min="1" max="100" step="1" style="width:4.5em" aria-label="threshold %" data-i18n-aria-label="web.threshold"> <span data-i18n-text="settings.form.mineralThreshold">% or more of the minerals ticked (each can have its own beside it)</span>
         <label title="their percentages added up: tick Platinum, Palladium, Gold, Silver and Osmium with 50 for a rock half precious metals" data-i18n-title="web.their-percentages-added-up-tick-platinum-palladium"><input type="checkbox" id="prospectCombined"> <span data-i18n-text="settings.form.combined">combined</span></label>
@@ -932,7 +959,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <label title="a prospector's Material Content: High is about the raw materials engineers want, not the commodity" data-i18n-title="web.a-prospector-s-material-content-high-is"><input type="checkbox" id="prospectHigh"> <span data-i18n-text="settings.form.highMats">say High material content (engineering materials)</span></label>
         <span class="hint" data-i18n-text="settings.form.miningProspectHelp">said by the Mining Officer as each prospector reports, a rock already mined never; the minerals ticked also rate your hotspots (CMDR → Sessions: hit rate)</span></div>
       <table id="miningAlertTable" class="alerttable"><thead><tr><th data-i18n-text="settings.form.miningAlert">Mining alert</th><th title="desktop notification" data-i18n-text="settings.form.notify" data-i18n-title="settings.help.alertNotify">notify</th>
-        <th title="its sound (when 🔊 is on)" data-i18n-text="settings.form.sound" data-i18n-title="settings.help.alertSoundColumn">sound</th><th title="spoken (when 🗣 is on)" data-i18n-text="settings.form.speak" data-i18n-title="settings.help.alertSpeakColumn">speak</th>
+        <th title="its sound (when 🔔 is on)" data-i18n-text="settings.form.sound" data-i18n-title="settings.help.alertSoundColumn">sound</th><th title="spoken (when 🗣 is on)" data-i18n-text="settings.form.speak" data-i18n-title="settings.help.alertSpeakColumn">speak</th>
         <th class="acrew" hidden title="the crew member who says it (Settings → Voice → Crew)" data-i18n-title="settings.help.alertCrewColumn"><span data-i18n-text="settings.form.crew">crew</span> <span class="reset" data-reset="crewRows" title="every alert back to the crew member it starts with (marked · default); names, voices and personalities stay" data-i18n-text="settings.form.crewDefault" data-i18n-title="settings.help.alertCrewRestore">(Revert to Crew Defaults)</span></th></tr></thead><tbody id="miningAlertOpts"></tbody></table>
       <div class="hint" data-i18n-text="settings.form.miningHelp">These are mining's own alerts, here rather than under Alerts for now.</div>
     </details>
@@ -945,7 +972,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <div class="hint"><b data-i18n-text="settings.form.discoveryScanner">The Discovery Scanner must be on primary fire</b> <span data-i18n-text="web.in-the-fire-group-that-is-active">in the fire group that is active when you jump.
         Outrider presses Primary Fire's keyboard binding from your controls preset (</span><b id="autoHonkKey"></b><span data-i18n-text="web.give-primary-fire-one-as-its-second">); give Primary
         Fire one as its second binding if it has none, keeping your trigger as the first (the key field below overrides
-        it). Systems you have already honked are left alone. The keys go to whichever window has focus, so switch
+        it). Systems you have already honked are left alone, unless you untick that below. The keys go to whichever window has focus, so switch
         this off before alt-tabbing away mid-jump.</span>
         <button type="button" class="try" id="autoHonkTest" title="press Primary Fire once, 5 seconds from now" data-i18n-text="settings.form.test5" data-i18n-title="web.press-primary-fire-once-5-seconds-from">▶ test in 5 s</button>
         <span id="autoHonkTestMsg"></span></div>
@@ -999,7 +1026,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <code>wait 0.5</code> <span data-i18n-text="web.up-to-30-a-key-is-a">(up to 30). A key is a control from your controls preset (UI_Up, UI_Down, UI_Select,
         CamZoomOut…, in any case),</span> <code>Enter</code>, <code>Paste</code><span data-i18n-text="web.or-keyboard-keys-such-as">, or keyboard keys such as</span> <code>KEY_LEFTALT+KEY_T</code>.</div>
       <div data-find="highway.autotarget_entry highway.autotarget_map_wait highway.autotarget_search_wait highway.autotarget_key_delay highway.autotarget_step_pause" class="mod inlineopts">
-        <label title="type the name on the virtual keyboard (US layout), or paste it (the clipboard, then Ctrl+V)" data-i18n-title="web.type-the-name-on-the-virtual-keyboard"><span data-i18n-text="web.the-name">the name</span> <select id="atEntry"><option value="type" data-i18n-text="settings.form.macroTyped">typed</option><option value="paste" data-i18n-text="settings.form.macroPasted">pasted</option></select></label>
+        <label title="automatic: typed by US key positions, or pasted (the clipboard, then Ctrl+V) where your keyboard layout is another" data-i18n-title="web.type-the-name-on-the-virtual-keyboard"><span data-i18n-text="web.the-name">the name</span> <select id="atEntry"><option value="auto" data-i18n-text="settings.form.macroAuto">automatic</option><option value="paste" data-i18n-text="settings.form.macroPasted">pasted</option><option value="always_type" data-i18n-text="settings.form.macroTyped">always typed</option></select></label>
         <label title="seconds to wait for the galaxy map to open (and close) before giving up (1 to 30)" data-i18n-title="web.seconds-to-wait-for-the-galaxy-map"><span data-i18n-text="settings.form.macroMapWait">map wait</span> <input type="number" id="atMapWait" min="1" max="30" step="any" inputmode="decimal"> s</label>
         <label title="seconds after submitting the search for the map to fly to the system (0 to 30; a second more for each 200 ly to the system, up to 7: the map's flight there is longer)" data-i18n-title="web.seconds-after-submitting-the-search-for-the"><span data-i18n-text="settings.form.macroSearchWait">search wait</span> <input type="number" id="atSearchWait" min="0" max="30" step="any" inputmode="decimal"> s</label>
         <label title="seconds between the name's characters when it is typed (0 to 1; not used when it is pasted)" data-i18n-title="web.seconds-between-the-name-s-characters-when"><span data-i18n-text="settings.form.macroTypeDelay">typing delay</span> <input type="number" id="atKeyDelay" min="0" max="1" step="any" inputmode="decimal"> s</label>
@@ -1096,7 +1123,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <div class="mod" data-find-keep><button type="button" id="shotSave" data-i18n-text="settings.form.save">Save</button> <span id="shotMsg" class="hint"></span></div>
       <div class="mod"><button type="button" id="shotBacklog" title="the BMPs still in the game's pictures folder, each matched to its journal line (where and when it was taken); those exported already are left alone" data-i18n-text="settings.form.shotConvert" data-i18n-title="web.the-bmps-still-in-the-game-s">Convert the screenshots already there</button> <span id="shotBacklogMsg" class="hint"></span></div>
     </details>
-    <details class="setsec" data-sec-key="uploads" data-chip="Uploads"><summary><span data-i18n-text="settings.section.uploads">Uploads</span> <span class="sum-note" data-i18n-text="settings.note.uploads">EDDN, EDSM and Inara: send what you find, keep your profiles current (off by default)</span></summary>
+    <details class="setsec" data-sec-key="uploads" data-chip="Uploads"><summary><span data-i18n-text="settings.section.uploads">Uploads</span> <span class="sum-note" data-i18n-text="settings.note.uploads">EDDN, EDSM, Inara and EDDB2: send what you find, keep your profiles current (off by default)</span></summary>
       <div id="uploadsBox"></div>
       <div class="hint"><span data-i18n-text="web.only-one-outrider-or-edmc-should-send">Only one Outrider (or EDMC) should send each: two would send everything twice. Outrider leaves a note
         in your journal folder (</span><code>.outrider/</code><span data-i18n-text="web.so-another-outrider-can-see-it-edmc">) so another Outrider can see it; EDMC on this PC is checked too.

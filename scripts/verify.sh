@@ -146,6 +146,8 @@ outrider.eddn.UPLOAD_URL = OFF        # nor EDDN (uploads are off there anyway)
 outrider.edsm.UPLOAD_URL = outrider.edsm.DISCARD_URL = OFF   # nor EDSM's journal upload
 import outrider.inara, outrider.readclient, outrider.codex_images
 outrider.inara.URL = OFF             # nor Inara (its upload and the key Check)
+import outrider.eddb2
+outrider.eddb2.BASE_URL = OFF        # nor EDDB2 (its reports, live link, flight plans and the key Check)
 for k in outrider.readclient.URLS:   # nor EDSM's account reads (the key Check, its flight log)
     setattr(outrider.readclient, k, OFF)
 outrider.codex_images.REF = OFF      # nor Canonn for the checklists' pictures (the shipped list stays)
@@ -215,9 +217,9 @@ else
 fi
 fi
 
-step "node --check static/page.js"
+step "node --check static/page.js static/obs.js"
 if ! command -v node >/dev/null 2>&1; then echo "node not found (Node.js 22 or newer is needed)"; FAIL=1
-elif node --check static/page.js; then echo "ok"; else FAIL=1; fi
+elif node --check static/page.js && node --check static/obs.js; then echo "ok"; else FAIL=1; fi
 
 step "page unit tests (page.js's own functions, jsdom from disk, no server)"
 if ! command -v node >/dev/null 2>&1; then

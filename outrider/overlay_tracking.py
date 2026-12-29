@@ -9,6 +9,8 @@ overlay window runs through XWayland, as Modern Overlay does on GNOME) and the W
 compositor trackers left out; the trackers take an injectable `run` (subprocess.run) so tests need no X server; the
 tracker factory reads no EDMC environment variables; `native_rect_to_qt` is Modern Overlay's
 _convert_native_rect_to_qt_standard without its logging, and `title_bar_offset` its _apply_title_bar_offset likewise.
+Changed on 2026-12-23: `native_rect_to_qt` takes a screen's origin as native (it multiplied it by the ratio), and without
+xwininfo wmctrl's place is kept while its centre is on a monitor.
 Changed on 2026-10-12 for auto-target (outrider/game_window.py): the trackers and `create_tracker` take a `match`
 (which titles count as the game's: auto-target wants the game's own title exactly, never a browser tab about it), the
 X11 tracker a `min_interval` (0: every poll asks afresh) and `create_tracker` the `run` it hands to it.
@@ -21,6 +23,17 @@ on another virtual desktop) and
 whether other windows cover it (`WindowState.covered`, `covered_share` over COVERED_SHARE: X11 from the stacking order,
 _NET_CLIENT_LIST_STACKING, and wmctrl's geometries; Windows by walking the z-order above it, `win_rects_above`). A native
 Wayland window is in neither list: it is never seen covering the game.
+Changed on 2026-12-20 for issue #33 (a KDE player's panels held in a strip at the bottom of the screen): the X11
+tracker keeps `choice`, a line saying which window it took (id, title, wmctrl's and xwininfo's rectangles) and which
+others matched the title (`describe_choice`); the overlay window logs it when it changes. It no longer stops reading
+wmctrl's list at the window in front, so the other matches are all there (the one in front still wins).
+Changed on 2026-12-21 for issue #33's answer: the player's log said wmctrl put Elite's window at 0,2350 on a monitor at
+0,1175, twice its real height on the desktop, with no xwininfo rectangle beside it. wmctrl adds a window's place in its
+parent to its place on the desktop, which doubles it for a window the window manager has not put in a frame (KWin's on
+Wayland, not GNOME's), and xwininfo's absolute place, which corrects it, was missing. The tracker now says so:
+`xwininfo_missing`, in `choice` why there is no xwininfo rectangle (not installed, or no answer), and a warning once
+when it is missing and wmctrl's window is on no monitor (by its centre): only when the overlay is placed wrong, not
+for the many who never need xwininfo (one monitor, or GNOME).
 """
 from __future__ import annotations
 
@@ -97,6 +110,33 @@ def covered_share(rect: Geometry, others: List[Geometry]) -> float:
     return min(1.0, area / float(w * h))
 
 
+CHOICE_TITLE_CHARS = 80   # a window's title in `choice`, cut to this
+
+
+def _rect_text(rect) -> str:
+    x, y, w, h = rect
+    return f"{x},{y} {w}x{h}"
+
+
+def describe_choice(chosen: str, matches: List[Tuple[str, str, Geometry]], absolute: Optional[Geometry]) -> str:
+    """The X11 tracker's choice in one line for the log (issue #33): the window taken, its title and rectangles
+    (wmctrl's, and xwininfo's absolute one when asked), then every other window whose title matched. matches: [(id,
+    title, wmctrl's (x, y, w, h))]. Whether it is in front is left out, so the line changes only when the window or its
+    size does, not on every Alt+Tab."""
+    def title(t):
+        return t if len(t) <= CHOICE_TITLE_CHARS else t[:CHOICE_TITLE_CHARS - 1] + "…"
+    own = next((m for m in matches if m[0] == chosen), None)
+    if own is None:
+        return f"game window {chosen}"
+    text = f'game window {chosen} "{title(own[1])}": wmctrl {_rect_text(own[2])}'
+    if absolute is not None:
+        text += f", xwininfo {_rect_text(absolute)}"
+    others = [f'{i} "{title(t)}" {_rect_text(r)}' for i, t, r in matches if i != chosen]
+    if others:
+        text += "; also matched: " + ", ".join(others)
+    return text
+
+
 def matches_window_title(title: str, hint: str = TITLE_HINT) -> bool:
     if not title:
         return False
@@ -133,8 +173,21 @@ def _find_monitor_for_rect(monitors: List[MonitorSnapshot], x: int, y: int, widt
     return best
 
 
+def _centre_on_a_monitor(state: WindowState, monitors: List[MonitorSnapshot]) -> bool:
+    """Whether the window's centre (wmctrl's rectangle) is on one of the monitors (issue #33: off them all when wmctrl
+    doubled its place and xwininfo was not there to correct it). `monitors` in wmctrl's own pixels, the native ones:
+    Qt's logical rectangles would put a window on a scaled desktop off them all (at 200 %, a 3840x2160 window's centre
+    on a 1920x1080 monitor at 0,0 is at its corner)."""
+    cx, cy = state.x + state.width / 2, state.y + state.height / 2
+    return any(ox <= cx < ox + mw and oy <= cy < oy + mh for _name, ox, oy, mw, mh in monitors)
+
+
 def _augment_state_with_monitors(state: WindowState, monitors: List[MonitorSnapshot], logger: logging.Logger, *,
-                                 absolute_geometry: Optional[Tuple[int, int, int, int]] = None) -> WindowState:
+                                 absolute_geometry: Optional[Tuple[int, int, int, int]] = None,
+                                 natives: Optional[List[MonitorSnapshot]] = None) -> WindowState:
+    """The state with its place on the desktop. absolute_geometry: xwininfo's rectangle; without one, wmctrl's place is
+    kept while its centre is on a monitor (`natives`: in native pixels, default `monitors`), and only one off them all is
+    taken as counted from a monitor's corner (a game on the monitor at 0,0 was moved to a primary one beside it)."""
     width, height = state.width, state.height
     abs_x: Optional[int] = None
     abs_y: Optional[int] = None
@@ -147,7 +200,9 @@ def _augment_state_with_monitors(state: WindowState, monitors: List[MonitorSnaps
     monitor_info = None
     if abs_x is not None and abs_y is not None and monitors:
         monitor_info = _find_monitor_for_rect(monitors, abs_x, abs_y, width, height, relative=False)
-    if monitor_info is None and monitors:
+    if absolute_geometry is None and _centre_on_a_monitor(state, natives or monitors):
+        abs_x, abs_y = state.x, state.y
+    elif monitor_info is None and monitors:
         monitor_info = _find_monitor_for_rect(monitors, state.x, state.y, state.width, state.height, relative=True)
     if monitor_info is not None:
         _name, offset_x, offset_y, _mon_w, _mon_h = monitor_info
@@ -166,7 +221,7 @@ class X11Tracker:
 
     def __init__(self, logger: logging.Logger, title_hint: str = TITLE_HINT,
                  monitor_provider: Optional[MonitorProvider] = None, run=None, match=None,
-                 min_interval: float = 0.3) -> None:
+                 min_interval: float = 0.3, native_monitor_provider: Optional[MonitorProvider] = None) -> None:
         self._logger = logger
         self._title_hint = title_hint.lower()
         self._match = match or (lambda title: matches_window_title(title, self._title_hint))
@@ -175,17 +230,29 @@ class X11Tracker:
         self._min_interval: float = min_interval
         self._wmctrl_missing = False
         self._xprop_missing = False
+        self._xwininfo_missing = False
+        self._xwininfo_warned = False
         self._monitor_provider = monitor_provider
+        # the monitors in native pixels, for the missing-xwininfo warning's check (wmctrl's are native); None: the
+        # monitor_provider's taken as they are (a desktop at 100 %)
+        self._native_monitor_provider = native_monitor_provider
         self._run = run or subprocess.run
         # S25: with the game not in front, also ask whether it is out of sight or covered (the overlay window sets it
         # while "keep showing when Elite is not the active window" is on); the answer kept INACTIVE_EVERY_S
         self.inactive_checks = False
         self._inactive: Optional[Tuple[str, float, bool, bool]] = None   # (window id, when, hidden, covered)
+        self.choice: Optional[str] = None   # issue #33: the last poll's `describe_choice`, None with no game window
 
     @property
     def missing(self) -> bool:
         """wmctrl is not installed (the window cannot follow the game)."""
         return self._wmctrl_missing
+
+    @property
+    def xwininfo_missing(self) -> bool:
+        """xwininfo is not installed: the window's place is wmctrl's alone, which is wrong off the desktop's top-left
+        monitor where the window manager puts no frame round it (issue #33, KDE on Wayland)."""
+        return self._xwininfo_missing
 
     @property
     def xprop_missing(self) -> bool:
@@ -219,6 +286,7 @@ class X11Tracker:
         best_state: Optional[WindowState] = None
         best_area = 0
         listed = {}   # every window wmctrl lists: id -> (desktop, (x, y, w, h)), for the covered check
+        matches = []  # every window whose title matched: (id, title, (x, y, w, h)), for `choice` (issue #33)
         for line in result.stdout.splitlines():
             fields = line.split(None, 8)
             if len(fields) < 9:
@@ -232,12 +300,15 @@ class X11Tracker:
                 continue
             if not self._match(title):
                 continue
+            matches.append((win_id_hex, title, (x_val, y_val, width, height)))
+            if target_state is not None:
+                continue   # the window in front is taken already: the rest are only listed
             is_foreground = active_id is not None and win_id == active_id
             candidate = WindowState(x=x_val, y=y_val, width=width, height=height, is_foreground=is_foreground,
                                     is_visible=width > 0 and height > 0, identifier=win_id_hex)
             if is_foreground:
                 target_state = candidate
-                break
+                continue
             area = max(width, 0) * max(height, 0)
             if area > best_area:
                 best_state, best_area = candidate, area
@@ -245,13 +316,26 @@ class X11Tracker:
             target_state = best_state
         if target_state is None:
             self._last_state = None
+            self.choice = None
             return None
         hidden = covered = False
         if self.inactive_checks and not target_state.is_foreground:
             hidden, covered = self._out_of_sight(target_state.identifier, listed, now)
         monitors = _invoke_monitor_provider(self._monitor_provider, self._logger)
         geometry = self._absolute_geometry(target_state.identifier) if monitors else None
-        state = _augment_state_with_monitors(target_state, monitors, self._logger, absolute_geometry=geometry)
+        self.choice = describe_choice(target_state.identifier, matches, geometry)
+        natives = monitors
+        if monitors and geometry is None and self._native_monitor_provider:
+            natives = _invoke_monitor_provider(self._native_monitor_provider, self._logger)
+        if monitors and geometry is None and self.choice != f"game window {target_state.identifier}":
+            self.choice += ", xwininfo not installed" if self._xwininfo_missing else ", no rectangle from xwininfo"
+            if self._xwininfo_missing and not self._xwininfo_warned and not _centre_on_a_monitor(target_state, natives):
+                self._xwininfo_warned = True
+                self._logger.warning("Elite's window is on none of the screens by wmctrl's place for it, and xwininfo, "
+                                     "which corrects that, is not installed: install it (x11-utils on Debian and "
+                                     "Ubuntu, xorg-xwininfo on Arch and CachyOS, xwininfo on Fedora) and restart "
+                                     "Outrider")
+        state = _augment_state_with_monitors(target_state, monitors, self._logger, absolute_geometry=geometry, natives=natives)
         if hidden or covered:
             state.is_visible = state.is_visible and not hidden
             state.covered = covered
@@ -302,11 +386,20 @@ class X11Tracker:
         out = self._xprop(["-id", win_id_hex, "_NET_WM_STATE"])
         return bool(out) and "_NET_WM_STATE_HIDDEN" in out
 
+    def _xwininfo(self, win_id_hex: str):
+        """xwininfo -id's run, or None when it could not run (noting, and warning once, when it is not installed)."""
+        try:
+            return self._run(["xwininfo", "-id", win_id_hex], check=False, capture_output=True, text=True, errors="replace", timeout=0.5)
+        except FileNotFoundError:
+            self._xwininfo_missing = True
+            return None
+        except (subprocess.SubprocessError, ValueError, OSError):
+            return None
+
     def _viewable(self, win_id_hex: str) -> Optional[bool]:
         """Whether the window is mapped and on screen (xwininfo's Map State IsViewable); None when xwininfo cannot say."""
-        try:
-            result = self._run(["xwininfo", "-id", win_id_hex], check=False, capture_output=True, text=True, errors="replace", timeout=0.5)
-        except (subprocess.SubprocessError, ValueError, OSError):   # FileNotFoundError is an OSError
+        result = self._xwininfo(win_id_hex)
+        if result is None:
             return None
         match = re.search(r"Map State:\s*(\w+)", result.stdout or "") if result.returncode == 0 else None
         return match.group(1) == "IsViewable" if match else None
@@ -328,11 +421,8 @@ class X11Tracker:
         return self._active_window_id()
 
     def _absolute_geometry(self, win_id_hex: str) -> Optional[Tuple[int, int, int, int]]:
-        try:
-            result = self._run(["xwininfo", "-id", win_id_hex], check=False, capture_output=True, text=True, errors="replace", timeout=0.5)
-        except (subprocess.SubprocessError, ValueError, OSError):   # FileNotFoundError is an OSError
-            return None
-        if result.returncode != 0:
+        result = self._xwininfo(win_id_hex)
+        if result is None or result.returncode != 0:
             return None
         abs_x = abs_y = width = height = None
         for line in result.stdout.splitlines():
@@ -527,9 +617,10 @@ class WindowsTracker:
 
 def create_tracker(logger: logging.Logger, title_hint: str = TITLE_HINT,
                    monitor_provider: Optional[MonitorProvider] = None, platform: Optional[str] = None, run=None,
-                   match=None, min_interval: float = 0.3):
+                   match=None, min_interval: float = 0.3, native_monitor_provider: Optional[MonitorProvider] = None):
     """The tracker for this platform, or None where there is none. match: which titles are the game's (default: the
-    overlay's, any title naming the game); run: the X11 tracker's subprocess.run."""
+    overlay's, any title naming the game); run: the X11 tracker's subprocess.run; native_monitor_provider: the monitors
+    in native pixels, for the X11 tracker's missing-xwininfo check."""
     platform = platform or sys.platform
     if platform.startswith("win"):
         try:
@@ -538,7 +629,8 @@ def create_tracker(logger: logging.Logger, title_hint: str = TITLE_HINT,
             logger.warning("Windows tracker unavailable: %s", exc)
             return None
     if platform.startswith("linux"):
-        return X11Tracker(logger, title_hint, monitor_provider, run=run, match=match, min_interval=min_interval)
+        return X11Tracker(logger, title_hint, monitor_provider, run=run, match=match, min_interval=min_interval,
+                          native_monitor_provider=native_monitor_provider)
     logger.info("The overlay cannot follow the game's window on '%s'", platform)
     return None
 
@@ -568,13 +660,10 @@ def native_rect_to_qt(rect: Geometry, screen_info: Optional[ScreenInfo]) -> Geom
         scale_x = 1.0 / device_ratio
     if math.isclose(scale_y, 1.0, abs_tol=1e-4):
         scale_y = 1.0 / device_ratio
-    native_origin_x, native_origin_y = native[0], native[1]
-    if math.isclose(native_origin_x, logical[0], abs_tol=1e-4):
-        native_origin_x = logical[0] * device_ratio
-    if math.isclose(native_origin_y, logical[1], abs_tol=1e-4):
-        native_origin_y = logical[1] * device_ratio
-    qt_x = logical[0] + (x - native_origin_x) * scale_x
-    qt_y = logical[1] + (y - native_origin_y) * scale_y
+    # Outrider's own, not Modern Overlay's: a screen's origin is native in Qt too, only its size is divided by the ratio,
+    # so the origin is never multiplied (the panels were drawn on the first monitor for a game on a scaled second one)
+    qt_x = logical[0] + (x - native[0]) * scale_x
+    qt_y = logical[1] + (y - native[1]) * scale_y
     return (int(round(qt_x)), int(round(qt_y)), max(1, int(round(width * scale_x))), max(1, int(round(height * scale_y))))
 
 

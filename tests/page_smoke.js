@@ -89,10 +89,10 @@ const releasePayloads = async () => {
       w.fetch = (u, o) => {
         const poll = /api\/nearby\?since=/.test(String(u));
         if (poll) return fetch(new URL(u, base), o).then(async r => {
-          if (!held) return r;
-          // the body read now: the page's poll timeout (40 s) would cut one left unread while it is held
-          const body = await r.arrayBuffer(); heldAnswers++;
-          while (held) await sleep(25);
+          // the body read now, before looking: one whose headers beat the hold and whose body did not slipped through
+          // (the route pane's block, 2026-12-23); and the page's poll timeout (40 s) would cut one left unread
+          const body = await r.arrayBuffer();
+          if (held) { heldAnswers++; while (held) await sleep(25); }
           return new Response([204, 304].includes(r.status) ? null : body, {status: r.status, statusText: r.statusText, headers: r.headers});
         });
         inflight++; lastNet = Date.now();
@@ -239,7 +239,7 @@ const releasePayloads = async () => {
     let browser;
     try {
       const {chromium} = require(path.resolve(mods, "playwright"));
-      browser = await chromium.launch();
+      browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM} : {});
     } catch (error) {
       console.log(process.env.CI || shots ? "FAIL" : "SKIP", "| i18n browser | Chromium unavailable:", error.message);
       break i18n_browser;
@@ -383,6 +383,19 @@ const releasePayloads = async () => {
           await page.locator('#alertDialog [data-close]').click();
         }
         await checkRouteTypes(page, tablet);
+        if (tablet) {
+          const group = page.locator('#tabNav [data-group="navigate"]');
+          if (await group.getAttribute("aria-expanded") !== "true") await group.click();
+        }
+        await page.locator((tablet ? "#tabNav" : ".views") + ' [data-view="map"]').click();
+        const galaxy = page.locator('[data-mmode="galaxy"]');
+        assert.equal(await galaxy.innerText(), "银河");
+        await galaxy.click();
+        await page.locator("#mGal").waitFor({state: "visible"});
+        await page.waitForFunction(() => document.getElementById("mStatus").textContent.includes("跃迁"));
+        await screenshot(page, tablet ? "galaxy-tablet-zh-CN" : "galaxy-desktop-zh-CN");
+        await page.locator('[data-mmode="nearby"]').click();
+        await page.locator("#mNear").waitFor({state: "visible"});
         await setLang(page, tablet, "en");
         assert.equal(await page.locator("html").getAttribute("lang"), "en");
         const types = await showRouteTypes(page, tablet);
@@ -896,6 +909,45 @@ const releasePayloads = async () => {
                errors.length === before;
     console.log(ok ? "OK" : "FAIL", "| boxel rows open in Here, hover card |", JSON.stringify(res), errors.slice(before));
   }
+  // Nearby's key (the author, 2026-12-23): the icons the rows show and only those, under the list; in Boxel mode under
+  // the boxel's systems and above Boxels nearby; a compact table's short marks only while it is compact
+  nearby_icon_key: { if (skip("nearby_icon_key")) break nearby_icon_key;
+    const w = dom.window, before = errors.length;
+    const res = JSON.parse(w.eval(`(() => {
+      const saved = [data.systems, view, boxelData, boxelNear, showVisited.checked, showExplored.checked, REC.d], pane = document.getElementById("boxelPane"), wasHidden = pane.hidden;
+      const sys = more => Object.assign({id: "9101", id64: 9101, name: "Kx AB-C d1-0", distance: 3, status: "explored", visited: false, source: "spansh",
+        stars: 0, planets: 0, ringed: 0, bodies_known: 0, body_count: 0, main_class: "G", main_star: "G", main_scoopable: true}, more);
+      const el = document.getElementById("nearLegend"), words = r => [...r.querySelectorAll(".lg")].map(e => e.textContent.trim());
+      const show = s => { data.systems = [s]; render(); return words(el); };
+      const o = {}; view = "near"; showVisited.checked = showExplored.checked = true; REC.d = null;
+      o.plain = show(sys({}));
+      o.shown = !el.hidden;
+      o.rich = show(sys({main_scoopable: false, stars: 2, planets: 3, ringed: 1, bodies_known: 5, body_count: 5, notable: {WW: 1}, curiosities: 1, bio_potential: 5e6,
+        bio_bodies_guessed: 1, bio_unknown: 2, codex_sure: {galaxy: [], region: ["Bacterium"]}, firsts: {system: true, system_state: "unsold", footfall: 1},
+        sites: [{body: "1", sites: {guardian: 1}}], pois: [{kind: "titan", name: "Titan X"}], sights: ["A sight"]}));
+      const near = document.getElementById("nearTable");
+      o.place = near.nextElementSibling === el;
+      const tick = [...el.querySelectorAll(".lg")].find(e => /fully scanned/.test(e.textContent)), was = near.className;
+      near.classList.remove("compact"); o.wide = getComputedStyle(tick).display; near.classList.add("compact"); o.narrow = getComputedStyle(tick).display; near.className = was;
+      data.systems = []; render(); o.none = el.hidden && !words(el).length;
+      // every entry has its icon and words, none twice
+      o.dup = NEAR_LEGEND.map(x => x[2]).filter((x, i, a) => a.indexOf(x) !== i); o.blank = NEAR_LEGEND.filter(x => !x[1] || !x[2]).length;
+      boxelData = {boxel: {prefix: "Kx AB-C d1-", label: "Kx AB-C d1", mc: "d", size: 80, kind: "x", standard: true, here: true, picked: false},
+        rows: [{n: 0, name: "Kx AB-C d1-0", id: "9101", visited: true, spansh: false, distance: 1, summary: sys({stars: 1, bodies_known: 1, body_count: 1})}], next: null, end: null, top: 0, visited: 1, spansh: 0};
+      boxelNear = {boxels: [{mc: "d", label: "Kx AB-C d2", prefix: "Kx AB-C d2-", distance: 90}], codes: {d: {size: 80, kind: "x"}}};
+      pane.hidden = false; drawBoxel();
+      const key = pane.querySelector(".nearlegend");
+      o.boxel = key && words(key); o.after = !!key && key.previousElementSibling.id === "boxelTable"; o.above = !!key && key.nextElementSibling.classList.contains("bxnear");
+      [data.systems, view, boxelData, boxelNear, showVisited.checked, showExplored.checked, REC.d] = saved; pane.hidden = wasHidden; drawBoxel(); render();
+      return JSON.stringify(o); })()`));
+    const has = (list, ...ws) => ws.every(x => list.some(y => y.includes(x)));
+    const ok = has(res.plain, "bookmark it", "scoopable star", "no bodies known") && !has(res.plain, "ringed planets") && !has(res.plain, "not scoopable") && res.shown &&
+      has(res.rich, "not scoopable", "stars", "ringed planets", "planets without rings", "water world", "something unusual", "the most its exobiology could pay",
+        "check the FSS", "surely new to your codex in this region", "you discovered it", "first footfall", "Guardian sites", "Titan", "catalogue of sights") &&
+      !has(res.rich, "Earth-like") && !has(res.rich, "Thargoid") && !has(res.rich, "scoopable star") && res.place && res.wide === "none" && res.narrow !== "none" && res.none &&
+      !res.dup.length && !res.blank && has(res.boxel || [], "scoopable star", "stars") && !has(res.boxel || [], "bookmark") && res.after && res.above && errors.length === before;
+    console.log(ok ? "OK" : "FAIL", "| Nearby's icon key |", JSON.stringify(res), errors.slice(before));
+  }
   // the records a body holds said on its card and in its panel, not only in the 🏆's hover (the author, 2026-10-26)
   records_on_the_bodys_card: { if (skip("records_on_the_bodys_card")) break records_on_the_bodys_card;
     const w = dom.window, before = errors.length;
@@ -1033,6 +1085,36 @@ const releasePayloads = async () => {
     console.log(ok ? "OK" : "FAIL", "| mapped by someone else |", said.length, JSON.stringify(res), errors.slice(before));
     await releasePayloads();
   }
+  // a valuable planet found: the value said is with your bonuses, the card has both, your level judges the plain one
+  find_value: { if (skip("find_value")) break find_value;
+    holdPayloads();
+    const w = dom.window, before = errors.length;
+    const got = w.eval(`(() => { const s0 = lastMomentSeq, saved = data.moments, fn = [alertOut, line, toast], ffc = bioFootfallCounts, out = [];
+      const mk = (n, m) => Object.assign({seq: s0 + n, ts: new Date().toISOString(), kind: "scan", system: "71", body: "8", subtype: "Water world", first_discovered: false}, m);
+      try {
+        alertOut = (kind, title, body, opts) => { if (kind === "find") out.push([body, opts.say()]); };
+        line = (key, f) => f.value; toast = () => {};
+        data.moments = [mk(1, {base_value: 591384, bonus_value: 1696767}), mk(2, {base_value: 591384, bonus_value: 591384}),
+                        mk(3, {base_value: 591384}), mk(4, {base_value: 400000, bonus_value: 1200000}),
+                        // bio: said with the ×5, the 10M level judging without it (the last pays 25M and is not said)
+                        // until Count first footfall is on (below)
+                        mk(5, {kind: "bio", signals: 2, bio_value: 12000000, factor: 5}), mk(6, {kind: "bio", signals: 1, bio_value: 12000000, factor: 1}),
+                        mk(7, {kind: "bio", signals: 1, bio_value: 5000000, factor: 5})];
+        bioFootfallCounts = () => false;
+        onData();
+        bioFootfallCounts = () => true;
+        data.moments = [mk(8, {kind: "bio", signals: 1, bio_value: 5000000, factor: 5}), mk(9, {kind: "bio", signals: 1, bio_value: 5000000, factor: 1})];
+        onData();
+      } finally { data.moments = saved; [alertOut, line, toast] = fn; bioFootfallCounts = ffc; lastMomentSeq = s0; }
+      return JSON.stringify(out); })()`);
+    // the third: a server from before the bonus; the fourth is under the 500k level, whatever its bonuses
+    const ok = got === JSON.stringify([["1.7M cr scanned and mapped (591k without your bonuses)", "1.7M"], ["591k cr scanned and mapped", "591k"],
+                                       ["591k cr scanned and mapped", "591k"], ["2 signals · 👣×5 (12.0M without)", "60.0M"], ["1 signal", "12.0M"],
+                                       ["1 signal · 👣×5 (5.0M without)", "25.0M"]]) && errors.length === before;
+    allOk = allOk && ok;
+    console.log(ok ? "OK" : "FAIL", "| a valuable planet's value, and bio's |", ok ? "said with your bonuses, the card has both, the level judges the plain one" : got, errors.slice(before));
+    await releasePayloads();
+  }
   // one speaker: a window that is not the speaker still shows the alert but plays and says nothing; the
   // ▶ voice button still speaks; a danger line comes only from business and never swears
   one_speaker: { if (skip("one_speaker")) break one_speaker;
@@ -1116,7 +1198,9 @@ const releasePayloads = async () => {
         mk(10, {kind: "bio_done", system: "9", body: "A 4", species: "Stratum Tectonicas", value: 19200000, partial: {}, untouched: []}),
         mk(11, {kind: "left_body", system: "9", body: "A 4", touched: false, partial: {}, untouched: [{genus: "Tussock", value: 14000000}]}),
         mk(12, {kind: "game_exit", session: {jumps: 4, ly: 30}}),
-        mk(13, {kind: "fsd_charge", system: "Y", star_class: "N"})];
+        mk(13, {kind: "fsd_charge", system: "Y", star_class: "N"}),
+        // issue #31: only a species under the minimum is left, so there is nothing worth staying for (bio_done_enough)
+        mk(14, {kind: "bio_done", system: "Y", body: "B 2", species: "Bacterium Aurasus", value: 1000000, partial: {}, untouched: [{genus: "Fungoida", value: 1000}]})];
       const lvl = lastUnsoldLevel; lastUnsoldLevel = "urgent";   // the made-up haul must not sound the unsold alert
       onData();
       lastUnsoldLevel = lvl; lastMomentSeq = s0;   // the real moments still to come keep their numbers
@@ -1162,7 +1246,8 @@ const releasePayloads = async () => {
       "All 3 found. Worth it: A 3, terraformable high metal content world, 1.9M to map and biology on C 2, up to 19.0M.",
       "2.6 g. 480.0M credits aboard. Land gently.", "Scooping stopped at 50 percent.", "Tank full.",
       "Stratum Tectonicas complete. That was the last one here.", "Session over: 4 jumps and 30 light-years.",
-      "Jumping to Y. Neutron star ahead: throttle down on arrival, mind the jet cone."];
+      "Jumping to Y. Neutron star ahead: throttle down on arrival, mind the jet cone.",
+      "Bacterium Aurasus complete. Only 1 small one left here, nothing worth staying for."];
     const goodPure = JSON.stringify(got) === JSON.stringify(want), goodSaid = JSON.stringify(said) === JSON.stringify(wantSaid);
     const goodB = goodPure && goodSaid && errors.length === before;
     allOk = allOk && goodB;
@@ -1556,14 +1641,18 @@ const releasePayloads = async () => {
         const fake = Object.assign({}, b0, {name: "Fake 1", type: "Planet", subtype: "Rocky body", gravity: 1.8, bio: 1, genera: ["Stratum"],
           organics: [{genus: "Stratum", species: "Stratum Paleas", samples: 1, done: false, lost: false, value: 1362000}],
           bio_guess: [{genus: "Stratum", best: "Stratum Tectonicas", species: ["Stratum Tectonicas"], value: 19010800}],
-          value_parts: {bio_factor: 1}, codex: [{name: "Stratum Paleas - Teal", new: true}], curiosities: [], geo: 0});
+          value_parts: {bio_factor: 1}, codex: [{name: "Stratum Paleas - Teal", new: true}, {name: "Osseus Discus - Teal", new: true}], curiosities: [], geo: 0});
         hereData = Object.assign({}, hd, {bodies: [fake], tree: null}); renderHere();
         const row = document.querySelector('#hereRows tr[data-body="Fake 1"]');
         // a bio item never breaks inside itself; the codex name has a short form of just 📖 ✦ for a compact table
-        const sps = row ? [...row.querySelectorAll("td.bio .sp")] : [], cx = sps.find(e => /^codex/.test(e.title));
+        const sps = row ? [...row.querySelectorAll("td.bio .sp")] : [], cx = sps.find(e => /^codex/.test(e.title) && !e.classList.contains("part"));
         o.hereWrap = sps.length >= 2 && sps.every(e => getComputedStyle(e).whiteSpace === "nowrap") && !!cx
-          && cx.title === "codex: Stratum Paleas - Teal" && cx.querySelector(".lf").textContent === "Stratum Paleas - Teal"
+          && cx.title === "codex: Osseus Discus - Teal" && cx.querySelector(".lf").textContent === "Osseus Discus - Teal"
           && cx.querySelector(".sf").textContent === "" && /✦/.test(cx.textContent);
+        // a run under way is one item with its codex entry from this body, as a finished one (the author, 2026-12-12):
+        // "Stratum Paleas - Teal 📖✦ 1/3 1.4M" (the map legend's order), not "Stratum 1/3 1.4M" and the codex line apart
+        const runSp = sps.find(e => e.classList.contains("part")), noSf = e => { const c = e.cloneNode(true); c.querySelectorAll(".sf").forEach(x => x.remove()); return c.textContent.replace(/ +/g, " ").trim(); };
+        o.runOne = [runSp ? noSf(runSp) : null, sps.filter(e => /Paleas/.test(e.textContent)).length];
         o.here = !!row && row.textContent.includes("1.4M") && !row.textContent.includes("Tectonicas?") && !row.textContent.includes("19.0M")
           && row.querySelectorAll("td")[3].classList.contains("noscoop");
         // a species a composition scan named (no sample yet): its codex line merged into the row keeps its ✦ (review
@@ -1576,6 +1665,49 @@ const releasePayloads = async () => {
         const srow = document.querySelector('#hereRows tr[data-body="Fake 2"]'), seenSp = srow && srow.querySelector("td.bio .sp.seen");
         o.seenMark = [!!seenSp && /✦/.test(seenSp.textContent), srow ? (srow.querySelector("td.bio").textContent.match(/📖/g) || []).length : -1,
                       !!seenSp && !!seenSp.querySelector(".clcam")];   // its 📷 too (2026-10-26)
+        // one item, its samples in it ("Bacterium Vesicula - Red 📷 📖✦ 0/3 1.0M"), not "Bacterium 0/3" beside it: the two
+        // wrapped apart and read as Bacterium twice (the author, 2026-12-12)
+        // after a DSS, one line per genus, A to Z, each as a finished one is written: the genus and its likeliest
+        // species ("Bacterium Aurasus? 0/3 5.0M", the guess muted), its marks, its value (the author, 2026-12-12)
+        const dssB = Object.assign({}, fake, {name: "Fake 5", genera: ["Tussock", "Bacterium", "Stratum", "Frutexa"], organics: [], codex: [],
+          value_parts: {bio_factor: 5}, bio_guess: [
+            {genus: "Tussock", best: "Tussock Ignis", species: ["Tussock Ignis"], value: 1849000},
+            {genus: "Bacterium", best: "Bacterium Aurasus", species: ["Bacterium Aurasus"], value: 1000000},
+            {genus: "Stratum", best: "Stratum Excutitus", species: ["Stratum Excutitus"], value: 2448900, codex_galaxy_new: true, variants: ["Stratum Excutitus - Green"]},
+            {genus: "Frutexa", best: "Frutexa Acus", species: ["Frutexa Acus"], value: 7774700}]});
+        hereData = Object.assign({}, hd, {bodies: [dssB], tree: null}); renderHere();
+        const dcell = document.querySelector('#hereRows tr[data-body="Fake 5"] td.bio');
+        o.dssLines = dcell ? [...dcell.querySelectorAll(":scope > .bl")].map(noSf) : null;
+        // under a per-species minimum, an item is "small" as in the map's legend (the author, 2026-12-12): its name dimmed and
+        // in italics (.small), "small" after its value; bonus-free, never one new to your codex while codex finds count
+        const minK = bioSpeciesMinCfg, cxK = codexNewCounts; bioSpeciesMinCfg = 2000000; codexNewCounts = () => true; renderHere();
+        o.dssSmall = [...document.querySelectorAll('#hereRows tr[data-body="Fake 5"] td.bio > .bl > .sp')].map(e => [e.classList.contains("small"), e.textContent.trim().endsWith("small")]);
+        bioSpeciesMinCfg = minK; codexNewCounts = cxK; renderHere();
+        // review round 13: T the key's "?" for the guess items; U a composition scan's item in a compact table reads its
+        // genus; V a species not named "Genus Epithet" whole; W its codex row matched by code in another language;
+        // #33 reported species and the unknown signals on lines of their own
+        { const r = {}, keyQ = () => [...document.querySelectorAll("#hereLegend .lgi")].some(e => e.textContent === "?");
+          r.T = keyQ();
+          const deB = Object.assign({}, fake, {name: "Fake 6", genera: ["Bacterium"], organics: [],
+            bio_guess: [{genus: "Bacterium", best: "Bacterium Vesicula", species: ["Bacterium Vesicula"], value: 1000000, seen: true,
+                         variants: ["Bacterium Vesicula - Red"], variant: "Bacterium Vesicula - Red", variant_code: "$Codex_Ent_Bacterial_12_Red_Name;"}],
+            codex: [{name: "Bakterium Vesicula - Rot", code: "$Codex_Ent_Bacterial_12_Red_Name;", new: true}]});
+          const vB = Object.assign({}, fake, {name: "Fake 7", genera: ["Brain Trees", "Bacterium"], organics: [], codex: [], value_parts: {bio_factor: 1},
+            bio_guess: [{genus: "Brain Trees", best: "Roseum Brain Tree", species: ["Roseum Brain Tree"], value: 1593700},
+                        {genus: "Bacterium", best: "Bacterium Aurasus", species: ["Bacterium Aurasus"], value: 1000000}]});
+          const repB = Object.assign({}, fake, {name: "Fake 8", bio: 3, genera: [], bio_guess: [], codex: [],
+            organics: [{genus: "Osseus", species: "Osseus Discus", samples: 1, done: false, lost: false, value: 1000000}],
+            reported: [{genus: "Stratum", species: "Stratum Tectonicas", value: 19010800}]});
+          hereData = Object.assign({}, hd, {bodies: [deB, vB, repB], tree: null}); renderHere();
+          const cell = n => document.querySelector('#hereRows tr[data-body="' + n + '"] td.bio');
+          const de = cell("Fake 6"), seen6 = de && de.querySelector(".sp.seen");
+          r.U = seen6 ? seen6.querySelector(".sf").textContent : null;
+          r.W = de ? [(de.textContent.match(/📖/g) || []).length, !!seen6 && /📖✦/.test(seen6.textContent)] : null;
+          r.V = cell("Fake 7") ? [...cell("Fake 7").querySelectorAll(":scope > .bl")].map(noSf) : null;
+          const rp = cell("Fake 8") && cell("Fake 8").querySelector(".sp.rep");
+          r["33"] = !!rp && !!rp.nextElementSibling && rp.nextElementSibling.tagName === "BR";
+          o.review13 = r; }
+        o.seenOne = srow ? [srow.querySelectorAll("td.bio .sp").length, !!seenSp && seenSp.textContent.includes(" 0/3 "), srow.textContent.includes("Bacterium 0/3")] : null;
         // 📷 beside a species whose colour your codex folders have a picture of (the author, 2026-10-26): a finished
         // one, a run under way and a composition scan's codex line; none without
         const picB = Object.assign({}, fake, {name: "Fake 3", genera: ["Bacterium", "Fungoida"], bio_guess: [], dist_ls: 253012,
@@ -1586,6 +1718,12 @@ const releasePayloads = async () => {
         hereData = Object.assign({}, hd, {bodies: [picB], tree: null}); renderHere();
         const prow = document.querySelector('#hereRows tr[data-body="Fake 3"]');
         o.ownPic = prow ? [...prow.querySelectorAll("td.bio .sp")].map(e => !!e.querySelector(".clcam")) : null;
+        // a finished species' ✓ where a run's "2/3" goes, after its name and marks (📷, then 📖: the map legend's order, the author, 2026-12-12)
+        const doneTxt = r => r ? [...r.querySelectorAll("td.bio .sp.done")].map(e => { const c = e.cloneNode(true); c.querySelectorAll(".sf").forEach(x => x.remove()); return c.textContent.replace(/ +/g, " ").trim(); }) : null;
+        o.doneTick = doneTxt(prow);
+        hereData = Object.assign({}, hd, {bodies: [Object.assign({}, picB, {name: "Fake 4", codex: []})], tree: null}); renderHere();
+        o.doneTick.push(...doneTxt(document.querySelector('#hereRows tr[data-body="Fake 4"]')));
+        hereData = Object.assign({}, hd, {bodies: [picB], tree: null}); renderHere();
         // what it orbits under its distance from arrival (Hiner399, discussion #3)
         const ob = prow && prow.querySelector("div.orbit");
         o.orbit = ob ? [ob.textContent, ob.title] : null;
@@ -1611,14 +1749,18 @@ const releasePayloads = async () => {
         renderHere();
         o.legend = shown && used === "1/3 ✦ 📖" && lg.hidden && icons().length === 0 ? true : [shown, used, lg.hidden, icons()];
         // a body not DSS'd: the count and range on one line, then the genera, no " or " between each (the author, 2026-10-11)
-        const gen = (genus, value) => ({genus, value, species: [genus + " One"]});
+        // each with the species it could be, the likeliest first, past three "+N"; a species named whole stays whole (the
+        // author, 2026-12-14: the genus alone read as the species just logged on another body)
+        const gen = (genus, value, species, best) => ({genus, value, species, best: best || genus + " " + species[0]});
         hereData = Object.assign({}, hd, {bodies: [Object.assign({}, fake, plain, {bio: 3, genera: [], organics: [], bio_guess: [], codex: [],
-          bio_options: {low: 24800000, high: 64600000, genera: [gen("Concha", 38900000), gen("Aleoida", 16900000), gen("Tussock", 8800000)]}})], tree: null});
+          bio_options: {low: 24800000, high: 64600000, genera: [gen("Concha", 38900000, ["Labiata", "Renibus"], "Concha Renibus"),
+            gen("Aleoida", 16900000, ["Coronamus"]), gen("Bacterium", 8800000, ["Aurasus", "Cerbrus", "Tela", "Vesicula", "Acies"]),
+            gen("Brain Trees", 1500000, ["Roseum Brain Tree"], "Roseum Brain Tree")]}})], tree: null});
         renderHere();
         const nd = document.querySelector('#hereRows tr[data-body="Fake 1"] td.bio');
         const ndLf = nd ? [...nd.querySelectorAll(".lf")].map(e => e.textContent).join("|") : "";
         o.noDss = !!nd && ndLf === "3 signals, not DSS'd · 24.8M–64.6M:" && !/ or |of these/.test(nd.textContent)
-          && [...nd.querySelectorAll(".sp")].map(e => e.textContent).join("|") === "Concha ≤38.9M|Aleoida ≤16.9M|Tussock ≤8.8M"
+          && [...nd.querySelectorAll(".sp")].map(e => e.textContent).join("|") === "Concha Renibus/Labiata ≤38.9M|Aleoida Coronamus ≤16.9M|Bacterium Aurasus/Cerbrus/Tela +2 ≤8.8M|Roseum Brain Tree ≤1.5M"
           ? true : [ndLf, nd && nd.textContent];
         // a finished species is its codex line with the value, not a second "3/3 ✓" line; coloured as its name says
         // (switchable); the Rings cell stacks its lines to stay about its heading's width (the author, 2026-10-11)
@@ -1644,9 +1786,9 @@ const releasePayloads = async () => {
         const colOff = !!dc && !dc.querySelector(".vc");
         if (hb1 === null) localStorage.removeItem("hereBio"); else localStorage.setItem("hereBio", hb1);
         o.finished = !!fin && sp.filter(e => /Bacterium/.test(e.textContent)).length === 1 && !dc.textContent.includes("3/3")
-          && fin.textContent.startsWith("📖 ") && lf(fin) === "Bacterium Alcyoneum - Red" && fin.querySelector(".sf").textContent === "Bacterium"
-          && fin.textContent.endsWith(" ✦ 8.3M")
-          && fin.title.startsWith("codex: Bacterium Alcyoneum - Red") && dc.textContent.includes("Stratum 1/3")
+          && fin.textContent.startsWith("Bacterium Alcyoneum") && lf(fin) === "Bacterium Alcyoneum - Red" && fin.querySelector(".sf").textContent === "Bacterium"
+          && fin.textContent.endsWith(" 📖✦ ✓ 8.3M")
+          && fin.title.startsWith("codex: Bacterium Alcyoneum - Red") && dc.textContent.includes("Stratum 📖 1/3")
           && sp.some(e => lf(e) === "Stratum Tectonicas - Grey") && colOn && colOff
           && !!rc && rc.textContent === "2🗺/3" && rc.title === "2 rings, 2 mapped (🗺), 3 hotspots\\nA Ring · Metallic: Platinum 3\\nB Ring · Icy: mapped, no hotspots"
           ? true : [fin && fin.textContent, fin && fin.title, colOn, colOff, rc && rc.textContent, dc && dc.textContent];
@@ -1731,7 +1873,7 @@ const releasePayloads = async () => {
     fast(); w.fetch = realFetch;
     w.eval("search = null; searchWant = 0; searchRefused = false; render()");
     w.speak = realSpeak; w.play = realPlay;
-    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, here: true, seenMark: [true, 1, true], ownPic: [true, false, true], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
+    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, runOne: ["Stratum Paleas - Teal 📖✦ 1/3 1.4M", 1], here: true, seenMark: [true, 1, true], dssLines: ["Bacterium Aurasus? 0/3 5.0M", "Frutexa Acus? 0/3 38.9M", "Stratum Excutitus? ✪ Green 0/3 12.2M", "Tussock Ignis? 0/3 9.2M"], dssSmall: [[true, true], [false, false], [false, false], [true, true]], review13: {T: true, U: "Bacterium", W: [1, true], V: ["Bacterium Aurasus? 0/3 1.0M", "Roseum Brain Tree? 0/3 1.6M"], "33": true}, seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["Bacterium Aurasus - Green 📷 📖💰 ✓ 1.0M", "Bacterium Aurasus - Green 📷 ✓ 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
                   streak: 2, nulls: ["{}", "ts"], impNull: "bioSort", saved: true, dock: "2026-01-01T01:00:00Z", hlRender: true, more: true};
     const want2 = {onbody: true, here: true, logError: null};
     const goodH = JSON.stringify(out) === JSON.stringify(want) && JSON.stringify(out2) === JSON.stringify(want2)
@@ -2046,7 +2188,7 @@ const releasePayloads = async () => {
     w.eval(`H.data = Object.assign({}, H.data, {route: {id: "h1", plotter: "neutron", from: "Hw A", to: "Hw Z", count: 2, created_ts: "2026-10-06T09:00:00Z",
       points: [[0, 0], [100, 100]], summary: {jumps_total: 1}, done: [], ahead: [{i: 1, system: "Hw Z", x: 100, z: 100}], options: {}}}); renderHwy()`);
     const kinds = () => [...d.querySelectorAll("[name=hwyKind]")].map(e => e.value + (e.checked ? "*" : "")).join();
-    got.both = [kinds(), !d.getElementById("richPane").hidden];
+    got.both = [kinds(), !d.getElementById("richPane").hidden, !d.getElementById("hwyCancelBar").hidden];
     const hw = d.querySelector('[name=hwyKind][value="hwy"]'); hw.checked = true; hw.dispatchEvent(new w.Event("change", {bubbles: true}));
     got.picked = [kinds(), !d.getElementById("hwyPane").hidden, d.getElementById("richPane").hidden, w.localStorage.getItem("hwyShow")];
     const rc = d.querySelector('[name=hwyKind][value="rich"]'); rc.checked = true; rc.dispatchEvent(new w.Event("change", {bubbles: true}));
@@ -2072,7 +2214,7 @@ const releasePayloads = async () => {
       aims: "survey:0,survey:2", aimLook: "[destination]|target Rich A,[destination]|target Rich C", formFolded: true, form: ["true,true", "false,false", "false", "false", "optional: where to end"],
       plotBody: {to: "Far Away", range: 61.5, radius: 25, max_results: 25, max_distance: 50000, min_value: 100000,
                  use_mapping_value: true, avoid_thargoids: true, loop: false, kind: "riches"},
-      both: ["hwy,rich*", true], picked: ["hwy*,rich", true, true, '"hwy"'], clearFirst: [0, "Click again to clear"],
+      both: ["hwy,rich*", true, true], picked: ["hwy*,rich", true, true, '"hwy"'], clearFirst: [0, "Click again to clear"],
       cleared: "api/riches/clear POST,api/riches GET", nav: true};
     const bad = Object.keys(want).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k]));
     if (!(/To Rich C/.test(got.head) && /you are at system 2 of 3/.test(got.head) && /Next: Rich C/.test(got.head))) bad.push("head");
@@ -2567,7 +2709,7 @@ const releasePayloads = async () => {
                          "[fleet-carrier]Out Of The Blue G0X-85ZFleet carrier · yours · Hajangai"],
                   sell: "THE WINCHESTER (your squadron's carrier) · Hajangai · 100 ly",
                   departs: ["Out Of The Blue departs in 4 minutes · THE WINCHESTER departs in 4 minutes | for Elsewhere; you are not aboard · for Sol; you are not aboard",
-                            "[squadron-carrier]THE WINCHESTERHajangai · 100 ly [destination]departs for Sol in M:SS (74 ly jump, then 12.3 ly from you)UC ✓ · Vista ✓", true],
+                            "[squadron-carrier]THE WINCHESTERHajangai · 100 ly [destination]locked in for Sol · departs in M:SS (74 ly jump, then 12.3 ly from you)UC ✓ · Vista ✓", true],
                   folded: 1, paused: true, once: 1, aboard: 0};
     const o = JSON.parse(got);
     const goodSq = JSON.stringify(o) === JSON.stringify(want) && errors.length === before;
@@ -2982,6 +3124,8 @@ const releasePayloads = async () => {
           {kind: "carrier", name: "[IGAU] Paradox Destiny", callsign: "K3K-L1N", system: "Prai Hypoo TX-B d4", ly: 6826.5, jumps: 90, ls: null,
            services: ["UC", "Vista"], pads: "L M", warn: [], source: "DSSA", dssa: true, until: "September 1, 2032", age_s: 250000}]};
       };`);
+    const v0 = w.eval("view");
+    d.querySelector('[data-view="hwy"]').click(); await sleep(60);   // the button is Plot Route's
     d.getElementById("hwyNearest").click(); await sleep(60);
     const got = {};
     const dlg = d.getElementById("nearDlg");
@@ -2996,11 +3140,14 @@ const releasePayloads = async () => {
     if (nn.display !== "flex" || nn.gap !== "8px") throw new Error(`Nearest: Must have labels not spaced: ${nn.display} ${nn.gap}`);
     const uc = dlg.querySelector('[data-nneed="UC"]'); uc.checked = true; uc.dispatchEvent(new w.Event("change", {bubbles: true})); await sleep(60);
     got.stored = w.localStorage.getItem("nearest");
-    d.querySelector('#nearRows [data-nplot="Smojooe CX-A c27-15"]').click(); await sleep(80);
+    d.querySelector('#nearRows [data-nplot="Smojooe CX-A c27-15"]').click();
+    // at once, or when Plot Route's data has come (plotWhenFresh)
+    for (let i = 0; i < 60 && !w.eval('__nAsked.some(u => u.startsWith("api/highway/plot"))'); i++) await sleep(50);
     got.to = d.getElementById("hwyTo").value;
     got.closed = !dlg.open;
     got.asked = w.eval("__nAsked.slice()");
     w.eval("apiJson = __nReal; localStorage.removeItem('nearest')");
+    if (v0 !== "hwy") d.querySelector(`[data-view="${v0}"]`).click();
     d.getElementById("hwyTo").value = "";
     const bad = [];
     // in your carrier's system, not docked at it (the fixture's row has no `aboard`): "here" (complete review 2026-10-30)
@@ -3142,6 +3289,19 @@ const releasePayloads = async () => {
     const goodA = JSON.stringify(got) === JSON.stringify(want) && JSON.stringify(asked) === JSON.stringify(wantAsked) && errors.length === before;
     allOk = allOk && goodA;
     console.log(goodA ? "OK" : "FAIL", "| play on this PC |", goodA ? "503 from the PC: no Piper, the browser's voice; with Piper never the browser's voice; the sound played here" : JSON.stringify({got, asked}), errors.slice(before));
+  }
+  // the header's alert sounds: a bell, never 🔇 (that is all audio held back), and its hover says the voice is 🗣; a click
+  // leaves the voice as it was
+  sound_bell: { if (skip("sound_bell")) break sound_bell;
+    const w = dom.window, before = errors.length;
+    const got = w.eval(`(() => { const was = soundOn, voice = speechOn, kept = localStorage.getItem("sound"), seen = [];
+      soundOn = true; drawSoundBtn();
+      for (let i = 0; i < 2; i++) { seen.push([soundBtn.textContent, /the voice is 🗣/.test(soundBtn.title), speechOn === voice]); soundBtn.click(); }
+      soundOn = was; kept === null ? localStorage.removeItem("sound") : localStorage.setItem("sound", kept); drawSoundBtn();
+      return JSON.stringify(seen); })()`);
+    const ok = got === JSON.stringify([["🔔", true, true], ["🔕", true, true]]) && errors.length === before;
+    allOk = allOk && ok;
+    console.log(ok ? "OK" : "FAIL", "| the sounds' bell |", ok ? "🔔 / 🔕, the hover names 🗣, the voice left alone" : got, errors.slice(before));
   }
   // Speak with this browser's voice (issue #21's question, 2026-11-01): chosen, every line goes to the browser in the
   // picked voice (the co-pilot's too), never to Piper or the PC; the picker groups the browser's voices, this browser's
@@ -3602,6 +3762,15 @@ const releasePayloads = async () => {
     got.underOn = run(`lastUnderJumps = false; data.fuel = ${fuel(60, 3)}`);
     got.underOnce = run(`data.fuel = ${fuel(60, 3)}`);
     got.underArrival = run(`lastUnderJumps = true; data.position = Object.assign({}, data.position, {id64: 5008, id: "5008"}); data.here_star = "DA"; data.fuel = ${fuel(45, 3)}`);
+    // crossing it by that very jump: the arrival line only, not "Fuel low" after it (review 2026-12-23 #112)
+    got.underBoth = run(`lastUnderJumps = false; lastLowFlag = false; data.position = Object.assign({}, data.position, {id64: 5009, id: "5009"});
+      data.here_star = "DA"; data.fuel = ${fuel(45, 3)}`).map(c => c[1]);
+    // a commander's first codex entry of all is announced (#115); another commander's old one is not
+    const codex = ts => { const n = []; w.alertOut = kind => (n.push(kind), true);
+      w.eval(`window.__cr = data.codex_recent; lastCodexTs = undefined; data.codex_recent = [{ts: "${ts}", name: "Class K Star"}]; onData(); data.codex_recent = __cr; lastCodexTs = (__cr || [])[0] && __cr[0].ts`);
+      return n.includes("codex"); };
+    got.codexFirst = [codex(new Date().toISOString()), codex("2020-01-01T00:00:00Z")];
+    if (JSON.stringify([got.underBoth, got.codexFirst]) !== JSON.stringify([["fuel_star"], [true, false]])) bad.push("underBoth", "codexFirst");
     w.localStorage.removeItem("fuelJumps");
     w.alertOut = realAlert;
     // the fuel tile (the local scoopable share, amber under two gaps; the in-system star when low) and the target's cost
@@ -3923,24 +4092,26 @@ const releasePayloads = async () => {
     const attrs = el => [el.dataset.sppic, el.dataset.spvar, el.dataset.spname];
     const here = [...d.querySelectorAll("#hereRows [data-sppic]")];
     got.here = here.map(attrs);
+    // Here's genera run A to Z (the author, 2026-12-12): each species found by its name
+    const hTub = here.find(e => /^Tubus/.test(e.dataset.spname)), hBac = here.find(e => /^Bacterium/.test(e.dataset.spname));
     ev(d.querySelector('#hereRows tr[data-body="H 1"] td.name'), "mousemove"); got.popFirst = pop.style.display;
-    ev(here[0], "mousemove"); got.popGone = pop.style.display;   // over the species: the body's card gives way
-    ev(here[0], "mouseover"); await sleep(60);
+    ev(hTub, "mousemove"); got.popGone = pop.style.display;   // over the species: the body's card gives way
+    ev(hTub, "mouseover"); await sleep(60);
     got.tip = [tip.hidden, tip.querySelector("img") && tip.querySelector("img").getAttribute("src")];
-    ev(here[0], "mouseout"); got.out = tip.hidden;
+    ev(hTub, "mouseout"); got.out = tip.hidden;
     w.eval(`renderBodyInto(document.getElementById("bodyPanel"), {full_name: "Hover Test H 1", row: hereData.bodies[0], own: null, spansh: null, rings: []}, "H 1", "closeBody()")`);
     const panel = [...d.querySelectorAll("#bodyPanel [data-sppic]")];
     got.panel = panel.map(el => el.dataset.spname);
     ev(panel[1], "mouseover"); await sleep(60); got.panelTip = tip.hidden; ev(panel[1], "mouseout");
     // a touch screen (no hover): no picture
     w.eval(`window.matchMedia = q => ({matches: q === "(hover: none)"})`);
-    ev(here[1], "mouseover"); await sleep(30); got.touch = tip.hidden;
+    ev(hBac, "mouseover"); await sleep(30); got.touch = tip.hidden;
     got.asked = w.eval("__s20.asked.map(u => decodeURIComponent(u.split('?')[1]))");
     w.eval(`(() => { window.matchMedia = __s20.mm; apiJson = __s20.api; hereData = __s20.hd; hereKey = __s20.hk; if (hereData) renderHere();
       document.getElementById("bodyPanel").innerHTML = __s20.panel; hidePop(); spPicHide(); })()`);
     await releasePayloads();
-    const want = {here: [["$Codex_Ent_Tubus_04_Name;", "$Codex_Ent_Tubus_04_F_Name;", "Tubus Compagibus - Green"],
-                         ["$Codex_Ent_Bacterial_01_Name;", "", "Bacterium Aurasus"]],
+    const want = {here: [["$Codex_Ent_Bacterial_01_Name;", "", "Bacterium Aurasus"],
+                         ["$Codex_Ent_Tubus_04_Name;", "$Codex_Ent_Tubus_04_F_Name;", "Tubus Compagibus - Green"]],
                   popFirst: "block", popGone: "none", tip: [false, "https://c/tubus.jpg"], out: true,
                   panel: ["Tubus Compagibus - Green", "Bacterium Aurasus", "Tubus Compagibus - Green"], panelTip: false, touch: true,
                   asked: ["species=$Codex_Ent_Tubus_04_Name;&variant=$Codex_Ent_Tubus_04_F_Name;&name=Tubus Compagibus - Green&avoid=",
@@ -4102,6 +4273,8 @@ const releasePayloads = async () => {
       o.ring = {px: b.ringPx, want: 500 * L.scale, bar: L.bar.px / L.bar.m, scale: L.scale, spacing: sp.ringPx / 50};
       const lg = document.getElementById("nowMapLegend");
       o.species = [...lg.querySelectorAll(".lg-bio")].map(e => e.textContent);
+      // the tablet puts a row's details on a line under the name (the author, 2026-12-12): they sit in their own span
+      o.split = [...lg.querySelectorAll(".lg-bio .lg-tx")].map(e => [e.firstElementChild && e.firstElementChild.className, (e.querySelector(":scope > .lg-dt") || {}).textContent]);
       o.slot2 = lg.querySelector('[data-rig="2"]').textContent; o.slot3 = lg.querySelector('[data-rig="3"]').className;
       o.slot5 = lg.querySelector('[data-rig="5"]').className;
       o.ship = lg.querySelector(".lg-ship").textContent; o.site = (lg.querySelector('[data-tag="U1"]') || {}).textContent;
@@ -4140,6 +4313,7 @@ const releasePayloads = async () => {
       chevron: got.rig3.off && Math.abs(got.rig3.r - (got.rig3.rimR - 3)) < 0.5 && got.rig3.far === true,
       species: got.species.length === 2 && /^Bacterium Aurasus 1\/3 · 500 m · 36\d of 500 m$/.test(got.species[0]) &&   // nearest first
         /^Stratum Tectonicas 2\/3 · 500 m · ✓ clear$/.test(got.species[1]),
+      split: got.split.length === 2 && got.split.every(([c, dt]) => c === "sppic" && /^ \d\/3 · 500 m · /.test(dt || "")),
       slots: /Methanol Monohydrate Crystals 14 t/.test(got.slot2) && /probably full/.test(got.slot2) && /far/.test(got.slot3) && /empty/.test(got.slot5),
       ship: /Ship 409 m · 158°/.test(got.ship), site: /U1 Gold 11 t unmarked · L3/.test(got.site || ""), loc: /L3 242 m/.test(got.loc || ""),
       strip: /1 Water 10 t/.test(got.strip || "") && /ship 409 m 158°/.test(got.strip || "") && got.nowMapOffNow,
@@ -4882,7 +5056,7 @@ const releasePayloads = async () => {
     })()`));
     const want = {pure: [true, true, false, false, false, true], sizes: [true, false, false, true], now: false, back: true, body: "hidden", tabbable: true,
       panes: ["overview:auto:sticky", "near:auto:sticky", "here:auto:sticky", "bio:auto:sticky", "bm:auto:sticky", "search:auto:sticky",
-              "hist:auto:sticky", "log:auto:sticky", "mat:auto:-", "firsts:auto:sticky", "hwy:auto:sticky", "cmdr:auto:-"],
+              "hist:auto:sticky", "log:auto:sticky", `mat:auto:${dom.window.document.querySelector("#carrierCargo th") ? "sticky" : "-"}`, "firsts:auto:sticky", "hwy:auto:sticky", "cmdr:auto:-"],
       ov: {map: true, inline: "", nearPane: "auto", here: "auto"}, ovPage: true, jump: 100 + (930 - 700), keep: 1100, more: [0, 1], pgdn: [360, true], winScrolls: 0,
       fold: {tiles: true, line: true, stored: "true", exported: true, btn: "▾", name: true, urgent: ["⛽ N%", "unsold N"]},
       unfold: {tiles: true, line: true, stored: "false", mode: "\"six\""}};
@@ -5114,7 +5288,7 @@ const releasePayloads = async () => {
     d.getElementById("hwyClear").click(); await sleep(50);
     got.clearFirst = [calls.length, d.getElementById("hwyClear").textContent];
     d.getElementById("hwyClear").click(); await sleep(400);
-    got.cleared = [calls.map(c => c[0] + " " + c[1]).join(), d.querySelector("#hwyRows").textContent.trim(), d.getElementById("hwyPlot").open];
+    got.cleared = [calls.map(c => c[0] + " " + c[1]).join(), d.querySelector("#hwyRows").textContent.trim(), d.getElementById("hwyPlot").open, d.getElementById("hwyCancelBar").hidden];
     // the map's pure projection: fit with padding, north (+Z) up, zoom about a point, the scale bar's lengths
     got.proj = JSON.parse(w.eval(`(() => { const v = hwyFit([[0, 0], [100, 50], [null, 3]], 220, 120, 10);
       const one = hwyFit([[5, 5]], 100, 100), none = hwyFit([], 100, 100);
@@ -5147,7 +5321,7 @@ const releasePayloads = async () => {
       exactFields: [true, false], failed: "Could not plot the route: Spansh found no route between those systems.",
       suggest: "Colonia|Col 285 Sector AA-A c1", suggestFrom: ["hwyFromNames", "Sol|Solati", "Colonia|Col 285 Sector AA-A c1"],
       clearFirst: [0, "Click again to clear"],
-      cleared: ["api/highway/clear POST,api/highway GET", "No route yet.", true],
+      cleared: ["api/highway/clear POST,api/highway GET", "No route yet.", true, true],
       lineNext: "🛣 [waypoint]Next: Hwy Stop 38 [destination]target · 4.2 ly · 38 of 399 · refuel in 3 jumps", lineOnMap: "🛣 [waypoint]Next: Hwy Stop 38 [destination]target · 4.2 ly · 38 of 399 · refuel in 3 jumps",
       lineOff: "🛣 Off Route: Detour · nearest Hwy Stop 39 12.0 ly [destination]target", lineDone: "🛣 Highway complete", opened: "hwy", lineGone: "",
       copied: ["Hwy Stop 38"], exactRefuel: [true, true, false], neutronRefuel: [false, false, true],
@@ -5262,7 +5436,7 @@ const releasePayloads = async () => {
     holdPayloads();
     const w = dom.window, before = errors.length, realFetch = w.fetch, calls = [], got = {};
     const json = (o, status = 200) => Promise.resolve(new Response(JSON.stringify(o), {status, headers: {"Content-Type": "application/json"}}));
-    const at = {enabled: false, delay: 5, available: true, status: "off", entry: "type", dry_run: false, running: false, countdown: 5,
+    const at = {enabled: false, delay: 5, available: true, status: "off", entry: "auto", dry_run: false, running: false, countdown: 5,
       last: {system: "Hwy Stop 38", ts: "2026-10-01T21:14:00Z", done: false, phase: 1, label: "open the galaxy map", why: "the galaxy map did not open", test: false},
       test: null, missing: [{key: "UI_Right", why: "UI Right has no keyboard binding in HCS X56 Attempt 1"}],
       steps: ["1 open the galaxy map: press Left Alt + Right Alt + T (secondary binding of Galaxy Map Open in HCS X56 Attempt 1)", "7 check the target: Status.json Destination must be the next system"]};
@@ -5330,9 +5504,10 @@ const releasePayloads = async () => {
     const json = (o, status = 200) => Promise.resolve(new Response(JSON.stringify(o), {status, headers: {"Content-Type": "application/json"}}));
     const seq = {search: ["hold CamYawRight 0.3", "press UI_Up", "press UI_Select"], submit: ["wait 1.5", "press Enter", "wait 0.5", "press Enter"],
       plot: ["hold CamZoomOut 0.2", "hold UI_Select 1"], target: ["hold CamZoomOut 0.2", "press UI_Right", "press UI_Right", "press UI_Select"],
-      route_target: true, map_wait: 5, search_wait: 2, key_delay: 0.05, step_pause: 0.25, entry: "type"};
+      route_target: true, map_wait: 5, search_wait: 2, key_delay: 0.05, step_pause: 0.25, entry: "auto"};
     const at = {enabled: false, delay: 5, available: true, status: "off", running: false, test: null, last: null, missing: [],
       steps: ["1 open the galaxy map: press Left Alt + Right Alt + T", "5 plot the route: hold Space for 1 s", "7 check the target: Status.json Destination must be the next system"],
+      entry_now: "paste", entry_check: {typing: "typing: prefer paste", paste: "paste: xclip ✓"},   // issue #37
       sequence: Object.assign({}, seq, {plot: ["hold CamZoomOut 0.2", "press UI_Right", "press UI_Select"]}), defaults: seq};
     let answer = () => json({error: "[highway] autotarget_submit 'pres UI_Down' is not a step (use \"press UI_Select\", \"hold UI_Select 1\" or \"wait 0.5\")"}, 400);
     w.fetch = (u, o) => {
@@ -5351,6 +5526,7 @@ const releasePayloads = async () => {
     // the pause between keys (discussion #12) drawn and saved like the other timings; the typing delay says what it is
     got.pause = [val("atStepPause"), /^typing delay/.test(d.getElementById("atKeyDelay").parentElement.textContent.trim()),
       /pause between keys/.test(d.getElementById("atStepPause").parentElement.textContent)];
+    got.entry = txt("atEntryCheck");
     got.drawn = [val("atSearch"), val("atPlot"), val("atMapWait"), val("atEntry"), d.querySelectorAll("#atSteps li").length,
       d.getElementById("atSettings").classList.contains("pcOnly"), /every target button/.test(d.querySelector("#atSettings > summary").textContent)];
     d.getElementById("atSave").click(); await sleep(100);
@@ -5394,7 +5570,8 @@ const releasePayloads = async () => {
     for (const id of ["atSearch", "atSubmit", "atPlot"]) d.getElementById(id).dataset.dirty = "";
     w.eval(`data.autotarget = ${saved}; hwyRun = null`);
     const want = {
-      drawn: [seq.search.join("\n"), "hold CamZoomOut 0.2\npress UI_Right\npress UI_Select", "5", "type", 3, true, true],
+      drawn: [seq.search.join("\n"), "hold CamZoomOut 0.2\npress UI_Right\npress UI_Select", "5", "auto", 3, true, true],
+      entry: "Now pasted · typing: prefer paste · paste: xclip ✓",
       nothing: ["nothing changed", 0],
       refused: ["Not saved: [highway] autotarget_submit 'pres UI_Down' is not a step (use \"press UI_Select\", \"hold UI_Select 1\" or \"wait 0.5\")",
         "wait 1.5\npress Enter\npres UI_Down", JSON.stringify({highway: {autotarget_submit: "wait 1.5\npress Enter\npres UI_Down"}})],
@@ -6437,7 +6614,8 @@ const releasePayloads = async () => {
       voiceCmds: [true, true, false, true, true, true, true, "auto"], tabEarn: ["cmdr", false, 5, true, 5, "8px"],
       tabShip: [1, "pointer", ["static/ships/mediumtransport01.webp", "Lynx Highliner", "auto"], true, true, true]};
     // the Ship page: above the groups, the server's lights and the page's own, never switched away from
-    const shipGot = JSON.parse(tw.eval(`(() => { const was = {view, panel: data.panel, fuel: data.fuel, hull: data.hull, docking: data.docking, ship: data.ship, mapWas: TB.mapWas};
+    const shipGot = JSON.parse(tw.eval(`(() => { const was = {view, panel: data.panel, fuel: data.fuel, hull: data.hull, docking: data.docking, ship: data.ship, mapWas: TB.mapWas, got: data.got_at};
+      data.got_at = Date.now();
       view = "ship"; const off = id => ({id, level: "off", words: "", latched: false});
       data.ship = Object.assign({}, data.ship, {type: "explorer_nx", name: "explorer_nx", ident: "BR-03E", max_range: 90.66, cargo_capacity: 64});
       data.hull = {pct: 20}; data.fuel = {live: true, main: 20, pct: 12, capacity: 160};
@@ -6446,6 +6624,8 @@ const releasePayloads = async () => {
         ...["shields", "overheat", "interdiction", "under_attack", "canopy", "wanted", "mass_lock", "fsd", "silent"].map(off)]};
       render();
       const q = s => document.querySelector("#shipLights " + s), tiles = document.querySelectorAll("#shipLights .tb-lt");
+      // Fable round 14: a redraw with no new payload counts from the payload's arrival, not from the redraw
+      data.got_at -= 40000; render(); const later = q("[data-oxygen]").textContent; data.got_at += 40000; render();
       const out = {shown: !document.getElementById("shipView").hidden, onShip: document.body.classList.contains("tb-on-ship"), tiles: tiles.length, wide: document.querySelectorAll("#shipLights .wide").length,
         life: [q(".pulse .tb-ltname").textContent, q("[data-oxygen]").textContent], tap: q("button[data-panel-ack]").dataset.panelAck, oneTapOnly: document.querySelectorAll("#shipLights button").length,
         hull: [...tiles].find(t => /^Hull/i.test(t.textContent)).className, fuel: [...tiles].find(t => /^Fuel/i.test(t.textContent)).textContent,
@@ -6456,12 +6636,14 @@ const releasePayloads = async () => {
       data.levels = lv; Object.keys(unsoldCfg).forEach(k => delete unsoldCfg[k]); Object.assign(unsoldCfg, cfg);
       out.voice = tabShowPage("near"); out.stayedVoice = view;
       data.docking = {pad: 7}; TB.mapWas = false; tabAutoView(); out.stayedPad = view; out.beforeMap = TB.beforeMap;
-      Object.assign(data, {panel: was.panel, fuel: was.fuel, hull: was.hull, docking: was.docking, ship: was.ship}); TB.mapWas = was.mapWas; view = was.view; render();
+      out.later = later;
+      Object.assign(data, {panel: was.panel, fuel: was.fuel, hull: was.hull, docking: was.docking, ship: was.ship, got_at: was.got}); TB.mapWas = was.mapWas; view = was.view; render();
       out.backHidden = document.getElementById("shipView").hidden; out.backOff = !document.body.classList.contains("tb-on-ship");
       return JSON.stringify(out); })()`));
     const shipWant = {shown: true, onShip: true, tiles: 16, wide: 2, life: ["Life support", "off · oxygen about 1:30 · goes out when it's back on"], tap: "off_after_repair", oneTapOnly: 1,
       hull: "tb-lt tb-lt-warning", fuel: "Fuellow · 12 % · scooping", card: ["static/ships/explorer_nx.webp", "BR-03E", "Caspian Explorer · 90.7 ly"], group: true, hereGroup: false,
-      levels: ["ok", "warn", "urgent"], voice: false, stayedVoice: "ship", stayedPad: "ship", beforeMap: null, backHidden: true, backOff: true};
+      levels: ["ok", "warn", "urgent"], voice: false, stayedVoice: "ship", stayedPad: "ship", beforeMap: null, later: "off · oxygen about 0:50 · goes out when it's back on",
+      backHidden: true, backOff: true};
     const goodShip = JSON.stringify(shipGot) === JSON.stringify(shipWant);
     allOk = allOk && goodShip;
     console.log(goodShip ? "OK" : "FAIL", "| ship page |", goodShip ? "card, lights, stays put" : JSON.stringify(shipGot));
@@ -6600,6 +6782,26 @@ const releasePayloads = async () => {
       const lostBody = body(true);
       lostBody.organics[0] = Object.assign({}, lostBody.organics[0], {lost: true, value: 1e6});
       obData = {region: 18, bodies: [lostBody]}; renderNow(); o.lost = nowSlot("next"); o.todoLost = todo();
+      // under a per-species minimum the row is "small": its name dimmed and in italics (the author, 2026-12-12), "small" at its end
+      const min0 = bioSpeciesMinCfg; bioSpeciesMinCfg = 2000000; renderNow();
+      o.todoSmall = [...document.querySelectorAll("#nowMapLegend .lg-todo")].map(r => [r.classList.contains("small"), r.textContent.trim().endsWith("small")]);
+      bioSpeciesMinCfg = 5e5; renderNow(); o.todoBig = [...document.querySelectorAll("#nowMapLegend .lg-todo")].map(r => r.classList.contains("small"));
+      bioSpeciesMinCfg = min0; renderNow();
+      // the codex marks on the legend's species rows (the author, 2026-12-12): ✦ and its colour for a guess still new to
+      // your codex, 📖 (✦ a new entry) for a species your codex has from this body
+      const cxBody = body(false); cxBody.codex = [{name: "Bacterium Volu - Gold", new: true}];
+      cxBody.bio_guess = [Object.assign({}, cxBody.bio_guess[0], {codex_new: true, variants: ["Stratum Tectonicas - Lime"]})];
+      obData = {region: 18, bodies: [cxBody]}; renderNow(); o.todoCodex = todo();
+      o.bioCodex = [...document.querySelectorAll("#nowMapLegend .lg-bio")].map(r => [r.dataset.species, (r.querySelector(".lg-cx") || {}).textContent || ""]);
+      const cxLost = body(true); cxLost.codex = [{name: "Bacterium Volu - Gold", voucher: 9000}];
+      cxLost.organics[0] = Object.assign({}, cxLost.organics[0], {lost: true, value: 1e6});
+      obData = {region: 18, bodies: [cxLost]}; renderNow(); o.todoCodexLost = todo();
+      // a tagged species has its value too (the server's, ×1; ×5 here), and so its "small" (the author, 2026-12-12)
+      obData = {region: 18, bodies: [Object.assign(body(false), {value_parts: {bio_factor: 5}})]};
+      data.surface = Object.assign({}, data.surface, {tags: [Object.assign(tag("Bacterium Aurasus", "Bacterium"), {value: 1000000})]});
+      bioSpeciesMinCfg = 2000000; renderNow();
+      o.tagRow = [...document.querySelectorAll("#nowMapLegend .lg-tag")].map(r => [r.classList.contains("small"), r.textContent.replace(/\\s+/g, " ").trim()]);
+      bioSpeciesMinCfg = min0; data.surface = Object.assign({}, data.surface, {tags: keepTags}); renderNow();
       // before the DSS: the signals and what they could be; one genus sampled without a DSS, one signal left
       obData = {region: 18, bodies: [{name: "8", genera: [], bio: 3, geo: 2, value_parts: {bio_factor: 1}, organics: [],
         bio_guess: [{genus: "Stratum"}, {genus: "Bacterium"}, {genus: "Fungoida"}, {genus: "Osseus"}]}]}; renderNow(); o.todoPre = todo();
@@ -6635,6 +6837,10 @@ const releasePayloads = async () => {
       lost: /^Next Bacterium lost ✗ sample again · 1\.0M Bacterium lost ✗/, docked: [false, "Smojooe ZC-D c12-22", []],
       todo: [["🧬 Stratum likely Tectonicas · 19.0M"], ["Unscanned", "Samples", "Rigs", "Sites and places"]],
       todoDone: [[], ["Samples", "Rigs", "Sites and places"]], todoLost: ["🧬 Bacterium lost ✗ sample again · 1.0M"],
+      todoSmall: [[true, true]], todoBig: [false],
+      todoCodex: ["🧬 Stratum ✦ Lime likely Tectonicas · 19.0M"], todoCodexLost: ["🧬 Bacterium 📖💰 lost ✗ sample again · 1.0M"],
+      bioCodex: [["Bacterium Volu", "📖✦"], ["Fonticulua Campestris", ""]],
+      tagRow: [[true, "Bacterium Aurasus 1 · 5.0M small · nearest 3 m · 000° ↑"]],
       todoPre: ["🧬 3 bio signals, not DSS'd · could be Stratum, Bacterium, Fungoida"],
       todoOne: ["🧬 1 more bio signal not identified · could be Stratum"],
       todoTagged: [[], ["Samples", "Tagged", "Rigs", "Sites and places"]],
@@ -6680,6 +6886,12 @@ const releasePayloads = async () => {
       // narrow: the map in place of the text, the headline alone above it
       wide(1000); render();
       o.flip = [nv.classList.contains("sysflip"), sw(), nowSlot("fuel"), !!nowSlot("next")];
+      // while you mine, the mining line too (the author, 2026-12-25: gone on a tablet left on its map)
+      const mlWas = data.mining_live;
+      data.mining_live = null; renderNow(); o.flipMine = [nowSlot("mining")];
+      data.mining_live = {start: "S", system: "9", hotspot: "platinum", hotspot_name: "Platinum", spots: 2, spot: 1, text: "⛏ 6 A Ring · limpets 40"}; renderNow();
+      o.flipMine.push(nv.classList.contains("sysflip"), document.querySelector('#nowBody [data-slot="mining"] .now-v').textContent, nowSlot("fuel"));
+      data.mining_live = mlWas; renderNow();
       document.querySelector('[data-sysmap="text"]').click();
       o.text = [box.hidden, localStorage.getItem("nowSysMap"), !!nowSlot("fuel")];
       document.querySelector('[data-sysmap="map"]').click(); hold(); render();
@@ -6766,6 +6978,7 @@ const releasePayloads = async () => {
       rowFirst: 0, k: /^System map · from /,
       model: [["1:1 e"], 1, "Smojooe VW-E c11-11", []],
       flip: [true, ["Text", "🪐 Map*"], null, true],
+      flipMine: [null, true, "⛏ 6 A Ring · limpets 40 · Platinum: 1 2", null],
       text: [true, "false", true],
       empty: [false, "scan the system to see its bodies (the FSS gives each its orbit)"],
       cam: [0.64, true, false, "route"]};
@@ -6897,6 +7110,41 @@ const releasePayloads = async () => {
         await page.close();
         return r;
       };
+      // review round 13 F, G, Y: at a larger text size the tablet's frame (head strip, nav, footer) ran off the screen:
+      // the link pill and Unsold left it, Settings (the only way back to the size) went off the footer, the nav's labels
+      // lost their first letters. Elite (the widest face) at 150 % with the app's Ask: all on screen, a label ending in
+      // "…" rather than cut at its start, and the frame's text no larger than 110 %
+      const frame = async (width, height) => {
+        const page = await browser.newPage({viewport: {width, height}, deviceScaleFactor: 1.33});
+        const perr = []; page.on("pageerror", e => perr.push(e.message));
+        await page.addInitScript(() => { localStorage.setItem("textScale", "1.5"); localStorage.setItem("tabletTheme", JSON.stringify("elite")); });
+        await page.goto(base + "tablet");
+        await page.waitForFunction(() => typeof data !== "undefined" && !!data, null, {timeout: 30000});
+        await page.evaluate(() => { const f = window.fetch; window.fetch = (u, o) => /api\/nearby\?since=/.test(String(u)) ? new Promise(() => {}) : f(u, o); });
+        await page.evaluate(nowCaseJs("system"));
+        await page.evaluate(() => document.fonts.ready);
+        const r = await page.evaluate(`(() => { data.position = Object.assign({}, data.position, {name: "Smojooe VW-E c11-11"});
+          data.unsold = Object.assign({}, data.unsold, {total: 1420000000}); tabRender();
+          tabDrawLink({text: "unlinked · retrying", state: "none"});
+          document.getElementById("tabAsk").hidden = false;
+          document.querySelectorAll("#tabNav [data-pages]").forEach(p => p.hidden = false);
+          const box = e => (typeof e === "string" ? document.querySelector(e) : e).getBoundingClientRect(), vw = innerWidth;
+          const full = s => { const e = document.querySelector(s); return e.scrollWidth <= e.clientWidth + 1 && box(e).right <= vw + 0.5; };
+          const link = box("#tabLink"), pad = parseFloat(getComputedStyle(document.getElementById("tabLink")).paddingLeft);
+          const text = b => { const g = document.createRange(); g.selectNodeContents(b); return g.getBoundingClientRect(); };
+          const cut = [...document.querySelectorAll("#tabNav button")].filter(b => { const l = b.querySelector(".tb-l") ? box(b.querySelector(".tb-l")) : text(b), bb = box(b);
+            return l.left < bb.left - 0.5 || l.right > bb.right + 0.5; }).map(b => b.textContent.trim());
+          return {theme: document.documentElement.dataset.theme, scale: getComputedStyle(document.documentElement).getPropertyValue("--text-scale").trim(),
+                  dot: link.left + pad + 12 <= vw, fuel: full("#tabFuelV"), unsold: full("#tabUnsoldV"),
+                  settings: box("#tabSetBtn").right <= vw + 0.5 && document.getElementById("tabSetBtn").scrollWidth <= document.getElementById("tabSetBtn").clientWidth + 1,
+                  cut, navPx: parseFloat(getComputedStyle(document.querySelector("#tabNav .tb-page")).fontSize),
+                  mainPx: parseFloat(getComputedStyle(document.getElementById("tabMain")).fontSize)}; })()`);
+        r.errors = perr;
+        await page.close();
+        return r;
+      };
+      out.frameA9 = await frame(1006, 601);
+      out.frameA11 = await frame(1280, 800);
       out.listA9 = await sysList(1006, 601);
       out.listA11 = await sysList(1280, 800);
       out.a9 = await strip(1006, 601, "Smojooe VW-E c11-11");
@@ -6911,6 +7159,10 @@ const releasePayloads = async () => {
     const listOk = r => r && JSON.stringify(r.texts) === JSON.stringify(listTexts) && r.oneLine && !r.clipped.length && r.names && r.beside
       && r.map > 300 && !r.errors.length;
     want.listA9 = listOk(out.listA9); want.listA11 = listOk(out.listA11);
+    // Elite's page buttons are 12 px: at most 13.2 px (110 %) in the frame, the main column's 17 px at the full 150 %
+    const frameOk = r => r && r.theme === "elite" && r.scale === "1.5" && r.dot && r.fuel && r.unsold && r.settings && !r.cut.length
+      && r.navPx <= 13.2 + 0.01 && Math.abs(r.mainPx - 17 * 1.5) < 0.01 && !r.errors.length;
+    want.frameA9 = frameOk(out.frameA9); want.frameA11 = frameOk(out.frameA11);
     want.shortName = stripOk(out.wideShort, "Sol", 10) && Math.abs(out.wideShort.slack) <= 1;
     const bad = Object.keys(want).filter(k => !want[k]);
     allOk = allOk && !bad.length;
@@ -6996,11 +7248,20 @@ const releasePayloads = async () => {
     const btn = d.getElementById("hwyClear");
     btn.click(); await sleep(50); btn.click(); await sleep(300);
     const got = {posted: posted.slice()};
+    // Cancel plot under the list: always the route shown, two clicks, and a click on the other button only asks again
+    w.eval(`H.data = {route: {created_ts: "2026-01-01T00:00:00Z", rows: []}, plotting: {state: "idle"}};
+            R.data = {route: null, plotting: {state: "running", kind: "trade"}};`);
+    posted.length = 0; const can = d.getElementById("hwyCancel");
+    btn.click(); can.click(); await sleep(50);
+    got.asks = [posted.length, btn.textContent, can.textContent];
+    can.click(); await sleep(300);
+    got.cancel = [posted.join(), can.textContent];
     w.fetch = real;
     w.eval(`[H.data, R.data] = JSON.parse(${JSON.stringify(saved)});`);
-    const ok = JSON.stringify(got) === JSON.stringify({posted: ["riches/clear"]}) && errors.length === before;
+    const ok = JSON.stringify(got) === JSON.stringify({posted: ["riches/clear"],
+      asks: [0, "Clear route", "Click again to cancel"], cancel: ["highway/clear", "Cancel plot"]}) && errors.length === before;
     allOk = allOk && ok;
-    console.log(ok ? "OK" : "FAIL", "| plot route: clear during a survey plot |", ok ? "the running plot is stopped, the Highway kept" : JSON.stringify(got), errors.slice(before));
+    console.log(ok ? "OK" : "FAIL", "| plot route: clear during a survey plot |", ok ? "the running plot is stopped, the Highway kept; Cancel plot takes the route shown" : JSON.stringify(got), errors.slice(before));
   }
   // notable stellar phenomena (the author's three rings, 2026-10-11): counted in words, Nearby's 🌀 with the count, a line
   // in Now, and the alert said with delight from its own lines
@@ -7584,10 +7845,90 @@ const releasePayloads = async () => {
                         !!b.querySelector('.inaraacc[data-cmdr="Alt"] .inaraKey[placeholder="API key"]'), /stored key: a1B2…k1L2/.test(x),
                         /\(development mode\)/.test(x), /EDMC, EDDI or EDDiscovery/.test(x),
                         !!b.querySelector('a[href="https://inara.cz/elite/cmdr-settings-api/"]')].every(Boolean); })(),
-              /Inara.*\(dry run: nothing sent\)/s.test(uploadsHtml({eddn: {}, edsm: {}, inara: {available: true, dry_run: true}}))]; })()`);
-    const goodU = JSON.stringify(got) === JSON.stringify([true, true, true, 3, true, true, true, true, true, true]) && errors.length === before;
+              /Inara.*\(dry run: nothing sent\)/s.test(uploadsHtml({eddn: {}, edsm: {}, inara: {available: true, dry_run: true}})),
+              // EDMC sends EDDN (a Reddit player, 2026-12-21): the reason under the switch and the switch greyed out; a
+              // switch that is on stays one to switch off
+              (() => { const b = document.createElement("div"), why = "EDMC on this PC is sending to EDDN: switch its EDDN off first";
+                b.innerHTML = uploadsHtml({eddn: {available: true, on: false, wanted: false, start_block: why}, edsm: {available: true}});
+                const on = document.createElement("div");
+                on.innerHTML = uploadsHtml({eddn: {available: true, on: false, wanted: true, held: "EDMC on this PC sends to EDDN too", start_block: null}, edsm: {}});
+                return [b.textContent.includes(why), b.querySelector('[data-upload="eddn"]').disabled, !b.querySelector('[data-upload="edsm"]').disabled,
+                        !on.querySelector('[data-upload="eddn"]').disabled].every(Boolean); })()]; })()`);
+    const goodU = JSON.stringify(got) === JSON.stringify([true, true, true, 4, true, true, true, true, true, true, true]) && errors.length === before;
     allOk = allOk && goodU;
-    console.log(goodU ? "OK" : "FAIL", "| uploads settings |", goodU ? "the switches, a hold, test only, EDSM's account without its key" : JSON.stringify(got), errors.slice(before));
+    console.log(goodU ? "OK" : "FAIL", "| uploads settings |", goodU ? "the switches, a hold, test only, EDSM's account without its key, EDMC's reason under a greyed switch" : JSON.stringify(got), errors.slice(before));
+  }
+  // EDDB2 (eddb2.io): its block in Settings → Uploads (the key's ends only, its switches, a commander's ID, the live link
+  // or why Outrider stepped back, the plan offered), each control posting its own change, the plan's heading in Plot Route
+  eddb2_settings: { if (skip("eddb2_settings")) break eddb2_settings;
+    const w = dom.window, before = errors.length;
+    holdPayloads();   // a payload between two clicks put the server's own uploads back in the box
+    const got = await w.eval(`(async () => {
+      const x = {available: true, on: true, wanted: true, key_set: true, hint: "eddb…cdef (26 characters)",
+                 options: {location: true, ship: true, route: true, name: false, eddn: false, copy: true, plans: true},
+                 ids: [{commander: "Briadin", id: "0123456789abcdef"}, {commander: "Alt", id: null}],
+                 live: {state: "connected", since: 1766400000, error: null}, eddn_sending: false, copy_available: true,
+                 offer: {id: "p-1", words: "3 stops, about 3,000,000 cr"}, last_copy: {text: "Shinrarta Dezhra", at: 1766400000}};
+      const b = document.createElement("div");
+      b.innerHTML = uploadsHtml({eddn: {}, edsm: {}, inara: {}, eddb2: x});
+      const t = b.textContent, r = {};
+      r.block = [!!b.querySelector('[data-upload="eddb2"]'), !!b.querySelector('.upsvc[data-find-block="EDDB2"]'),
+                 !!b.querySelector('.eddb2acc .eddb2Key[placeholder^="set"]'), /stored key: eddb…cdef/.test(t),
+                 !!b.querySelector('a[href="https://eddb2.io/account"]'), /steps back/.test(t)].every(Boolean);
+      r.opts = [...b.querySelectorAll("[data-eddb2opt]")].map(i => i.dataset.eddb2opt + (i.checked ? "+" : "-")).join(" ");
+      r.eddnNote = /EDDN is not sending from here/.test(t);
+      r.ids = [b.querySelector('.eddb2id[data-cmdr="Briadin"] .eddb2Id').value, b.querySelector('.eddb2id[data-cmdr="Alt"] .eddb2Id').placeholder];
+      r.live = /live link open/.test(t) && /Last copy from EDDB2: Shinrarta Dezhra/.test(t);
+      r.offer = !!b.querySelector('[data-eddb2plan="load"]') && /Flight plan ready on EDDB2: 3 stops/.test(t);
+      const back = document.createElement("div");
+      back.innerHTML = uploadsHtml({eddn: {}, edsm: {}, inara: {}, eddb2: Object.assign({}, x, {yield_to: "EDDB2's EDMC plugin", offer: null,
+        held: "EDDB2's EDMC plugin is connected and reports to EDDB2: Outrider steps back while it runs"})});
+      r.stepped = /held: EDDB2's EDMC plugin is connected/.test(back.textContent) && !/live link open/.test(back.textContent);
+      // another program chosen on EDDB2: said in the live link's place; its plugin on the account: the ID to share
+      const other = document.createElement("div");
+      other.innerHTML = uploadsHtml({eddn: {}, edsm: {}, inara: {}, eddb2: Object.assign({}, x, {other: "EDDB2's EDMC plugin", twin: "EDDB2's EDMC plugin"})});
+      r.other = /EDDB2 uses EDDB2's EDMC plugin's reports, not Outrider's/.test(other.textContent) && !/live link open/.test(other.textContent)
+        && /or EDDB2 lists you twice/.test(other.textContent) && !/lists you twice/.test(t);
+      // each control posts its own change
+      const keep = data.uploads, aj = window.apiJson, sent = [];
+      window.apiJson = async (u, o) => { const body = JSON.parse(o.body); sent.push([u, body]);
+        const ids = x.ids.map(a => a.commander === body.commander ? {commander: a.commander, id: body.cmdr_id.toLowerCase()} : a);
+        return /plan$/.test(u) ? Object.assign({}, x, {offer: null}) : Object.assign({}, x, {ids}); };
+      data.uploads = {eddn: {}, edsm: {}, inara: {}, eddb2: x}; uploadsDrawn = ""; renderUploads();
+      const box = document.getElementById("uploadsBox");
+      const name = box.querySelector('[data-eddb2opt="name"]'); name.checked = true; name.dispatchEvent(new Event("change", {bubbles: true}));
+      await new Promise(res => setTimeout(res, 20));
+      const id = box.querySelector('.eddb2id[data-cmdr="Alt"] .eddb2Id'); id.value = "FEDCBA9876543210";
+      box.querySelector('.eddb2id[data-cmdr="Alt"] .eddb2IdSave').click();
+      await new Promise(res => setTimeout(res, 20));
+      // typed in capitals, saved: shown as the server keeps it, and no longer "not saved"
+      const idNow = document.querySelector('#uploadsBox .eddb2id[data-cmdr="Alt"] .eddb2Id');
+      r.idSaved = [idNow.value, idNow.defaultValue];
+      document.getElementById("uploadsBox").querySelector('[data-eddb2plan="load"]').click();
+      await new Promise(res => setTimeout(res, 20));
+      const k = document.getElementById("uploadsBox").querySelector(".eddb2Key"); k.value = "eddb2_k3y_0123456789abcdef";
+      document.getElementById("uploadsBox").querySelector(".eddb2Save").click();
+      await new Promise(res => setTimeout(res, 20));
+      r.sent = sent.map(([u, body]) => u + " " + JSON.stringify(body));
+      r.keyGone = !document.getElementById("uploadsBox").textContent.includes("eddb2_k3y_0123456789abcdef");
+      window.apiJson = aj; data.uploads = keep; uploadsNote = ""; uploadsDrawn = ""; renderUploads();
+      r.action = !!NOTICE_ACTIONS["eddb2:load"];
+      const d = {route: {systems: [{i: 0, station: "Alpha Port", system: "Sys A", sell: [], buy: []}, {i: 1, station: "Beta Hub", system: "Sys B", sell: [{name: "Gold"}], buy: []}],
+                         count: 2, at: 0, next: 1, options: {source: "eddb2"}, from: "Sys A", created_ts: "2026-12-22T10:00:00Z"}};
+      const head = document.createElement("div"); head.innerHTML = tradeHeadHtml(d);
+      const bare = document.createElement("div"); d.route.systems[1].station = null; bare.innerHTML = tradeHeadHtml(d);
+      r.bare = /Next: Sys B/.test(bare.textContent) && /Next: Beta Hub, Sys B/.test(head.textContent) && !/Spansh/.test(TRADE_HEAD);
+      r.head = /EDDB2 flight plan from Alpha Port/.test(head.textContent) && /EDDB2's prices/.test(head.textContent) && /planned on EDDB2/.test(head.textContent);
+      return r; })()`);
+    await releasePayloads();
+    const want = {block: true, opts: "location+ ship+ route+ name- eddn- copy+ plans+", eddnNote: true, ids: ["0123456789abcdef", "made at the first report"],
+                  live: true, offer: true, stepped: true, other: true, idSaved: ["fedcba9876543210", "fedcba9876543210"],
+                  sent: ['api/uploads/eddb2 {"options":{"name":true}}', 'api/uploads/eddb2 {"commander":"Alt","cmdr_id":"FEDCBA9876543210"}',
+                         "api/uploads/eddb2/plan {}", 'api/uploads/eddb2 {"api_key":"eddb2_k3y_0123456789abcdef"}'],
+                  keyGone: true, action: true, bare: true, head: true};
+    const goodE = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
+    allOk = allOk && goodE;
+    console.log(goodE ? "OK" : "FAIL", "| eddb2 settings |", goodE ? "its key's ends, switches, IDs, the live link, stepping back, the plan offered, each control's post, the plan's heading" : JSON.stringify(got), errors.slice(before));
   }
   // the Data tile's upload line: per service in use, sent / waiting / refused, test and dry-run marks; empty when none
   uploads_in_the_data_tile: { if (skip("uploads_in_the_data_tile")) break uploads_in_the_data_tile;
@@ -7598,8 +7939,8 @@ const releasePayloads = async () => {
               uploadLineHtml({eddn: {on: false}, edsm: {on: false}}), uploadLineHtml(null),
               t(uploadLineHtml({eddn: {on: false, sent_24h: 3}, edsm: {on: true, held: "203 EDSM refused the commander name or API key"}})),
               t(uploadLineHtml({eddn: {}, edsm: {}, inara: {on: true, sent_24h: 7, queued: 3, dev: true}}))]; })()`);
-    const want = ["EDDN (test) 1,234 sent · 2 waiting · 1 refused | EDSM (dry run) 59 sent · 18 dry run", "", "",
-                  "EDDN 3 sent off | EDSM 0 sent held", "Inara (development) 7 sent · 3 waiting"];   // a line (div) per service
+    const want = ["EDDN (test) 1,234 ⏳2 · 1 refused | EDSM (dry run) 59 sent · 18 dry run", "", "",
+                  "EDDN 3 sent off | EDSM 0 sent held", "Inara (development) 7 ⏳3"];   // a div per service
     const goodL = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && goodL;
     console.log(goodL ? "OK" : "FAIL", "| uploads in the Data tile |", goodL ? "per service, test/dry-run marks, nothing when unused" : JSON.stringify(got), errors.slice(before));
@@ -7655,6 +7996,9 @@ const releasePayloads = async () => {
   // auto-target run, the 🔔 and a reset followed across windows, a declined confirm, Save redrawn with the focus kept
   the_fable_sweeps_page_fixes: { if (skip("the_fable_sweeps_page_fixes")) break the_fable_sweeps_page_fixes;
     const w = dom.window, before = errors.length;
+    // it sets data.uploads and waits for the Save's redraw: a payload landing meanwhile replaced it (inaraSaved false,
+    // twice on 2026-12-12), so the server's answers wait until it is done
+    holdPayloads();
     const got = await w.eval(`(async () => {
       const r = {}, src = f => String(f);
       r.copilot = src(takeCopilot).includes("fresh && speechOn && speakerHere()");
@@ -7708,6 +8052,7 @@ const releasePayloads = async () => {
       r.thresholds = hlCfg.body === 1234567 && document.getElementById("hlBody").value === "1234567";
       store.set("highlightCfg", {body: hb, bio: null}); window.dispatchEvent(Object.assign(new Event("storage"), {key: "highlightCfg"}));
       return r; })()`);
+    await releasePayloads();
     const want = {copilot: true, timeout: true, superseded: true, bell: true, reset: true, declined: true, saved: true, inaraSaved: true, thresholds: true};
     const goodF = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && goodF;
@@ -8202,9 +8547,9 @@ const releasePayloads = async () => {
       const md = M.data; M.data = {center: {x: 0, y: 0, z: 0}};
       o.plot = /data-plotto="Far Away"/.test(mapPopHtml({name: "Far Away", id: "5", x: 1, y: 1, z: 1}, true));
       M.data = md;
-      const was = H.data; H.data = {game_target: {name: "Colonia", id: "3238296097059"}}; drawHwyDest();
+      const was = data.game_target; data.game_target = {name: "Colonia", id: "3238296097059"}; drawHwyDest();
       o.dest = !hEl("hwyDest").hidden; hEl("hwyDest").click(); o.to = hEl("hwyTo").value;
-      H.data = was; drawHwyDest(); hEl("hwyTo").value = "";
+      data.game_target = was; drawHwyDest(); hEl("hwyTo").value = "";
       return JSON.stringify(o); })()`));
     const want = {eta: ["10 min", "1 h 40", "1 hour 40", "1 hour"],
                   other: "plotted for your Old Krait; you fly the New Conda: its fuel stops and warnings don't apply ↻ Re-plot from here",
@@ -8265,7 +8610,7 @@ const releasePayloads = async () => {
       mapWork(); mapWork(); mapWork();
       o.calls = calls;
       [leftData, firstsData, leftKey, firstsKey, loadLeft, loadFirsts] = was.slice(0, 6);
-      data.carrier = {name: "C", system: "Far", distance: 40, planned: {departure: new Date(Date.now() + 600000).toISOString()}};
+      data.carrier = {name: "C", system: "Far", distance: 40, planned: {departure: new Date(Date.now() + 900000).toISOString()}};
       o.cd = /departs in <span class="cd">/.test(tilesLineHtml());
       data.carrier = was[6];
       o.buy = tritiumToBuy({short: 240, ship: 0, hold: 100});
@@ -8458,6 +8803,17 @@ const releasePayloads = async () => {
       speechOn = true; isSpeaker = true; alertSpeak.wrongtarget = true;
       data.moments = [{seq: lastMomentSeq + 1, ts: new Date().toISOString(), kind: "wrong_target", system: "Elsewhere", next: "Neu A", route: "highway"}];
       onData();
+      // the same after an auto-target run that has said it: a card, no words again; said when its own row does not speak
+      const at0 = alertSpeak.autotarget, n0 = [said.length, told.length];
+      for (const on of [true, false]) { alertSpeak.autotarget = on;
+        data.moments = [{seq: lastMomentSeq + 1, ts: new Date().toISOString(), kind: "wrong_target", system: "Else", next: "Neu A", route: "highway", after_run: true}]; onData();
+        if (said.length !== n0[0] + (on ? 0 : 1)) throw new Error("wrong_target after a run: " + JSON.stringify([on, said])); }
+      // a target asked for that is set already: a card and the personality's words
+      alertSpeak.autotarget = true; said.length = n0[0]; told.length = n0[1];
+      speechLib.lines.autotarget_already = {business: ["{system}: had it."]};
+      data.moments = [{seq: lastMomentSeq + 1, ts: new Date().toISOString(), kind: "autotarget", what: "already", ok: true, system: "Neu A", text: "Neu A is already the target."}]; onData();
+      o.already = [said.slice(n0[0]), told.slice(n0[1]).map(x => x[1]), document.getElementById("toast").textContent];
+      alertSpeak.autotarget = at0; said.length = n0[0]; told.length = n0[1];
       o.told = told; o.said = said;
       o.row = ALERTS.some(a => a[0] === "wrongtarget") && alertCfgBase().wrongtarget === false && alertSpeakBase().wrongtarget === true &&
         !!ALERT_SHORT.wrongtarget && !!ALERT_NAMES.wrongtarget && SPEECH_SYS_BOUND.has("wrongtarget") &&
@@ -8476,8 +8832,10 @@ const releasePayloads = async () => {
       svHover: "finished already, passed over: Done One, Done Two",
       svMore: "finished already, passed over: Done One, Done Two and 10 more",
       head: "Next: Pru Aim XY-Z d1 · ✓ targeted · skipping 2 done · 2 to do there", headOther: false,
+      already: [[["autotarget_already", "Neu A: had it."]], ["Neu A is already the target"], "Neu A is already the target"],
       told: [["wrongtarget", "Targeted Elsewhere, not the next stop", "the next stop is Neu A"]],
-      said: [["wrong_target", "Targeted Elsewhere; next is Neu A."]], row: true};
+      said: [["wrong_target", "Targeted Elsewhere; next is Neu A."]],
+      row: true};
     const good = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && good;
     aimBack();
@@ -8587,7 +8945,7 @@ const releasePayloads = async () => {
         bodies: [{name: "A 1", body_id: 1, type: "Planet", subtype: "Icy body", genera: ["Bacterium"], bio: 1, geo: 0, organics: [],
                   codex: [], curiosities: [], bio_guess: [guess], value_parts: {bio_factor: 1}, mining: 0, codex_type: null, codex_geo: null}]};
       renderHere();
-      o.here = (document.querySelector('#hereRows span.unk[title^="likeliest by value"]') || {}).title;
+      o.here = (document.querySelector('#hereRows span[title^="likeliest by value"]') || {}).title;
       hereData = hd0; view = v0; render();
       let copied = null, opened = null, asked = [];
       copyText = t => { copied = t; }; openBookmark = (id, name) => { opened = [id, name]; };
@@ -8642,7 +9000,7 @@ const releasePayloads = async () => {
         apiJson = real; copyText = c0; openBookmark = b0; Object.assign(CL, cl0); CL.key = null;
       }
       return JSON.stringify(o); })()`));
-    const want = {here: "likeliest by value: Acies / Informem\nyours on bodies like this (Icy body, thin N2, 75–100 K, Inner Orion Spur): Informem 11 of 14, Acies 3 of 14",
+    const want = {here: "likeliest by value: Acies / Informem · samples 500 m apart\nyours on bodies like this (Icy body, thin N2, 75–100 K, Inner Orion Spur): Informem 11 of 14, Acies 3 of 14",
                   grid: ["🔍", false], open: "ves",
                   rows: [["", "Eol Prou LW-L c8-324", "4 b", "7.2 ly", "0.34 g", "Mulberry", "✓", "☆", "Copy [destination]"]],   // S29's target button (S31); #12's tick first
                   head: "Nearest reported: Bacterium Vesicula", foot: "143 more further away · reported to Spansh by commanders' uploads; distances from Colonia",
@@ -8738,6 +9096,58 @@ const releasePayloads = async () => {
     const good = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && good;
     console.log(good ? "OK" : "FAIL", "| nearby 🎯 |", good ? "🎯 by the row's id64, none on your own row or where auto-target cannot work; it targets without opening or copying, the tablet's sheet offers it" : JSON.stringify({got, want}), errors.slice(before));
+    await releasePayloads();
+  }
+  // a run's end redraws every 🎯 it counted down on (the author, 2026-12-13: the boxel's row said "targeting…" after the
+  // run was done, and after a co-pilot run superseded it: render redraws the boxel's list only for a new pin or records)
+  aim_end: { if (skip("aim_end")) break aim_end;
+    holdPayloads();
+    const w = dom.window, before = errors.length, realFetch = w.fetch;
+    w.fetch = (u, o) => /api\/highway\/target/.test(String(u))
+      ? Promise.resolve({ok: true, status: 200, json: async () => ({seq: 7, in: 0, system: "X", dry_run: false, kind: "next"})}) : realFetch(u, o);
+    w.eval(`(() => { window.__k = {pc: data.game_pc, at: data.autotarget, view, db: drawBoxel};
+      data.game_pc = true; data.autotarget = Object.assign({}, data.autotarget, {available: true, missing: [], test: {seq: 6, state: "done"}}); hwyRun = null;
+      view = "near"; render();
+      const other = data.systems.find(s => sysId(s) !== posId()); window.__id = other.id;
+      document.querySelector('#rows tr[data-id="' + other.id + '"] [data-aim]').click(); })()`);
+    await settle(300);
+    const lab = () => w.eval(`(() => { const b = document.querySelector('#rows tr[data-id="' + window.__id + '"] [data-aim]'); return b ? b.textContent + "|" + b.disabled : "none"; })()`);
+    const got = {};
+    // the boxel's list counted: drawn on each tick of the countdown, and again once the run is done (or superseded)
+    const ends = [];
+    for (const [k, test] of [["done", {seq: 7, state: "done", system: "X"}], ["superseded", {seq: 8, state: "counting"}]]) {
+      if (k === "superseded") { w.fetch = (u, o) => /api\/highway\/target/.test(String(u))
+        ? Promise.resolve({ok: true, status: 200, json: async () => ({seq: 7, in: 0, system: "X", dry_run: false, kind: "next"})}) : realFetch(u, o);
+        w.eval(`data.autotarget = Object.assign({}, data.autotarget, {test: {seq: 6, state: "done"}}); render();
+          document.querySelector('#rows tr[data-id="' + window.__id + '"] [data-aim]').click()`); await settle(300); }
+      got[k + "Before"] = lab();
+      w.eval(`window.__boxels = 0; drawBoxel = () => { window.__boxels++; }`);
+      w.eval(`data.autotarget = Object.assign({}, data.autotarget, {test: ${JSON.stringify(test)}}); render()`);
+      await settle(100);
+      ends.push([k, w.eval("window.__boxels") > 0, lab().endsWith("|false")]);
+      w.eval(`drawBoxel = window.__k.db`);
+    }
+    got.ends = ends;
+    // Fable round 14: a second 🎯 refused during the run (409) leaves the run going, and its end frees the first 🎯
+    w.fetch = (u, o) => /api\/highway\/target/.test(String(u))
+      ? Promise.resolve({ok: true, status: 200, json: async () => ({seq: 9, in: 0, system: "X", dry_run: false, kind: "next"})}) : realFetch(u, o);
+    w.eval(`data.autotarget = Object.assign({}, data.autotarget, {test: {seq: 6, state: "done"}}); render();
+      document.querySelector('#rows tr[data-id="' + window.__id + '"] [data-aim]').click()`);
+    await settle(300);
+    w.fetch = (u, o) => /api\/highway\/target/.test(String(u))
+      ? Promise.resolve({ok: false, status: 409, json: async () => ({error: "auto-target is already running"})}) : realFetch(u, o);
+    await w.eval(`hwyAutoStart("target", {route: "boxel", id: 1})`);
+    got.refusedKept = w.eval(`!!hwyRun && hwyRun.seq === 9 && !hwyRun.done`);
+    w.eval(`data.autotarget = Object.assign({}, data.autotarget, {test: {seq: 9, state: "done", system: "X"}}); render()`);
+    await settle(100);
+    got.refusedEnd = lab().endsWith("|false");
+    w.fetch = realFetch;
+    w.eval(`(() => { const k = window.__k; drawBoxel = k.db; data.game_pc = k.pc; data.autotarget = k.at; hwyRun = null; view = k.view; render(); })()`);
+    const want = {doneBefore: "targeting…|true", supersededBefore: "targeting…|true", ends: [["done", true, true], ["superseded", true, true]],
+                  refusedKept: true, refusedEnd: true};
+    const good = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
+    allOk = allOk && good;
+    console.log(good ? "OK" : "FAIL", "| 🎯 run's end |", good ? "a done or superseded run redraws the boxel's 🎯 and the rest" : JSON.stringify({got, want}), errors.slice(before));
     await releasePayloads();
   }
   // Nearby's Around and filters (2026-10-14, the ideas of Rainmangames' PR #8): the Around select (saved on the server:
@@ -8897,6 +9307,11 @@ const releasePayloads = async () => {
                 (document.querySelector("#here .from") || {}).title];
       const where = document.getElementById("tWhere").textContent;
       o.where = [/came|max jump/.test(where), where.includes("nearest known unvisited")];
+      // #35: a populated system's line right under the name; none at all in the black
+      const el = document.getElementById("standLn"), st = p.standing;
+      p.standing = {security: "Medium Criminal", kind: "criminal", faction: "Diamond Frogs", rep: 50, level: "Friendly"}; render();
+      o.stand = [el.hidden, el.textContent, el.previousElementSibling.id, [...el.querySelectorAll("b")].map(b => b.className).join()];
+      delete p.standing; render(); o.stand.push(el.hidden); if (st) p.standing = st;
       data.boost = 4; render();
       o.boosted = (document.querySelector("#cmdrLine .boosted") || {}).textContent;
       data.boost = null;
@@ -8908,6 +9323,7 @@ const releasePayloads = async () => {
       return JSON.stringify(o); })()`);
     const g = JSON.parse(got);
     const want = {cmdr: [true, "max jump 83.0 ly · 75.9 laden"], from: [true, "from Smojooe YC-D c12-1 (5.0 ly)"], where: [false, false],
+                  stand: [false, "Medium Criminal · Friendly with Diamond Frogs", "here", "s-bad,s-good", true],
                   boosted: "boosted ×4 → 304 ly", now: true};
     const good = JSON.stringify(g) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && good;
@@ -9075,6 +9491,7 @@ const releasePayloads = async () => {
       const box = document.getElementById("uploadsBox");
       o.buttons = [...box.querySelectorAll("[data-kcheck]")].map(b => b.dataset.kcheck + ":" + b.textContent);
       box.querySelector(".edsmacc .edsmKey").value = "0123456789abcdef0123456789abcdef01234567";
+      box.querySelector(".edsmacc .edsmKey").focus();   // Safari leaves the focus there: the answer was never drawn (#124)
       box.querySelector('.edsmacc [data-kcheck="edsm"]').click();
       o.busy = box.querySelector(".edsmacc .keycheck").textContent;
       box.querySelector('.inaraacc [data-kcheck="inara"]').click();
@@ -9095,7 +9512,7 @@ const releasePayloads = async () => {
                   cert: ["Spansh: couldn't verify spansh.co.uk's certificate (expired): check this PC's date and time; if they are right, update Outrider",
                          true, "Spansh: certificate not verified"],
                   certUp: "✗ couldn't verify eddn.edcd.io's certificate (expired): check this PC's date and time; if they are right, update Outrider",
-                  buttons: ["edsm:Check", "inara:Check"], busy: "checking…"};
+                  buttons: ["edsm:Check", "inara:Check", "eddb2:Check"], busy: "checking…"};
     const good = Object.keys(want).every(k => JSON.stringify(got[k]) === JSON.stringify(want[k])) &&
       /^✗ \d\d?:\d\d( [AP]M)? Couldn't reach EDSM: the connection was refused$/.test(got.edsm || "") &&
       /^✓ \d\d?:\d\d( [AP]M)? Inara: CMDR Sample Pilot · profile · on hold no more/.test(got.inara || "") && got.link === "https://inara.cz/elite/cmdr/1/" &&
@@ -9103,7 +9520,7 @@ const releasePayloads = async () => {
       JSON.stringify(got.posted) === JSON.stringify([["uploads/edsm/check", "Sample Pilot", "0123456789abcdef0123456789abcdef01234567", "Sample Pilot"],
                                                     ["uploads/inara/check", "Sample Pilot", "", null]]) && errors.length === before;
     allOk = allOk && good;
-    console.log(good ? "OK" : "FAIL", "| lookups down and key checks |", good ? "the Data tile says only \"Spansh unavailable\" / \"No internet connection\" (a certificate failure its words), the horizon waits, Check for EDSM and Inara keys" : JSON.stringify(got), errors.slice(before));
+    console.log(good ? "OK" : "FAIL", "| lookups down and key checks |", good ? "the Data tile says only \"Spansh unavailable\" / \"No internet connection\" (a certificate failure its words), the horizon waits, Check for EDSM, Inara and EDDB2 keys" : JSON.stringify(got), errors.slice(before));
     await releasePayloads();
   }
   // S43 / S44 (2026-10-12): a first run with no journals (the Data tile says where to set the folder and opens Settings ->
@@ -9316,6 +9733,13 @@ const releasePayloads = async () => {
     sw.__down = false;
     await until(() => /opens by itself when Outrider is ready/.test(text("readyHint")), 3000);
     got.quiet.push(/opens by itself when Outrider is ready/.test(text("readyHint")));
+    // it could not start (a damaged database): no running bar, no promise, and its words stay once it is gone (#65)
+    answers[0] = {status: 200, body: {phase: "failed", text: "ED Outrider could not start", why: "restore a backup", pct: null, since: 1}};
+    await until(() => /start Outrider again/.test(text("readyHint")), 3000);
+    got.failed = [text("text"), sw.eval(`document.getElementById("bar").classList.contains("busy")`)];
+    sw.__down = true; sw.eval("lastAnswer = Date.now() - 25000"); await sleep(1300);
+    got.failed.push(text("text"), /start Outrider again/.test(text("readyHint")));
+    sw.__down = false;
     sw.__ready = true;
     await until(() => sw.eval(`window.__reloaded || 0`), 3000);
     got.reloaded = sw.eval(`window.__reloaded || 0`);   // once: a ready answer ends the ticks
@@ -9325,7 +9749,7 @@ const releasePayloads = async () => {
                   removeAsked: [1, ["install"]], otherDevice: [false, true],
                   copied: [["cd /o && ./launch_outrider.sh --uninstall-service", "the command"]], refused: "Not here: not on macOS yet",
                   starting: ["starting · 41%", false, "Restarting… Reading your journals: March 2024, 41%"], back: [null, false], slowSystemd: true,
-                  page: ["Reading your journals: March 2024, 41%", "41%", false, 0], quiet: [true, true, true], reloaded: 1};
+                  page: ["Reading your journals: March 2024, 41%", "41%", false, 0], quiet: [true, true, true], failed: ["ED Outrider could not start", false, "ED Outrider could not start", true], reloaded: 1};
     const good = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && good;
     console.log(good ? "OK" : "FAIL", "| service and starting S70 S9 |", good ? "Start with this computer (install, remove asks, another device, refused); 503 starting is starting; the starting page reloads when ready" : JSON.stringify({got, want}), errors.slice(before));
@@ -9468,7 +9892,7 @@ const releasePayloads = async () => {
     Object.assign(got, JSON.parse(w.eval(`(() => {
       const box = document.getElementById("uploadsBox"), q = s => box.querySelector(s);
       const o = {running: [...box.querySelectorAll(".imlog .hint")].map(h => h.textContent).find(t => t.startsWith("Importing")) || "", importGone: !q('[data-imact="start"]')};
-      data.uploads.edsm.import = {progress: {state: "done", commander: "Sample Pilot", weeks: 210, weeks_done: 210, entries: 1290, finished: 0},
+      data.uploads.edsm.import = {progress: {state: "done", commander: "Sample Pilot", weeks: 210, weeks_done: 210, imported: ["Sample Pilot"], entries: 1290, finished: 0},
         counted: {visits: 1288, systems: 1100, first: "2016-03-02T10:00:00Z", last: "2019-11-30T22:00:00Z"}, stored: 1290, gap_s: 10};
       uploadsDrawn = ""; renderUploads();
       o.after = q(".imafter").textContent; o.noImport = !q('[data-imact="start"]');
@@ -9497,7 +9921,7 @@ const releasePayloads = async () => {
     const want = {offered: "Import your EDSM flight log from before your journals", running: "Importing: week 2 of 210, 340 entries so far (CMDR Sample Pilot) Stop",
                   importGone: true, after: "1,288 visits from EDSM, 2016-03-02 to 2019-11-30 (1,100 systems) · Remove them", noImport: true,
                   afterRemove: [true, true], hist: [true, "12", "", true], pop: true,
-                  posted: [["start", "Sample Pilot"], ["remove", "Sample Pilot"]], asks: ["Forget every visit imported fr"]};
+                  posted: [["start", "Sample Pilot"], ["remove", ""]], asks: ["Forget every visit imported fr"]};
     const good = Object.keys(want).every(k => JSON.stringify(got[k]) === JSON.stringify(want[k])) && errors.length === before;
     allOk = allOk && good;
     console.log(good ? "OK" : "FAIL", "| EDSM flight log import |", good ? "Import, its week and Stop, the visits from EDSM and Remove them, History's from EDSM, the Map's hover" : JSON.stringify(got), errors.slice(before));
@@ -10368,6 +10792,7 @@ const releasePayloads = async () => {
     got.moved = pick("jump", "fsd_charge", {system: "X"}, "Jumping.");
     w.eval(`data.crew.rows = {}; data.crew.members.navigator.name = " mira "`);   // #25: one person in two roles
     got.sameName = pick("jump", "fsd_charge", {system: "X"}, "Jumping.");   // the Navigator, also Mira: not "Ask Mira"
+    got.labSame = w.eval(`(l => l && l.text)(labLine("fsd_charge", "business", {crew: "only"}))`);   // nor in the audition
     w.eval(`data.crew.members.navigator.name = null`);
     got.xoFor = pick(null, "speech_on", {}, "On.");   // the XO's own line: never {xo}
     // the voice lab: as the alerts (none with the crew off), "only" with made-up names, and the audition
@@ -10401,7 +10826,7 @@ const releasePayloads = async () => {
       on: [["Tank full.", "The Navigator can plot."], ["Jumping. Ask the Engineer about the drive."], ["Known. 4 bodies. The Engineer agrees."]],
       named: [["Jumping. Ask Mira about the drive."], ["Known. 4 bodies. Mira agrees."]],
       moved: ["Jumping."],
-      sameName: ["Jumping."],
+      sameName: ["Jumping."], labSame: null,
       xoFor: ["On."],
       lab: ["Jumping. Ask the Engineer about the drive.", "Jumping. Ask Mira about the drive.", null, "The Navigator can plot."],
       audition: [[["fsd_charge", "business", "Jumping. Ask Mira about the drive."]], [["Audition done", false]]],
@@ -10729,12 +11154,13 @@ const releasePayloads = async () => {
     holdPayloads();
     const w = dom.window, d = w.document, before = errors.length, got = {}, asked = [];
     w.__cmAsked = asked;
-    w.eval(`window.__cmKeep = {api: apiJson, cm: data.commander, car: data.carrier, ver: data.commander_version, mat: data.materials, view};
+    w.eval(`window.__cmKeep = {api: apiJson, cm: data.commander, car: data.carrier, ver: data.commander_version, mat: data.materials, uns: data.unsold, view};
       const soon = new Date(Date.now() + 1200e3 + 10e3).toISOString().slice(0, 19) + "Z";
       data.commander = {name: "Tester", credits: 1300000000, credits_login: 1234567890, earned: 65432110, login_ts: "2026-10-12T08:00:00Z", loan: 0, ranks: {}};
       data.carrier = {name: "SAMPLE CARRIER", callsign: "X1X-X1X", fuel: 800, decommission: null,
                       finance: {balance: 250000000, reserve: 0, available: 250000000, weeks: 12.5, warn: false, ts: "2026-10-12T08:00:07Z"}};
-      data.commander_version = 7; data.materials = Object.assign({}, data.materials, {version: 3});
+      data.unsold = Object.assign({}, data.unsold, {error: null, carto: Object.assign({}, (data.unsold || {}).carto, {estimated_payout: 160e6})});
+       data.commander_version = 7; data.materials = Object.assign({}, data.materials, {version: 3});
       apiJson = async (u, o) => {
         const s = String(u);
         if (!s.startsWith("api/commander/")) return __cmKeep.api(u, o);
@@ -10744,7 +11170,7 @@ const releasePayloads = async () => {
             power: {name: "Aisling Duval", rank: "<b>3</b>", merits: 4500},
             ranks: [{key: "Exobiologist", title: "Exobiology", rank: 7, name: "Geneticist", progress: 64, next: "Elite", to_next: 1594440000, uncertain: false, earned_by: "exobiology data sold"},
                     {key: "Combat", title: "Combat", rank: 4, name: "Expert", progress: 0, next: "Master", to_next: null, earned_by: null},
-                    {key: "Explore", title: "Exploration", rank: 11, name: "Elite III", progress: 10, next: "Elite IV", to_next: 4000000000, uncertain: true, earned_by: "x"},
+                    {key: "Explore", title: "Exploration", rank: 11, name: "Elite III", progress: 10, next: "Elite IV", to_next: 4000000000, basis: "guess", uncertain: true, earned_by: "x"},
                     {key: "Federation", title: "Federal Navy", rank: 14, name: "Admiral", progress: null, next: null, to_next: null, earned_by: null}],
             reputation: {Federation: -40, Empire: 76.5}, assets: {wealth: 9000000000, ships: 2, fleet: 250000000, modules: 5139353},
             fleet: [{id: 7, type: "krait_light", name: "Sample Ship", current: true, value: 100000000, hot: true,
@@ -10908,7 +11334,7 @@ const releasePayloads = async () => {
       await tab("profile"); await settle(3000);
       got.real = [text(body().querySelector(".hwyttl")).replace(/ as of .*/, ""), !!body().querySelector(".cmranks"), text(d.getElementById("cmdrStatus"))];
     } finally {
-      w.eval(`apiJson = __cmKeep.api; Object.assign(data, {commander: __cmKeep.cm, carrier: __cmKeep.car, commander_version: __cmKeep.ver, materials: __cmKeep.mat});
+      w.eval(`apiJson = __cmKeep.api; Object.assign(data, {commander: __cmKeep.cm, carrier: __cmKeep.car, commander_version: __cmKeep.ver, materials: __cmKeep.mat, unsold: __cmKeep.uns});
         CM.data = {}; CM.key = {}; CM.q = ""; CM.craft = false; CM.tab = "profile"; store.set("cmdrTab", "profile");
         document.getElementById("cmFilter").value = ""; document.getElementById("cmCraft").checked = false;`);
       d.querySelector('[data-view="overview"]').click();
@@ -10918,7 +11344,7 @@ const releasePayloads = async () => {
       shown: [false, ["CMDR*", "Inventory", "[engineer]Engineeringtrue", "[mission]Missionstrue", "Sessions", "Earnings"], true, true],
       profile: ["CMDR Tester · Sample Wing · pledged to Aisling Duval, rank NaN, 4,500 merits as of 2026-10-12 08:00",
                 ["Exobiology | Geneticist | 64% | next: Elite in about 1.59B cr", "Combat | Expert | 0% | next: Master",
-                 "Exploration | Elite III | 10% | next: Elite IV in about 4.00B cr (uncertain)", "Federal Navy | Admiral |  | the top",
+                 "Exploration | Elite III | 10% | next: Elite IV in about 4.00B cr (uncertain) · aboard 160.0M (120.0M 🚢)", "Federal Navy | Admiral |  | the top",
                  "Sample Ship Krait Phantom ⚖\uFE0E EDSY ↗ Coriolis ↗ | you fly it | 100.0M cr", "Anaconda no build | Colonia | 150.0M cr"],
                 ["Credits≈ 1.30B cr", "Net worth9.00B cr", "Fleet250.0M cr · 2 ships", "Stored modules5.1M cr", "Carrier balance250.0M cr",
                  "Time played2,000 h", "Distance jumped987,654 ly", "Spent on ships500.0M cr", "Systems visited12,345"],
@@ -10956,10 +11382,10 @@ const releasePayloads = async () => {
                  "Massacre wing redirected | Sol Workers | Sol · Old Port | Bad Lot 12 | 9.0M cr | no limit",
                  "Courier | Sol Workers | Sol |  | 100k cr | expired"], 2],
       sessions: [["2026-10-12 08:00 | Aside, Federal Corvette | 3 | Anaconda 2 | 400k cr | 60k cr | NaN | 30 min | 1",
-                  "2026-10-12 11:00 | Type-9 Heavy | Mine Sys 4 B Ring +1 | 6 t + 3 t SRV | Platinum 5, Osmium 1 · SRV: Gold 3 | 12 | 2 High 1, Low 1 · 1 core | 1 / 1 | 30 min | 1.5M cr"],
+                  "2026-10-12 11:00 | Type-9 Heavy | Mine Sys 4 B Ring +1 | 6 t + 3 t SRV | Platinum 5, Osmium 1 · SRV: Gold 3 | 12 | 2 · 1 core | 1 / 1 | 30 min | 1.5M cr"],
                  ["Sessions1", "Kills3", "Bounties400k cr", "Combat bonds60k cr", "Deaths1", "Sessions1", "Refined6 t", "SRV refined3 t", "Asteroids prospected2", "Sold1.5M cr"],
                  ["Combat your sessions of the last 30 days, 40 at most", "Mining your sessions of the last 30 days, 40 at most",
-                  "Hotspots · every ring you mined, by hotspot: hit rate by the call-out's minerals and thresholds (Settings → Mining)"]],
+                  "Hotspots · every ring you mined, by hotspot, rated by its own mineral; hits by the call-out's minerals and thresholds (Settings → Mining)"]],
       unchanged: 0, matOther: 0,
       moved: ["api/commander/sessions"],
       after: ["api/commander/sessions", "api/commander/missions", "api/commander/missions"],
@@ -11353,6 +11779,36 @@ const releasePayloads = async () => {
     console.log(goodPV ? "OK" : "FAIL", "| pins anywhere |", bad.length ? `failed ${bad.join(", ")}: ${JSON.stringify(Object.fromEntries(bad.map(k => [k, got[k]])))}`
       : "a pin changed in any system asks for the list again; Here redraws when this system's counts change", errors.slice(before));
   }
+  // Fable round 14: Here's "small" marks follow the bio levels; their handlers call render() only, and render() redrew
+  // Here for a new context, target or plan alone, so Here kept the old marks until the next scan
+  here_levels: { if (skip("here_levels")) break here_levels;
+    holdPayloads();
+    const w = dom.window, before = errors.length, got = {};
+    w.eval(`window.__hl = {rh: renderHere, lh: loadHere, hd: hereData, v: view, cx: codexNewCounts()};
+      window.__calls = []; renderHere = () => { __calls.push("here"); lastHereCtx = hereCtx(); lastHereDest = hereDestKey();
+        lastHerePlan = herePlanKey(); lastHereLevels = hereLevelsKey(); };
+      loadHere = () => {}; hereData = hereData || {id64: 0}; view = "here"; renderHere(); __calls.splice(0);`);
+    const calls = () => JSON.parse(w.eval(`JSON.stringify(__calls.splice(0))`));
+    try {
+      w.eval(`render()`);
+      got.same = calls();
+      w.eval(`codexNewEl.checked = !codexNewEl.checked; codexNewEl.dispatchEvent(new Event("change"))`);
+      got.codex = calls();
+      w.eval(`render()`);
+      got.again = calls();
+    } finally {
+      w.eval(`const k = window.__hl; renderHere = k.rh; loadHere = k.lh; hereData = k.hd; view = k.v;
+        if (codexNewCounts() !== k.cx) { codexNewEl.checked = k.cx; codexNewEl.dispatchEvent(new Event("change")); }
+        delete window.__hl; delete window.__calls;`);
+      await releasePayloads();
+    }
+    const want = {same: [], codex: ["here"], again: []};
+    const bad = Object.keys(want).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k]));
+    const goodHL = !bad.length && errors.length === before;
+    allOk = allOk && goodHL;
+    console.log(goodHL ? "OK" : "FAIL", "| here levels |", bad.length ? `failed ${bad.join(", ")}: ${JSON.stringify(Object.fromEntries(bad.map(k => [k, got[k]])))}`
+      : "Here redraws when Codex finds count changes, and only then", errors.slice(before));
+  }
   // Surface pins (#16): the coordinates read in every common layout; the spoken words; the active pin's line; the map's
   // pins and the legend (tap one to go there, 📍 on a site pins it); a body panel's Pins (what it reads as, Add); the 📍
   // on a body with pins; Bookmarks' list; the Navigator's line; the status report leads with it
@@ -11542,7 +11998,7 @@ const releasePayloads = async () => {
       got.arrival = w.eval("carrierTripArrivalWords()");
       // a booked jump: its countdown on the same line
       w.eval(`data.carrier.planned = {system: "Far End", departure: new Date(Date.now() + 600e3).toISOString()}; renderCarrier()`);
-      got.departs = /Leg 3\/3 → Far End 📋 · departs (9:5\d|10:00)/.test(tile());
+      got.departs = /Leg 3\/3 → Far End 📋 · (locked in · )?departs (9:5\d|10:00)/.test(tile());   // the last 10 minutes: locked in
       // off the trip: said so, with re-plot from here; ✕ ends it
       w.eval(`data.carrier.planned = null; data.carrier_trip.trip = Object.assign({}, data.carrier_trip.trip, {off: {system: "Elsewhere"}}); renderCarrier()`);
       got.off = [/off the trip at Elsewhere/.test(tile()), w.eval("carrierTripArrivalWords()")];
@@ -11564,7 +12020,7 @@ const releasePayloads = async () => {
       d.getElementById("fcToMe").click();
       d.getElementById("fcViaBtn").click();
       d.getElementById("fcVia").value = "Jaques";
-      d.getElementById("fcFuel").value = "500";
+      d.getElementById("fcFuel").value = "500"; d.getElementById("fcFuel").dispatchEvent(new w.Event("input", {bubbles: true}));
       d.getElementById("hwyForm").dispatchEvent(new w.Event("submit", {bubbles: true, cancelable: true}));
       await sleep(30);
       got.submit = posts.splice(0);
@@ -11572,7 +12028,7 @@ const releasePayloads = async () => {
       w.fetch = realFetch;
       w.eval(`const k = window.__ft; Object.assign(data, {carrier: k.carrier, carrier_trip: k.trip, position: k.pos}); speak = k.speak;
         [speechOn, isSpeaker] = k.flags; hushState = k.hush; carrierReadySaid = k.said; captions.length = 0; captions.push(...k.caps);
-        ["fcFuel", "fcHold", "fcUsed", "fcVia", "hwyTo"].forEach(id => { document.getElementById(id).value = ""; });
+        ["fcFuel", "fcHold", "fcUsed", "fcVia", "hwyTo"].forEach(id => { const e = document.getElementById(id); e.value = ""; e.dataset.typed = ""; });
         const r = hForm.querySelector('[name=hwyPlotter][value="' + k.plotter + '"]'); r.checked = true; r.dispatchEvent(new Event("change", {bubbles: true}));
         renderCarrier(); delete window.__ft; delete window.__spoken;`);
       await releasePayloads();
@@ -11753,7 +12209,18 @@ const releasePayloads = async () => {
       const hcard = new w.DOMParser().parseFromString(w.eval(`bodyPopHtml({...__hb, type: "Planet", subtype: "Class I gas giant"}, null, "9")`), "text/html");
       got.hCard = [...hcard.querySelectorAll(".hs.mrec")].map(x => x.textContent);
       const ht = new w.DOMParser().parseFromString(w.eval(`hotspotsHtml(MINING.d)`), "text/html");
-      got.hTable = [...ht.querySelectorAll("#cmHotspots tbody tr")].map(tr => [...tr.children].slice(1, 6).map(td => td.textContent.trim()));
+      got.hTable = [...ht.querySelectorAll("#cmHotspots tbody tr")].map(tr => [1, 5, 6, 7, 9].map(i => tr.children[i].textContent.trim()));
+      got.hHitsTitle = ht.querySelector("#cmHotspots tbody tr").children[5].title;
+      // 2026-12-25: the figures of its own mineral on a Search hit (a mined hotspot only) and in the body panel; Now's 1 | 2
+      got.hSearch = w.eval(`(() => { const keep = MINING.d, was = [window.fetch, data]; const g = {...MINING.d.hotspots[0], ring_full: "Sys 4 B Ring", mineral: "alexandrite", trips: [{start: "S", rocks: [40, 0]}]};
+        MINING.d = {...MINING.d, hotspots: [g], spots: {}};
+        const box = document.createElement("div"), hit = (ring, minerals, sys = "9") => { box.innerHTML = hitHtml({t: "4 B Ring (Icy): Alexandrite 5", body: "4", ring, minerals}, sys); return (box.querySelector(".hotrec") || {}).textContent || ""; };
+        const out = [hit("4 B Ring", ["alexandrite"]), hit("4 B Ring", ["painite"]), hit("4 A Ring", ["alexandrite"]), hit("4 B Ring", ["alexandrite"], "8")];
+        const ml = {start: "S2", system: "9", hotspot: "platinum", hotspot_name: "Platinum", spots: 2, spot: 1, spot_notes: {2: "far side"}, text: "⛏ 4 B Ring · Platinum 1"};
+        box.innerHTML = spotPickHtml(ml); out.push([...box.querySelectorAll("button")].map(b => b.textContent + (b.classList.contains("on") ? "*" : "")).join(), /far side/.test(box.querySelectorAll("button")[1].title), spotPickHtml({...ml, spots: 1}));
+        const sent = []; window.fetch = (u, o) => { sent.push([String(u), JSON.parse(o.body)]); return Promise.reject(new Error("offline")); };
+        data = {...data, mining_live: ml}; document.body.appendChild(box); [...box.querySelectorAll("button")].forEach(b => b.click()); box.remove();
+        window.fetch = was[0]; data = was[1]; MINING.d = keep; return JSON.stringify([out, sent]); })()`);
       w.eval("delete window.__hb");
       // the review's #9: dropping at that hotspot says your record there, without the stint just opened (whether MINING.d
       // has caught up with it or not); a hotspot never mined says nothing; Now's line adds this stint's hits
@@ -11856,6 +12323,9 @@ const releasePayloads = async () => {
              ["nothing", [], [[100, "price", false], [10000, "near", true]]],
              ["ownHere", [["Your carrier, here in the system: somewhere to unload.", "limpets"]], [[100, "price", false], [10000, "near", true]]]],
       sellLeft: [],
+      hHitsTitle: "1 of 2 rocks were hits: they met your call-out in Settings → Mining. Rocks already mined are not counted.",
+      hSearch: JSON.stringify([["yours, Alexandrite: 20 % per rock", "", "", "", "1*,2", true, ""],
+        [["api/mining/hotspots", {action: "trip", system: "9", start: "S2", hotspot: "platinum", spot: null}], ["api/mining/hotspots", {action: "trip", system: "9", start: "S2", hotspot: "platinum", spot: 2}]]]),
       hTable: [["2", "50 %", "40 Digger", "6.0M*", "80 t"], ["1", "", "", "", "0 t"]],
       ringCell: ["1🗺/3", "2 rings, 1 mapped (🗺), 3 hotspots · Pristine reserves\nA Ring · Metallic: Platinum 2, Painite 1\nB Ring · Icy: not mapped", "",
                  '2<div class="sub2 unk">1🗺/3</div>', "2🗺/3", "2", ""],
@@ -12132,12 +12602,22 @@ const releasePayloads = async () => {
               sightNearHtml(null), notable({sights: ["Lyceum"], notable: {}}).includes("📜")]; })()`);
     want.sights = ["📜 Lyceum", "https://edastro.com/gec/view/1", "Sights and Scenery", true, true, "", true];
     // the surface map's grid (2026-10-25): 24 rim ticks, the crosshair, quarter rings; E S W turned with the heading
-    got.grid = w.eval(`(() => { const calls = {lineTo: 0, arc: 0, text: []};
-      const g = {save() {}, restore() {}, setLineDash() {}, beginPath() {}, stroke() {}, moveTo() {},
-                 lineTo() { calls.lineTo++; }, arc() { calls.arc++; }, fillText(t, x, y) { calls.text.push([t, Math.round(x), Math.round(y)]); }};
+    got.grid = w.eval(`(() => { const calls = {lineTo: 0, arc: 0, text: [], spokes: []}; let from = null;
+      const g = {save() {}, restore() {}, setLineDash() {}, beginPath() {}, stroke() {}, moveTo(x, y) { from = [x, y]; },
+                 lineTo(x, y) { calls.lineTo++; if (from[0] === 200 && from[1] === 200) calls.spokes.push([g.globalAlpha, Math.round(x), Math.round(y)]); },
+                 arc() { calls.arc++; }, fillText(t, x, y) { calls.text.push([t, Math.round(x), Math.round(y)]); }};
       surfaceGrid(g, {c: 200, rimR: 186, north: -Math.PI / 2, S: 400}, surfColours(), false);   // heading east: north on the left
-      return [calls.lineTo, calls.arc, calls.text]; })()`);
-    want.grid = [26, 2, [["E", 200, 36], ["S", 364, 200], ["W", 200, 364]]];   // heading east: east is up, west down
+      const wide = calls.text, spokes = calls.spokes; calls.text = [];
+      surfaceGrid(g, {c: 94, rimR: SURF_DEG_MIN_R - 1, north: 0, S: 188}, surfColours(), false);   // too narrow for the degrees
+      return [calls.lineTo, calls.arc, wide, calls.text.map(t => t[0]), spokes]; })()`);
+    // heading east: east is up, west down; the degrees every 30° between the letters (2026-12-13), 30 up and left of the
+    // top as on the HUD's compass
+    want.grid = [64, 4, [["E", 200, 36], ["S", 364, 200], ["W", 200, 364], ["30", 58, 118], ["60", 118, 58], ["120", 282, 58],
+                         ["150", 342, 118], ["210", 342, 282], ["240", 282, 342], ["300", 118, 342], ["330", 58, 282]], ["E", "S", "W"],
+                 // the spokes from you (2026-12-13), turned with the map: fainter to the 45° marks (NE up left, SE up right
+                 // ...), then N E S W (N left, E up), each to its tick's inner end
+                 [[0.18, 73, 73], [0.18, 327, 73], [0.18, 327, 327], [0.18, 73, 327],
+                  [0.4, 25, 200], [0.4, 200, 25], [0.4, 375, 200], [0.4, 200, 375]]];
     // Screenshots (2026-10-25): the section's status line, the medium/small ticks filling their sizes, Here's 📷
     got.shots = w.eval(`(() => { const k = data.screenshots;
       data.screenshots = {on: false, why: "off (Settings -> Screenshots)", pictures: "/p", folder: "/p/Converted", queued: 0,
@@ -12324,13 +12804,161 @@ const releasePayloads = async () => {
       const sec = [...card.querySelectorAll(".sec")].find(x => /geological signals/.test(x.textContent));
       const out = [sec ? [...sec.childNodes].map(n => n.textContent).join(" ").replace(/\\s+/g, " ").trim() : null, geoCandidatesHtml({...b, geo: 0}, "Inner Orion Spur"),
                    geoCandidatesHtml({...b, codex_geo: null}, "Inner Orion Spur")];
+      // the details panel's note when none is new (the author, 2026-12-13): this region, no region, one kind, none
+      // on the body card, and nothing claimed when your codex has no body types to compare with
+      const txt = h => { const e = document.createElement("div"); e.innerHTML = h; return e.textContent.replace(/\\s+/g, " ").trim(); };
+      const old = {...b, codex_geo: [b.codex_geo[0], b.codex_geo[2]]};
+      data.codex_types = {"Inner Orion Spur": [1400102, 1400402]};
+      out.push(txt(geoCandidatesHtml(old, "Inner Orion Spur", true)), txt(geoCandidatesHtml(old, null, true)),
+               txt(geoCandidatesHtml({...b, codex_geo: [b.codex_geo[0]]}, "Inner Orion Spur", true)),
+               txt(geoCandidatesHtml(old, "Inner Orion Spur")), txt(geoCandidatesHtml(b, "Inner Orion Spur", true)).includes("in your codex in"));
+      data.codex_types = {};
+      out.push(txt(geoCandidatesHtml(old, "Inner Orion Spur", true)));
       data.codex_types = saved;
       return JSON.stringify(out); })()`));
     const want = ["3 geological signals from its major rocky magma, one of: Sulphur Dioxide Fumarole · Silicate Magma Lava Spout ✪ · Sulphur Dioxide Gas Vent ✦ " +
-                  "✪ new to your codex anywhere, ✦ new in this region: logged when you scan one on the surface. The DSS map shows where the signals are.", "", ""];
+                  "✪ new to your codex anywhere, ✦ new in this region: logged when you scan one on the surface. The DSS map shows where the signals are.", "", "",
+                  "from its major rocky magma, one of: Sulphur Dioxide Fumarole · Sulphur Dioxide Gas Vent (all in your codex in this region)",
+                  "from its major rocky magma, one of: Sulphur Dioxide Fumarole · Sulphur Dioxide Gas Vent (all in your codex somewhere; the region is checked only in your own system)",
+                  "from its major rocky magma: Sulphur Dioxide Fumarole (already in your codex in this region)",
+                  "from its major rocky magma, one of: Sulphur Dioxide Fumarole · Sulphur Dioxide Gas Vent", false,
+                  "from its major rocky magma, one of: Sulphur Dioxide Fumarole · Sulphur Dioxide Gas Vent"];
     const okG = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && okG;
     console.log(okG ? "OK" : "FAIL", "| geology kinds |", okG ? "the body card names the kinds its volcanism allows, new ones marked, how to log one" : JSON.stringify(got), errors.slice(before));
+  }
+  // What each mass code holds (the author, 2026-12-13): Boxels nearby's folded table of players' scans, items down and
+  // codes across, bold at the lift or more, dim at half or less, your own share in a cell's title; folded by default,
+  // kept folded or open over a redraw; your line counts high metal content; each code's line in the fold above the
+  // table (the headings short); shown on its own with no boxel nearby
+  boxel_table: { if (skip("boxel_table")) break boxel_table;
+    const w = dom.window, before = errors.length;
+    const got = JSON.parse(w.eval(`(() => {
+      const saved = [boxelData, boxelNear, store.get("bxTabOpen", null)], pane = document.getElementById("boxelPane"), hid = pane.hidden;
+      store.set("bxTabOpen", false);
+      const vals = (elw, hmc, bs) => ({bio: 30, bio_signals: bs, elw, hmc});
+      const table = {items: [["elw", "Earth-like world", false], ["hmc", "High metal content", false], ["bio_signals", "Bio signals a system", true]],
+                     period: "June to December 2026", lift: 1.3, all: {systems: 300, values: vals(0.77, 40.61, 1.31)},
+                     codes: {c: {systems: 100, main: [["K", 74]], line: "biology in 32%", values: vals(0.88, 46.82, 1.48)},
+                             d: {systems: 200, main: [["F", 38], ["neutron stars", 22]], line: "more Earth-likes 1.8×", values: vals(1.38, 53.98, 1.69)},
+                             h: {systems: 6, main: [["Wolf-Rayets", 38]], line: "nothing above average", values: vals(0, 8, 0.31)}}};
+      boxelData = null;
+      boxelNear = {boxels: [{mc: "d", label: "Bx AB-C d1", prefix: "Bx AB-C d1-", distance: 5, visited: 0}], table,
+                   codes: {d: {size: 160, kind: "main star F 38%", yours: {systems: 4, bio: 2, elw: 1, ww: 0, hmc: 3, terraformable: 0, has: {elw: 1, hmc: 2}}}}};
+      pane.hidden = false; drawBoxel();
+      const det = pane.querySelector(".bxtab"), folded = !det.open;
+      const rows = [...det.querySelectorAll("tbody tr")].map(tr => [...tr.children].map(td => td.textContent));
+      const cell = (r, i) => det.querySelectorAll("tbody tr")[r].children[i];
+      const marks = [cell(1, 2).className, cell(1, 3).className, cell(2, 2).className, cell(1, 1).className];
+      const title = cell(1, 2).title, head = pane.querySelector(".bxnear h4").textContent;
+      det.open = true; det.dispatchEvent(new Event("toggle")); drawBoxel();
+      const open = pane.querySelector(".bxtab").open;
+      const lines = [...pane.querySelectorAll(".bxtab .bxlines li")].map(li => li.textContent);
+      boxelNear = {boxels: [], finished: [], codes: {}, table}; drawBoxel();   // no boxel nearby: the table still, on its own
+      const alone = [!!pane.querySelector(".bxnear"), !!pane.querySelector(".bxtab .bxtable")];
+      [boxelData, boxelNear] = saved; store.set("bxTabOpen", saved[2]); drawBoxel(); pane.hidden = hid;
+      return JSON.stringify([folded, rows, marks, title, head, open, lines, alone]); })()`));
+    const want = [true,
+      [["Main star", "K 74%", "F 38%NS 22%", "WR 38%", ""], ["Earth-like world", "0.9", "1.4", "·", "0.8"],
+       ["High metal content", "47", "54", "8.0", "41"], ["Bio signals a system", "1.5", "1.7", "0.3", "1.3"], ["Systems measured", "100", "200", "6", "300"]],
+      ["num bxhi", "num bxlo", "num bxhi", "num"],
+      "d: Earth-like world in 1.38% of systems, 1.8× the average (0.8%); yours: 25% of your 4",
+      "d · 160 ly cubes · main star F 38% · from your 4 d systems: 50% with biology, 1 Earth-like, 3 high metal content", true,
+      ["c · biology in 32%", "d · more Earth-likes 1.8×", "h · nothing above average"], [false, true]];
+    const okT = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
+    allOk = allOk && okT;
+    console.log(okT ? "OK" : "FAIL", "| boxel table |", okT ? "folded table of each mass code, marks, your share, HMC in your line, open kept" : JSON.stringify(got), errors.slice(before));
+  }
+  // the overlay for a stream (issue #32): /obs draws api/overlay's panels as the overlay window does, at the source's size
+  obs_page: { if (skip("obs_page")) break obs_page;
+    const before = errors.length, html = await (await fetch(base + "obs")).text();
+    const panelA = {id: "system", w: 200, h: 100, style: "rounded", bg: "#CC101418", frame: "#FF4A90E2", items: [
+      {t: "text", x: 10, y: 10, s: "A <b>&", c: "#ffffff", size: "large", bold: true},
+      {t: "text", x: 190, y: 30, s: "R", c: "#ff0000", align: "right"},
+      {t: "runs", x: 100, y: 50, align: "center", runs: [["   ? ", "#888888", "small", false], ["Bacterium", "#ffffff", "normal", true]]},
+      {t: "rect", x: 1, y: 2, w: 3, h: 4, c: "#00ff00", lw: 2, f: "#80000000"}, {t: "circle", x: 5, y: 5, r: 2, c: "#00ff00"},
+      {t: "line", pts: [[0, 0], [5, 5]], c: "#00ff00"},
+      {t: "marker", kind: "dot", x: 1, y: 1, c: "#ff0000"}, {t: "marker", kind: "cross", x: 1, y: 1, r: 3, c: "#ff0000"},
+      {t: "marker", kind: "diamond", x: 1, y: 1, c: "#ff0000"}, {t: "marker", x: 1, y: 1, rot: 90, c: "#ff0000"}]};
+    const data = {version: "v1", panel_scale: 50, panels: [panelA,
+        {id: "radar", w: 100, h: 100, style: "lcars", bg: "#ff000000", frame: "#ff333333", accent: "#ffffaa00", items: []},
+        {id: "strip", w: 50, h: 20, style: "chamfer", bg: "#ff000000", frame: "#ff333333", items: []},
+        {id: "alerts", w: 10, h: 10, style: "double", bg: "#ff000000", frame: "#ff333333", items: []}],
+      layout: {system: {corner: "se", x: 0.02, y: 0.1, scale: 1, bg: 0.65, alpha: 0.9},
+               radar: {corner: "n", x: 0, y: 0.005, scale: 1, bg: 0.5, alpha: 1},
+               strip: {corner: "nw", x: 0.02, y: 0.1, scale: 1, bg: 0, alpha: 1}}};
+    const asked = [];
+    const ow = new JSDOM(html, {url: base + "obs", runScripts: "dangerously", pretendToBeVisual: true,
+      beforeParse(x) {
+        x.__answer = data;
+        x.fetch = u => { asked.push(String(u));
+          if (x.__answer instanceof Error) return Promise.reject(x.__answer);
+          if (x.__answer === 401) return Promise.resolve({ok: false, status: 401, json: async () => ({error: "signin_required"})});
+          return Promise.resolve({ok: true, status: 200, json: async () => x.__answer}); };
+        x.addEventListener("error", e => errors.push("obs page: " + e.message));
+      }}).window;
+    await sleep(100);
+    const got = JSON.parse(ow.eval(`(() => {
+      clearInterval(obsTimer);
+      const svg = document.getElementById("ov"), gs = [...svg.querySelectorAll("g[data-panel]")];
+      const tf = gs.map(g => [g.dataset.panel, g.getAttribute("transform"), g.getAttribute("opacity")]);
+      const a = gs[0], texts = [...a.querySelectorAll(":scope > text")];
+      const t0 = texts[0], t1 = texts[1], t2 = texts[2];
+      const frames = gs.map(g => [...g.children].filter(c => !["text"].includes(c.tagName) && g !== gs[0]).map(c => c.tagName).join(","));
+      return JSON.stringify({tf, inline: !document.querySelector("script[src]"),
+        frameA: [a.children[0].tagName, a.children[0].getAttribute("fill"), a.children[0].getAttribute("rx")],
+        t0: [t0.textContent, t0.getAttribute("font-size"), t0.getAttribute("font-weight"), t0.getAttribute("y"), svg.innerHTML.includes("A &lt;b&gt;&amp;")],
+        t1: t1.getAttribute("text-anchor"), t2: [t2.getAttribute("text-anchor"), t2.getAttribute("y"), t2.textContent,
+          [...t2.querySelectorAll("tspan")].map(s => s.getAttribute("font-size") + (s.getAttribute("font-weight") || ""))],
+        shapes: [...a.children].slice(4).map(c => c.tagName).join(","),
+        rect: [a.querySelector(":scope > rect:not(:first-child)").getAttribute("fill"), a.querySelector(":scope > rect:not(:first-child)").getAttribute("stroke-width")],
+        frames}); })()`));
+    // an unchanged answer draws nothing again; no answer for 5 s clears the panels; an answer after that reloads the page
+    ow.eval(`document.getElementById("ov").setAttribute("data-mark", "1")`);
+    ow.__answer = {same: true, version: "v1"};
+    await ow.eval("obsPoll()");
+    const sameKept = ow.eval(`document.getElementById("ov").getAttribute("data-mark") === "1" && document.querySelectorAll("#ov g").length === 4`);
+    // a browser tab's note (the author, 2026-12-17): hidden while panels are drawn, its words by why nothing is drawn,
+    // never inside OBS (window.obsstudio)
+    const hint = () => ow.eval(`(h => h.hidden ? null : h.textContent.replace(/^.*shows it white\\./, ""))(document.getElementById("hint"))`);
+    const hints = [hint()];
+    const since = asked[asked.length - 1];
+    ow.__answer = new Error("down");
+    await ow.eval("obsPoll()");
+    const keptBriefly = ow.eval(`document.querySelectorAll("#ov g").length`);
+    ow.eval("obsFailedAt = Date.now() - 6000; window.__reloads = 0; obsReload = () => { window.__reloads++; }");
+    await ow.eval("obsPoll()");
+    const cleared = ow.eval(`document.getElementById("ov").innerHTML`);
+    hints.push(hint());
+    ow.__answer = data;
+    await ow.eval("obsPoll()");
+    const reloaded = ow.eval("window.__reloads");
+    // signed out: the page again (to Outrider's sign-in), not a wait for an answer that never comes
+    ow.__answer = 401;
+    await ow.eval("obsPoll()");
+    const signin = ow.eval("window.__reloads") - reloaded;
+    ow.eval(`obsFailedAt = null; obsData = {enabled: false, panels: []}; obsDraw()`); hints.push(hint());
+    ow.eval(`obsData = {enabled: true, panels: []}; obsDraw()`); hints.push(hint());
+    ow.eval(`window.obsstudio = {pluginVersion: "2.24"}; obsDraw()`); hints.push(hint());
+    ow.close();
+    got.after = [sameKept, since, keptBriefly, cleared, reloaded, signin];
+    got.hints = hints;
+    const want = {
+      tf: [["system", "translate(853.52,616.2) scale(0.75)", "0.9"], ["radar", "translate(492,3.84) scale(0.4)", "1"],
+           ["strip", "translate(20.48,76.8) scale(0.4)", "1"], ["alerts", "translate(20.48,122.88) scale(0.4)", "1"]],
+      inline: true, frameA: ["rect", "rgba(16,20,24,0.522)", "6"],
+      t0: ["A <b>&", "19", "bold", "27.67", true], t1: "end",
+      t2: ["middle", "63.95", "   ? Bacterium", ["12", "15bold"]],
+      shapes: "rect,circle,polyline,circle,path,polygon,path", rect: ["rgba(0,0,0,0.502)", "2"],
+      frames: ["", "rect,rect,rect", "", "rect,rect"],
+      after: [true, "/api/overlay?since=v1", 4, "", 1, 1],
+      hints: [null, "Outrider is not answering: the panels come back when it does.",
+              "The in-game overlay is off: switch it on in Outrider's Settings → In-game overlay.",
+              "Nothing to draw now: the panels appear while the game is running. Show test panels (Settings → In-game overlay) shows them now.",
+              null]};
+    const okO = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
+    allOk = allOk && okO;
+    console.log(okO ? "OK" : "FAIL", "| obs page #32 |", okO ? "panels placed and scaled as the window does, every item and frame, same kept, cleared, reload after a restart and when signed out, a browser tab's note" : JSON.stringify(got), errors.slice(before));
   }
   // 🎯 on a Search result (the author, 2026-10-19): where auto-target can work, never on the system you are in
   search_target: { if (skip("search_target")) break search_target;
@@ -13024,6 +13652,36 @@ const releasePayloads = async () => {
     const good = !bad.length && errors.length === before;
     allOk = allOk && good;
     console.log(good ? "OK" : "FAIL", "| r10_batch6_cmdr_vouchers |", good ? "kills counted, ✓ done, a CG row, Collect's 🔍 into Buy, merits this cycle and login, the vouchers line" :
+      JSON.stringify(Object.fromEntries(bad.map(k => [k, got[k]]))), errors.slice(before));
+  }
+  // issue #30: the Map's Galaxy mode: the switch shows its own controls and hint, its path comes from api/map/galaxy
+  // (the scratch server's sample journals), the legend follows the colouring, and Nearby comes back as it was. jsdom
+  // has no canvas: the legend and the status are what it can check (the drawing is page_unit's and the author's eye)
+  galaxy_mode: { if (skip("galaxy_mode")) break galaxy_mode;
+    const w = dom.window, d = w.document, before = errors.length, got = {};
+    const v0 = w.eval("view");
+    d.querySelector('[data-view="map"]').click(); await sleep(200);
+    d.querySelector('[data-mmode="galaxy"]').click(); await sleep(600);
+    const shown = id => !d.getElementById(id).hidden;
+    got.galaxy = [shown("mGal"), shown("mNear"), shown("mHintGal"), shown("mHintNear"), w.localStorage.getItem("mapMode")];
+    got.rows = w.eval("(GX.rows || []).length > 0 && GX.rows.every(r => typeof r.id === 'string' && Number.isFinite(r.x))");
+    got.status = /^\d[\d,]* jumps? since \w+ \d{4}$/.test(d.getElementById("mStatus").textContent) || d.getElementById("mStatus").textContent;
+    got.legendAge = /oldest → newest/.test(d.getElementById("mLegend").textContent);
+    const col = d.getElementById("gColor"); col.value = "found"; col.dispatchEvent(new w.Event("change")); await sleep(50);
+    got.legendFound = /you discovered it/.test(d.getElementById("mLegend").textContent) && JSON.parse(w.localStorage.getItem("mapGalaxy")).color === "found";
+    col.value = "age"; col.dispatchEvent(new w.Event("change"));
+    // a second ask with nothing new brings no rows (the page keeps its own)
+    got.again = await w.eval(`(async () => { const n = GX.rows.length; GX.key = null; await loadGalaxy(); return GX.rows.length === n; })()`);
+    d.querySelector('[data-mmode="nearby"]').click(); await sleep(800);
+    got.nearby = [shown("mNear"), shown("mGal"), w.localStorage.getItem("mapMode"), /you are here/.test(d.getElementById("mLegend").textContent),
+                  /systems within/.test(d.getElementById("mStatus").textContent)];
+    w.eval(`(() => { const t = document.querySelector('.views [data-view="${v0}"]'); if (t) t.click(); else { view = "${v0}"; render(); } })()`);
+    const want = {galaxy: [true, false, true, false, '"galaxy"'], rows: true, status: true, legendAge: true, legendFound: true, again: true,
+                  nearby: [true, false, '"nearby"', true, true]};
+    const bad = Object.keys(want).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k]));
+    const good = !bad.length && errors.length === before;
+    allOk = allOk && good;
+    console.log(good ? "OK" : "FAIL", "| galaxy_mode |", good ? "the switch, its path, the legends, Nearby back" :
       JSON.stringify(Object.fromEntries(bad.map(k => [k, got[k]]))), errors.slice(before));
   }
   origin_guard: { if (skip("origin_guard")) break origin_guard;

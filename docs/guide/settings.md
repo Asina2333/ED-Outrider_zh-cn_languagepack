@@ -53,7 +53,7 @@ The rest of the file is set in its own sections:
 | `[highway] autotarget_*` | Auto-target |
 | `[overlay]` | In-game overlay |
 | `[screenshots]` | Screenshots |
-| `[eddn]`, `[edsm]` and `[inara]` | Uploads |
+| `[eddn]`, `[edsm]`, `[inara]` and `[eddb2]` | Uploads |
 
 The file keeps every key, to edit by hand if you like: see [The config file](#-the-config-file).
 
@@ -78,6 +78,8 @@ A few keys take effect at once instead of at the next start:
 - **`[defaults] rig_warn`** (Settings → Surface map's far-rig distance): the leash warning and every window's map.
 - **`[defaults] pickup_pins`** (Settings → Surface map's pickup pins tick): the next pickup.
 - **Every `[screenshots]` key:** the next shot.
+- **The `[overlay]` keys** changed in Settings → In-game overlay, and each service's switch in Settings → Uploads: at
+  once.
 - **Every `[highway] autotarget_*` key:** auto-target's next run, so a sequence can be tried without restarting. The
   galaxy map's steps and timings have their own section, **Auto-target**: see
   [Plot Route](plot-route.md#-targeting-and-auto-target).
@@ -91,7 +93,7 @@ The passwords (`[server]`'s and `[mcp]`'s) and the AI key are never shown, only 
 ### Not saved yet
 
 The sections with a Save button of their own keep what you type until you save it. They are Auto honk, Auto-target,
-Screenshots, Server, and the EDSM and Inara keys in Uploads.
+Screenshots, Server, and the EDSM, Inara and EDDB2 keys (and EDDB2's commander IDs) in Uploads.
 
 - **The mark:** while a field there differs from what is saved, its section's heading says **· not saved**.
 - **Done (or Esc)** keeps Settings open on it once, with "Not saved yet: **Save** keeps it · **Discard**". Discard puts
@@ -188,7 +190,7 @@ Each section's keys, with their defaults in brackets. `[overlay]` and `[screensh
 |---|---|
 | `[journals]` | `live` and `legacy` folders, when auto-detection misses them (both auto-detected when absent; setting `live` turns off legacy auto-detection: list `legacy` too, `[]` for none); `commander`: only that commander's journals (the FID or the name; blank for all; **Choose…** beside it lists the commanders the journals hold; see [Two commanders on one PC](install.md#two-commanders-on-one-pc)) |
 | `[server]` | `host` ("127.0.0.1"), `port` (8025), `password` ("": none), `game_pc` ("auto": off inside a container), `update_check` (true), `canonn_reports` (true: on arriving in a system, Canonn is asked, with its name only, which notable stellar phenomena have been reported there; the phenomena alert says the ones you have not logged in it), `open_browser` (true: the first start, with no database yet, opens the page in your browser on the game PC; never in Docker, under the service or `--simulate`), `allowed_hosts` ([]), `radius` (25 ly), `radius_choices` ([20, 25, 30, 40, 50]), `sights_range` (500 ly, up to 5000: Now names the nearest of EDAstro's catalogued sights within it; 0 off, nothing fetched), `db` ("data/ed_outrider.sqlite"), `backup_dir` ("data/backups"), `backup_keep` (7), `backup_every_days` (1), `speech_file` ("resources/speech.json") |
-| `[defaults]` | What a new browser starts with: the thresholds `unsold_warn` (50000000), `unsold_urgent` (250000000), `bio_min` (10000000), `body_highlight_level` (500000), `biology_highlight_value` (10000000), `body_max_value_include_bonus` (true), `high_gravity` (2.0 g), `module_warn` (80 %); `sounds` (true), `voice` ("en_GB-cori-medium"), `voice_fallback` ("en_GB-jenny_dioco-medium"), `speech_styles` (["business"]), `speech_profanity` (false), `speech_profanity_pct` (50), `speech_danger_business` (true), `speak_bio_signals` (true), `speak_geo_signals` (true), `speak_codex_signals` (true), `speak_mapped` (false), `codex_interesting` (true), `speech_speed` (1.0), `speech_names` ("Boss, Hefay, Sir"); the surface map's `surface_alt` (1000 m), `rig_spacing` (50 m), `surface_map_min` (500 m), `surface_map_strip` (false); and two that are not a browser's default but every window's: `rig_warn` (3500 m, the leash warning, set by Settings → Surface map's far-rig distance) and `pickup_pins` (true: a Guardian or Thargoid pickup on a body drops a pin, set by Settings → Surface map's tick) |
+| `[defaults]` | What a new browser starts with: the thresholds `unsold_warn` (50000000), `unsold_urgent` (250000000), `bio_min` (10000000), `bio_species_min` (0: off), `bio_min_footfall` (false: the two bio levels, the FSS bio call-out and `biology_highlight_value` judge without the first-footfall ×5), `body_highlight_level` (500000), `biology_highlight_value` (10000000), `body_max_value_include_bonus` (true), `high_gravity` (2.0 g), `module_warn` (80 %); `sounds` (true), `voice` ("en_GB-cori-medium"), `voice_fallback` ("en_GB-jenny_dioco-medium"), `speech_styles` (["business"]), `speech_profanity` (false), `speech_profanity_pct` (50), `speech_danger_business` (true), `speak_bio_signals` (true), `speak_geo_signals` (true), `speak_codex_signals` (true), `speak_mapped` (false), `codex_interesting` (true), `speech_speed` (1.0), `speech_names` ("Boss, Hefay, Sir"); the surface map's `surface_alt` (1000 m), `rig_spacing` (50 m), `surface_map_min` (500 m), `surface_map_strip` (false); and two that are not a browser's default but every window's: `rig_warn` (3500 m, the leash warning, set by Settings → Surface map's far-rig distance) and `pickup_pins` (true: a Guardian or Thargoid pickup on a body drops a pin, set by Settings → Surface map's tick) |
 | `[spansh]` | `concurrency` (4), `map_max_radius` (250 ly), `map_max_pages` (6), `watch_firsts` (true) |
 | `[autohonk]` | `enabled` (false; once the **Honk automatically** switch in Settings → Auto honk has been used, its last state is kept in the database and this key is no longer read), `key` ("auto": read from your controls preset), `delay` (2.0 s), `hold` (6.0 s), `skip_honked` (true), `announce` (true) |
 | `[speech]` | `server_player` ("auto"), for **Play speech and sounds on this PC**; `pad_delay` (5: seconds after a docking grant before your landing pad is said, Settings → Voice); `sound_dir` (none), your own alert sounds; `voices_loaded` (unset: the voices in use up to 4; a number, or "all"), how many voices besides the main one stay loaded (each about 1.6 times its file's size in memory, about 100 MB for a medium voice; one set aside waits about a second the next time it speaks); `voices_preload` (false), load them when Outrider starts instead of on their first line (both also in Settings → Voice → Voices kept loaded, used at once) |
@@ -196,9 +198,10 @@ Each section's keys, with their defaults in brackets. `[overlay]` and `[screensh
 | `[assistant]` | `enabled` (false), `base_url` (""), `api_key` (""), `model` (""), `timeout` (20 s), `max_rounds` (4): the voice's optional AI layer |
 | `[mcp]` | `url` (this PC at `[server] port`), `max_rows` (25), `password` (""): for the MCP bridge (see [Ask an AI about your game](voice-and-alerts.md#-ask-an-ai-about-your-game)) |
 | `[eddn]`, `[edsm]`, `[inara]` | `enabled` (false): written by the switches in Settings → Uploads (the only place to change them) |
+| `[eddb2]` | `enabled` (false), and what EDDB2 gets and gives back: `location`, `ship`, `route` (true), `name`, `eddn`, `copy` (false), `plans` (true); written by Settings → Uploads ([Uploads](uploads.md)) |
 | `[overlay]` | The in-game overlay: see [The `[overlay]` keys](#the-overlay-keys) |
 | `[screenshots]` | Screenshots: see [The `[screenshots]` keys](#the-screenshots-keys) |
-| `[highway]` | `clipboard` (true), `efficiency` (60 %), `conservative` (false), `conservative_ly` (5 ly), `voice_plot` (true: the voice's "nearest station"... also plots a neutron route there past `voice_plot_ly`, 500 ly), `background_image` ("": none), `background_extent` ([-45000, 45000, -20000, 70000]), `background_opacity` (0.6); auto-target: `autotarget` (false), `autotarget_delay` (5 s) (once the Plot Route tab's or Settings → Auto-target's switch or delay has been used, Outrider keeps their last state in the database and these two keys are no longer read), `autotarget_entry` ("type"), `autotarget_map_wait` (5 s), `autotarget_search_wait` (3 s: a second more for each 200 ly to the system, up to 7), `autotarget_key_delay` (0.05 s: the typing delay, between the name's characters when typed), `autotarget_step_pause` (0.25 s: the pause after each key of the steps), `autotarget_target` (the Target System steps) and `autotarget_route_target` (true: a route's next stop one jump away is targeted, not plotted), `autotarget_keys` ({}: read from your controls preset), `autotarget_search`, `autotarget_submit`, `autotarget_plot` (the galaxy map's steps: see the example file), `autotarget_dry_run` (false) |
+| `[highway]` | `clipboard` (true), `efficiency` (60 %), `conservative` (false), `conservative_ly` (5 ly), `voice_plot` (true: the voice's "nearest station"... also plots a neutron route there past `voice_plot_ly`, 500 ly), `background_image` ("": none), `background_extent` ([-45000, 45000, -20000, 70000]), `background_opacity` (0.6); auto-target: `autotarget` (false), `autotarget_delay` (5 s) (once the Plot Route tab's or Settings → Auto-target's switch or delay has been used, Outrider keeps their last state in the database and these two keys are no longer read), `autotarget_entry` ("auto": the name is typed on a US or UK keyboard layout, pasted on any other; "paste"; "always_type"; "type", an older default, is "auto"), `autotarget_map_wait` (5 s), `autotarget_search_wait` (3 s: a second more for each 200 ly to the system, up to 7), `autotarget_key_delay` (0.05 s: the typing delay, between the name's characters when typed), `autotarget_step_pause` (0.25 s: the pause after each key of the steps), `autotarget_target` (the Target System steps) and `autotarget_route_target` (true: a route's next stop one jump away is targeted, not plotted), `autotarget_keys` ({}: read from your controls preset), `autotarget_search`, `autotarget_submit`, `autotarget_plot` (the galaxy map's steps: see the example file), `autotarget_dry_run` (false) |
 
 ### The `[overlay]` keys
 
@@ -235,7 +238,7 @@ Every key takes effect at once. `~/` in a folder is your home folder. Screenshot
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | false | |
-| `pictures` | "" | "": the game's Pictures folder, found beside its journals. |
+| `pictures` | "" | "": the game's Pictures folder, found beside its journals (on Windows, wherever your Pictures folder is). |
 | `folder` | "" | "": that folder's `Converted`. |
 | `by_cmdr` | true | |
 | `by_system` | false | |
@@ -272,7 +275,7 @@ Command-line flags override the file for a single run:
 | `--journals PATH`, `--legacy PATH` | Journal folders to follow, or older ones to import once (repeatable) |
 | `--rescan` | Rebuild from the journals, keeping the Spansh cache |
 | `--restore [ZIP]`, `--list-backups` | See [Backups](install.md#-backups) |
-| `--simulate` | For screenshots and demos: the panels show the last known values (fuel...) as if the game were running; auto honk, auto-target, the co-pilot button, the clipboard, the in-game overlay's window, the screenshot conversion and the uploads (nothing goes to EDDN, EDSM or Inara) are off |
+| `--simulate` | For screenshots and demos: the panels show the last known values (fuel...) as if the game were running; auto honk, auto-target, the co-pilot button, the clipboard, the in-game overlay's window, the screenshot conversion and the uploads (nothing goes to EDDN, EDSM, Inara or EDDB2) are off |
 | `--install-service`, `--uninstall-service` | Start Outrider with your computer, or stop doing so: see [Start with your computer](install.md#start-with-your-computer) |
 
 The environment variable `ED_JOURNALS` also names the live journal folders, separated by `:` on Linux and `;` on
