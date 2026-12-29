@@ -1,3 +1,6 @@
+# Local agent instructions
+/AGENTS.md
+
 # Machine-specific configuration (journal paths) — start from ed_outrider.toml.example
 ed_outrider.toml
 ed_outrider.toml.bak
