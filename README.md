@@ -39,7 +39,7 @@ cd ED-Outrider_zh-cn_languagepack
 
 ## 当前汉化进度
 
-简体中文版基于 ED Outrider `2026.11.15`。第二版补译了网页提示和设置说明，并加入游戏内覆盖层的语言切换。 [第二版更新内容](docs/guide/whats-new.md#zh-cn-v2026-11-15-2)
+简体中文版 `v2026.12.26.1` 基于上游 `v2026.12.26`，新增银河航迹、深核采矿、航母跃迁阶段、EDDB2 和 OBS 等功能的中文界面。[本版更新说明](docs/guide/whats-new.md#zh-cn-v2026-12-26-1)
 
 | 区域 | 当前覆盖 |
 |---|---|
@@ -91,7 +91,7 @@ cd ED-Outrider_zh-cn_languagepack
 
 | 文档 | 内容 |
 |---|---|
-| [更新历史](docs/guide/whats-new.md) | 简体中文第二版的更新说明及上游版本历史。 |
+| [更新历史](docs/guide/whats-new.md) | 简体中文版更新说明及上游版本历史。 |
 | <a id="-running-as-a-server-docker"></a><a id="-other-devices-on-your-network"></a><a id="-backups"></a>[安装与运行](docs/guide/install.md) | Windows、Linux、Docker、其他设备和备份。 |
 | <a id="-the-views"></a>[网页界面](docs/guide/views.md) | 状态卡、路线栏、各标签页与桌面主题。 |
 | <a id="-the-surface-map"></a>[实时页](docs/guide/now.md) | 副屏和平板界面、3D 星系图、地表地图和 Rhino 采矿。 |
